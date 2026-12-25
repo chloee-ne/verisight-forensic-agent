@@ -1,0 +1,2007 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriSight AI — Forensic Investigation Workspace</title>
+  <style>
+    /* =====================================================================
+       FORENSIC DARK DESIGN SYSTEM (matched to reporting.py palette)
+       ===================================================================== */
+    :root {
+      --bg: #0b1220;
+      --surface: #121e30;
+      --surface-elevated: #16243a;
+      --surface-sunk: #0d1626;
+      --line: #2a3a50;
+      --line-soft: #1f2e42;
+      --text: #edf4fb;
+      --muted: #9db0c4;
+      --cyan: #65c4f1;
+      --amber: #f0bf65;
+      --danger: #f07178;
+      --success: #4ade80;
+      --teal: #5eead4;
+      --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b506e; }
+
+    /* Utility classes */
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .cyan { color: var(--cyan); }
+    .amber { color: var(--amber); }
+    .danger { color: var(--danger); }
+    .success { color: var(--success); }
+    .teal { color: var(--teal); }
+    .hidden { display: none !important; }
+
+    /* =====================================================================
+       APP SHELL & TOP HEADER
+       ===================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 18, 32, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(101, 196, 241, 0.18), rgba(94, 234, 212, 0.12));
+      border: 1px solid rgba(101, 196, 241, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
+      color: var(--text);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .mode-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .mode-pill.live {
+      border-color: rgba(74, 222, 128, 0.45);
+      background: rgba(74, 222, 128, 0.1);
+      color: var(--success);
+    }
+    .mode-pill.live .dot { background: var(--success); }
+    .mode-pill.catalog {
+      border-color: rgba(101, 196, 241, 0.45);
+      background: rgba(101, 196, 241, 0.1);
+      color: var(--cyan);
+    }
+    .mode-pill.catalog .dot { background: var(--cyan); }
+    .mode-pill.preview {
+      border-color: rgba(240, 191, 101, 0.5);
+      background: rgba(240, 191, 101, 0.12);
+      color: var(--amber);
+    }
+    .mode-pill.preview .dot { background: var(--amber); }
+
+    .controls-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, input[type="number"], textarea {
+      background: var(--surface-sunk);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      padding: 6px 10px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    select:focus, input[type="number"]:focus, textarea:focus {
+      border-color: var(--cyan);
+    }
+
+    .run-select {
+      font-family: var(--mono);
+      max-width: 280px;
+      min-width: 190px;
+      cursor: pointer;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--sans);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--surface-elevated);
+      border-color: #3f5573;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: rgba(101, 196, 241, 0.16);
+      border-color: rgba(101, 196, 241, 0.5);
+      color: var(--cyan);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: rgba(101, 196, 241, 0.25);
+      border-color: var(--cyan);
+    }
+    .btn-success {
+      background: rgba(74, 222, 128, 0.14);
+      border-color: rgba(74, 222, 128, 0.45);
+      color: var(--success);
+    }
+    .btn-success:hover:not(:disabled) {
+      background: rgba(74, 222, 128, 0.24);
+    }
+    .btn-danger {
+      background: rgba(240, 113, 120, 0.14);
+      border-color: rgba(240, 113, 120, 0.45);
+      color: var(--danger);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(240, 113, 120, 0.24);
+    }
+    .btn-amber {
+      background: rgba(240, 191, 101, 0.14);
+      border-color: rgba(240, 191, 101, 0.45);
+      color: var(--amber);
+    }
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    /* =====================================================================
+       BANNERS (Preview Mode / Live Catalog / Signature Caution)
+       ===================================================================== */
+    .banners-wrap {
+      padding: 12px 18px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .banner {
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .banner-amber {
+      border-color: rgba(240, 191, 101, 0.5);
+      background: rgba(240, 191, 101, 0.08);
+      color: #fae5b8;
+    }
+    .banner-cyan {
+      border-color: rgba(101, 196, 241, 0.45);
+      background: rgba(101, 196, 241, 0.08);
+      color: #d6effc;
+    }
+    .banner-danger {
+      border-color: rgba(240, 113, 120, 0.5);
+      background: rgba(240, 113, 120, 0.09);
+      color: #ffd5d8;
+    }
+    .banner strong { color: #ffffff; }
+
+    /* =====================================================================
+       KPI STRIP
+       ===================================================================== */
+    .kpi-strip {
+      padding: 12px 18px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+      .kpi-strip { grid-template-columns: 1fr; }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--cyan);
+      line-height: 1.2;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* =====================================================================
+       MAIN SPLIT-SCREEN WORKSPACE
+       ===================================================================== */
+    .workspace {
+      flex: 1;
+      padding: 0 18px 18px;
+      display: grid;
+      grid-template-columns: minmax(0, 46%) minmax(0, 54%);
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 620px;
+      max-height: calc(100vh - 210px);
+    }
+    @media (max-width: 1024px) {
+      .panel {
+        max-height: none;
+        min-height: 460px;
+      }
+    }
+
+    .panel-header {
+      padding: 10px 14px;
+      background: var(--surface-elevated);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* =====================================================================
+       LEFT COLUMN: ANNOTATED DOCUMENT VIEWER
+       ===================================================================== */
+    .doc-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--surface-sunk);
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .filter-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: rgba(101, 196, 241, 0.16);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .doc-viewport {
+      flex: 1;
+      overflow: auto;
+      padding: 16px;
+      background:
+        radial-gradient(rgba(42, 58, 80, 0.35) 1px, transparent 1px) 0 0 / 18px 18px,
+        #080e1a;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .doc-canvas-wrap {
+      transform-origin: top center;
+      transition: transform 0.15s ease;
+      max-width: 100%;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .doc-page-img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      background: #ffffff;
+      transition: filter 0.2s ease;
+    }
+    .filter-contrast { filter: contrast(1.45) brightness(0.95); }
+    .filter-invert { filter: invert(0.92) hue-rotate(180deg) contrast(1.1); }
+    .filter-edge { filter: grayscale(1) contrast(2.2) brightness(1.05); }
+
+    .doc-placeholder-card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      border: 1px dashed var(--line);
+      border-radius: var(--radius);
+      padding: 36px 24px;
+      text-align: center;
+    }
+
+    .doc-footer {
+      border-top: 1px solid var(--line);
+      background: var(--surface-sunk);
+      padding: 10px 14px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .honest-note {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-style: italic;
+      margin-left: auto;
+    }
+
+    /* =====================================================================
+       RIGHT COLUMN: TABBED INVESTIGATION PANEL
+       ===================================================================== */
+    .tabs-bar {
+      display: flex;
+      overflow-x: auto;
+      background: var(--surface-elevated);
+      border-bottom: 1px solid var(--line);
+      padding: 0 8px;
+      gap: 2px;
+    }
+
+    .tab-btn {
+      padding: 11px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      color: var(--cyan);
+      border-bottom-color: var(--cyan);
+    }
+
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Status Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: var(--surface-sunk);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge-proven, .badge-approved, .badge-passed, .badge-consistent, .badge-done {
+      border-color: rgba(74, 222, 128, 0.45);
+      background: rgba(74, 222, 128, 0.1);
+      color: var(--success);
+    }
+    .badge-escalated, .badge-warning, .badge-amber, .badge-needs_input, .badge-awaiting_signoff, .badge-paused, .badge-unclear {
+      border-color: rgba(240, 191, 101, 0.5);
+      background: rgba(240, 191, 101, 0.12);
+      color: var(--amber);
+    }
+    .badge-danger, .badge-inconsistent, .badge-unsigned, .badge-failed, .badge-rejected, .badge-privileged {
+      border-color: rgba(240, 113, 120, 0.5);
+      background: rgba(240, 113, 120, 0.12);
+      color: var(--danger);
+    }
+    .badge-open, .badge-cyan, .badge-running {
+      border-color: rgba(101, 196, 241, 0.45);
+      background: rgba(101, 196, 241, 0.1);
+      color: var(--cyan);
+    }
+
+    /* Section Cards & Tables */
+    .section-card {
+      background: var(--surface-sunk);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--radius-sm);
+      padding: 13px 14px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .data-table th, .data-table td {
+      padding: 8px 9px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line-soft);
+      overflow-wrap: anywhere;
+    }
+    .data-table th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+
+    .source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid rgba(101, 196, 241, 0.4);
+      background: rgba(101, 196, 241, 0.1);
+      color: var(--cyan);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .source-chip:hover {
+      background: rgba(101, 196, 241, 0.22);
+    }
+    .source-chip.withheld {
+      border-color: rgba(240, 113, 120, 0.4);
+      background: rgba(240, 113, 120, 0.09);
+      color: var(--danger);
+      cursor: not-allowed;
+    }
+
+    .quote-block {
+      margin: 6px 0;
+      padding: 7px 10px;
+      border-left: 3px solid var(--cyan);
+      background: rgba(18, 30, 48, 0.9);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #dbeafe;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .trace-item {
+      border: 1px solid var(--line-soft);
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .trace-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .notice-box {
+      border-left: 3px solid var(--amber);
+      background: rgba(240, 191, 101, 0.08);
+      padding: 9px 12px;
+      font-size: 12px;
+      color: #f6e3ba;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .json-pre {
+      background: #070c16;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #9be0ff;
+      overflow: auto;
+      max-height: 400px;
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* =====================================================================
+       MODAL & TOAST
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(5, 9, 17, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      max-width: 440px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal h3 { margin: 0 0 8px; font-size: 16px; }
+
+    .toast-container {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--surface-elevated);
+      border: 1px solid var(--cyan);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      pointer-events: auto;
+    }
+    .toast.error { border-color: var(--danger); color: #ffd6d9; }
+    .toast.warn { border-color: var(--amber); color: #fae5b8; }
+    .toast.success { border-color: var(--success); color: #dcfce7; }
+
+    /* Mobile spacing refinements */
+    @media (max-width: 640px) {
+      .topbar, .banners-wrap, .kpi-strip, .workspace { padding-left: 12px; padding-right: 12px; }
+      .run-select { min-width: 150px; max-width: 210px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== TOP HEADER BAR ==================== -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#65c4f1" stroke-width="2">
+              <path d="M12 2L4 6v6c0 5.2 3.4 9.8 8 11 4.6-1.2 8-5.8 8-11V6l-8-4z" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="12" cy="11" r="2.8"/>
+              <path d="M12 13.8V17" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">VeriSight AI</div>
+            <div class="brand-sub">Evidence-Linked Forensic Workspace</div>
+          </div>
+        </div>
+
+        <span id="modePill" class="mode-pill preview">
+          <span class="dot"></span>
+          <span id="modePillText">DETECTING API...</span>
+        </span>
+      </div>
+
+      <div class="controls-group">
+        <select id="runSelector" class="run-select" aria-label="Select investigation run">
+          <option value="">Loading runs...</option>
+        </select>
+
+        <button id="btnRefresh" class="btn" title="Refresh runs and active snapshot">↻ Refresh</button>
+        <button id="btnStartRun" class="btn btn-primary">▶ Start Live Run</button>
+        <a id="btnExportDossier" class="btn" target="_blank" rel="noopener noreferrer">Export Dossier</a>
+        <a id="btnDownloadHtml" class="btn" download>Download HTML</a>
+      </div>
+    </header>
+
+    <!-- ==================== BANNERS ==================== -->
+    <div id="bannersWrap" class="banners-wrap"></div>
+
+    <!-- ==================== KPI METRIC STRIP ==================== -->
+    <section class="kpi-strip" aria-label="Investigation metrics">
+      <div class="kpi-card">
+        <div class="kpi-label">Checklist Proven</div>
+        <div id="kpiProven" class="kpi-value">0 / 0</div>
+        <div class="kpi-sub">Agent-recorded status</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Escalated / Open</div>
+        <div id="kpiEscalatedOpen" class="kpi-value amber">0 / 0</div>
+        <div class="kpi-sub">Items awaiting evidence or review</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Non-Privileged Facts</div>
+        <div id="kpiFacts" class="kpi-value teal">0</div>
+        <div id="kpiFactsSub" class="kpi-sub">0 privileged withheld • 0 rejected</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Open Evidence Requests</div>
+        <div id="kpiRequests" class="kpi-value">0</div>
+        <div id="kpiRunStatusSub" class="kpi-sub mono">status: — • turn 0</div>
+      </div>
+    </section>
+
+    <!-- ==================== MAIN SPLIT-SCREEN WORKSPACE ==================== -->
+    <main class="workspace">
+      <!-- LEFT COLUMN (~46%): ANNOTATED DOCUMENT VIEWER -->
+      <section class="panel" aria-label="Document Viewer">
+        <div class="panel-header">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+            <strong style="font-size:12.5px;">Document Viewer</strong>
+            <select id="docSelector" class="mono" style="max-width:230px;" aria-label="Select document">
+              <option value="">No documents</option>
+            </select>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="btnPrevPage" class="btn btn-sm" aria-label="Previous page">‹ Prev</button>
+            <span id="pageIndicator" class="mono muted" style="font-size:11.5px;min-width:74px;text-align:center;">Page — / —</span>
+            <button id="btnNextPage" class="btn btn-sm" aria-label="Next page">Next ›</button>
+          </div>
+        </div>
+
+        <div class="doc-toolbar">
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button id="btnZoomOut" class="btn btn-sm" title="Zoom out">−</button>
+            <span id="zoomLabel" class="mono" style="font-size:11px;min-width:40px;text-align:center;">100%</span>
+            <button id="btnZoomIn" class="btn btn-sm" title="Zoom in">+</button>
+            <button id="btnZoomReset" class="btn btn-sm">Reset</button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;" role="group" aria-label="Visual inspection filters">
+            <button class="filter-btn active" data-filter="original">Original</button>
+            <button class="filter-btn" data-filter="contrast">High Contrast</button>
+            <button class="filter-btn" data-filter="invert">Invert / Negative</button>
+            <button class="filter-btn" data-filter="edge">Grayscale Edge</button>
+          </div>
+
+          <span class="honest-note">Visual filter only — not forensic authentication.</span>
+        </div>
+
+        <div class="doc-viewport">
+          <div id="docCanvasWrap" class="doc-canvas-wrap">
+            <!-- Dynamically populated PNG page, 403 withheld card, or Preview Mode SVG -->
+          </div>
+        </div>
+
+        <div class="doc-footer">
+          <div class="section-title" style="margin-bottom:6px;">
+            <span>Facts Cited on This Page</span>
+            <span id="pageFactsCount" class="mono muted">0</span>
+          </div>
+          <div id="pageFactsList" class="muted" style="font-size:11.5px;">Select a document page to view anchored evidence.</div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (~54%): TABBED INVESTIGATION PANEL -->
+      <section class="panel" aria-label="Investigation Panel">
+        <div class="tabs-bar" role="tablist">
+          <button class="tab-btn active" data-tab="checklist" role="tab">Checklist &amp; Facts</button>
+          <button class="tab-btn" data-tab="trace" role="tab">Live Agent Trace</button>
+          <button class="tab-btn" data-tab="signatures" role="tab">Signatures &amp; Damages</button>
+          <button class="tab-btn" data-tab="memo" role="tab">Memo &amp; Review (HITL)</button>
+          <button class="tab-btn" data-tab="schema" role="tab">API Schema</button>
+        </div>
+
+        <div id="tabContent" class="tab-content">
+          <!-- Dynamically populated tab views -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== START LIVE RUN MODAL ==================== -->
+  <div id="startRunModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="startRunTitle">
+    <div class="modal">
+      <h3 id="startRunTitle">Start New Forensic Investigation Run</h3>
+      <p class="muted" style="font-size:12.5px;margin:0 0 14px;">
+        Triggers <span class="mono cyan">POST /api/runs/start</span> on the local FastAPI server wrapping your Python legal agent.
+      </p>
+      <label for="turnsInput" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">Max Agent Turns (5–50)</label>
+      <input id="turnsInput" type="number" min="5" max="50" value="30" style="width:100%;font-family:var(--mono);" />
+      <div id="startRunHint" class="muted" style="font-size:11px;margin-top:8px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
+        <button id="btnCancelStartRun" class="btn">Cancel</button>
+        <button id="btnConfirmStartRun" class="btn btn-primary">Start Run</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOASTS ==================== -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    "use strict";
+
+    // =========================================================================
+    // 1. XSS-SAFE ESCAPING HELPER
+    // =========================================================================
+    function escapeHtml(value) {
+      if (value === null || value === undefined) return "";
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(message, tone = "info") {
+      const wrap = document.getElementById("toastContainer");
+      const el = document.createElement("div");
+      el.className = `toast ${tone}`;
+      el.textContent = message;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function badgeClass(val) {
+      const s = String(val || "").toLowerCase();
+      if (["proven", "approved", "passed", "consistent", "done"].includes(s)) return "badge-proven";
+      if (["escalated", "warning", "unclear", "paused", "needs_input", "awaiting_signoff"].includes(s)) return "badge-escalated";
+      if (["inconsistent", "unsigned", "failed", "rejected", "privileged"].includes(s)) return "badge-danger";
+      return "badge-open";
+    }
+
+    // =========================================================================
+    // 2. ILLUSTRATIVE OFFLINE PREVIEW DATA (STRICTLY [Sample] LABELED)
+    // =========================================================================
+    const PREVIEW_SNAPSHOT = {
+      run_id: "run-sample-preview-001",
+      status: "awaiting_signoff",
+      turn: 6,
+      model: "preview-sample-model",
+      verification: true,
+      started: "2026-12-25T06:00:00Z",
+      is_active: false,
+      notes: { mode: "illustrative_preview" },
+      checklist: [
+        {
+          id: "sample_liability_cap",
+          question: "[Sample] Verify stated contractual liability cap clause.",
+          evidence_needed: "Exact clause text stating monetary ceiling.",
+          needs_signature_check: false,
+          status: "proven",
+          fact_ids: ["F1"],
+          request: null,
+          added_after_check: false
+        },
+        {
+          id: "sample_execution_signature",
+          question: "[Sample] Screen addendum signature page against candidate reference.",
+          evidence_needed: "Visual screening comparison and human provenance review.",
+          needs_signature_check: true,
+          status: "proven",
+          fact_ids: ["F2"],
+          request: null,
+          added_after_check: true
+        },
+        {
+          id: "sample_missing_appendix",
+          question: "[Sample] Confirm whether signed appendix schedule is present in production.",
+          evidence_needed: "Counterparty production or custodian affidavit.",
+          needs_signature_check: false,
+          status: "escalated",
+          fact_ids: [],
+          request: "R1",
+          added_after_check: false
+        }
+      ],
+      checklist_summary: { proven: 2, escalated: 1, open: 0, total: 3 },
+      facts: [
+        {
+          id: "F1",
+          item: "sample_liability_cap",
+          document_id: "SAMPLE-DOC-001",
+          page: 1,
+          quote: "[Sample Clause] Aggregate liability under this illustrative agreement shall not exceed $1,000,000.",
+          claim: "[Sample] Demonstrates how a verified verbatim quote links directly to a document page.",
+          at: "2026-12-25T06:01:12Z"
+        },
+        {
+          id: "F2",
+          item: "sample_execution_signature",
+          document_id: "SAMPLE-DOC-002",
+          page: 1,
+          quote: "[Sample Signature Block] Executed by Authorized Representative — Sample Signer.",
+          claim: "[Sample] Signature block located; visual screening still requires qualified human review.",
+          at: "2026-12-25T06:02:05Z"
+        }
+      ],
+      rejected_facts_count: 1,
+      privileged_count: 1,
+      flags: [
+        {
+          kind: "privileged",
+          document_id: "SAMPLE-PRIV-009",
+          reason: "[Sample] Attorney-client communication withheld from citation.",
+          review: "pending",
+          at: "2026-12-25T06:01:40Z"
+        },
+        {
+          kind: "signature",
+          document_id: "SAMPLE-DOC-002",
+          reason: "[Sample] Visual screening flags candidate reference for independent human review.",
+          review: "pending",
+          at: "2026-12-25T06:02:10Z"
+        }
+      ],
+      signature_checks: [
+        {
+          document_id: "SAMPLE-DOC-002",
+          page: 1,
+          verdict: "unclear",
+          reference: { document_id: "SAMPLE-DOC-001", page: 2, withheld: false },
+          reference_review_decision: "not recorded",
+          reason: "[Sample] Stroke angle requires human examiner comparison; model screening is not authentication.",
+          at: "2026-12-25T06:02:10Z"
+        }
+      ],
+      signature_authenticity_warning: ["sample_execution_signature"],
+      damages: {
+        display: {
+          contract_cap: "$1,000,000 [Sample]",
+          stated_claim: "$1,500,000 [Sample]",
+          difference_vs_cap: "+$500,000 [Sample]",
+          claim_to_cap_multiplier: "1.50x [Sample]"
+        },
+        sources: {
+          contract_cap: { document_id: "SAMPLE-DOC-001", page: 1, withheld: false },
+          uncapped_claim: { document_id: "SAMPLE-DOC-002", page: 1, withheld: false },
+          legal_basis: { document_id: "SAMPLE-DOC-001", page: 2, withheld: false }
+        },
+        legal_basis_statement: "[Sample] Illustrative arithmetic comparing a stated claim against a stated contractual cap.",
+        limitations: [
+          "[Sample] Offline preview placeholder — not real Northbridge v. Caldera financial data.",
+          "Arithmetic calculation reflects supplied inputs only and is not a legal determination of recoverability."
+        ]
+      },
+      requests: [
+        {
+          id: "R1",
+          item: "sample_missing_appendix",
+          rule: "ESCALATION_RULE_SAMPLE",
+          need: "[Sample] Please confirm whether the missing appendix schedule is available for production.",
+          status: "open",
+          response: null,
+          at: "2026-12-25T06:02:45Z",
+          answered: null
+        }
+      ],
+      memo: {
+        status: "awaiting_signoff",
+        filed: "2026-12-25T06:03:20Z",
+        conclusion: "[Sample] Two illustrative checklist items are recorded as proven; one remains escalated pending human evidence response.",
+        gaps: "[Sample] Independent human review of signature screening and missing appendix schedule.",
+        findings: [
+          { item: "sample_liability_cap", summary: "[Sample] Cap clause anchored to SAMPLE-DOC-001 · p.1.", citations: ["F1"] },
+          { item: "sample_execution_signature", summary: "[Sample] Signature screening flagged as unclear pending human review.", citations: ["F2"] }
+        ],
+        review: { decision: "pending", notes: "" },
+        checks_count: 1,
+        latest_check: { check: "verify_memo", passed: true, status: "passed", problems: [] }
+      },
+      trace: [
+        { turn: 1, tool: "list_documents", summary: "3 documents", status: "running", input_tokens: 410, output_tokens: 65, time: "2026-12-25T06:00:12Z" },
+        { turn: 2, tool: "set_checklist", summary: "checklist set (3 items)", status: "running", input_tokens: 620, output_tokens: 140, time: "2026-12-25T06:00:34Z" },
+        { turn: 3, tool: "analyze_document", summary: "2 quotes, 2 verified", status: "running", input_tokens: 940, output_tokens: 110, time: "2026-12-25T06:01:02Z" },
+        { turn: 4, tool: "record_fact", summary: "fact F1 recorded", status: "running", input_tokens: 1080, output_tokens: 88, time: "2026-12-25T06:01:12Z" },
+        { turn: 5, tool: "check_signatures", summary: "signature unclear", status: "running", input_tokens: 1320, output_tokens: 95, time: "2026-12-25T06:02:10Z" },
+        { turn: 6, tool: "submit_memo", summary: "memo filed (awaiting_signoff)", status: "awaiting_signoff", input_tokens: 1580, output_tokens: 210, time: "2026-12-25T06:03:20Z" }
+      ],
+      documents: [
+        { document_id: "SAMPLE-DOC-001", pages: [1, 2], page_count: 2 },
+        { document_id: "SAMPLE-DOC-002", pages: [1], page_count: 1 }
+      ]
+    };
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      mode: "preview", // "live" | "catalog" | "preview"
+      health: null,
+      runs: [],
+      documents: [],
+      selectedRunId: "",
+      snapshot: null,
+      activeTab: "checklist",
+      selectedDocId: "",
+      selectedPage: 1,
+      zoom: 100,
+      imgFilter: "original",
+      eventSource: null,
+      sseState: "Disconnected",
+      replayLimit: null // null = show all trace turns; number = animating replay
+    };
+
+    // =========================================================================
+    // 4. API & SSE CONNECTIVITY
+    // =========================================================================
+    async function apiFetch(url, options = {}) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), options.timeout || 5000);
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        clearTimeout(timeout);
+        if (!res.ok) {
+          let errText = `HTTP ${res.status}`;
+          try {
+            const j = await res.json();
+            errText = j.detail || j.error || errText;
+          } catch (_) { /* ignore */ }
+          throw new Error(errText);
+        }
+        return await res.json();
+      } catch (err) {
+        clearTimeout(timeout);
+        throw err;
+      }
+    }
+
+    function closeStream() {
+      if (state.eventSource) {
+        state.eventSource.close();
+        state.eventSource = null;
+      }
+      state.sseState = "Disconnected";
+    }
+
+    function openStream(runId) {
+      closeStream();
+      if (state.mode !== "live" || !runId) return;
+      const es = new EventSource(`/api/runs/${encodeURIComponent(runId)}/stream`);
+      state.eventSource = es;
+      state.sseState = "Streaming...";
+      if (state.activeTab === "trace") renderActiveTab();
+
+      es.onmessage = (ev) => {
+        try {
+          const payload = JSON.parse(ev.data);
+          if (payload.type === "turn" && payload.entry && state.snapshot) {
+            const exists = state.snapshot.trace.some(t => t.turn === payload.entry.turn);
+            if (!exists) state.snapshot.trace.push(payload.entry);
+            state.snapshot.turn = payload.entry.turn;
+            if (payload.entry.status) state.snapshot.status = payload.entry.status;
+            renderKpis();
+            if (state.activeTab === "trace") renderActiveTab();
+          } else if (payload.type === "status" && state.snapshot) {
+            state.snapshot.status = payload.status;
+            if (payload.turn !== undefined) state.snapshot.turn = payload.turn;
+            renderKpis();
+            if (state.activeTab === "trace") renderActiveTab();
+          } else if (payload.type === "done") {
+            state.sseState = "Completed";
+            closeStream();
+            state.sseState = "Completed";
+            if (runId === state.selectedRunId) {
+              loadSnapshot(runId, false);
+            }
+          }
+        } catch (_) { /* ignore malformed SSE line */ }
+      };
+
+      es.onerror = () => {
+        state.sseState = "Disconnected";
+        closeStream();
+        if (state.activeTab === "trace") renderActiveTab();
+      };
+    }
+
+    async function bootstrap() {
+      closeStream();
+      try {
+        const health = await apiFetch("/api/health", { timeout: 2500 });
+        if (health && health.ok) {
+          state.health = health;
+          const [runsRes, docsRes] = await Promise.all([
+            apiFetch("/api/runs"),
+            apiFetch("/api/documents")
+          ]);
+          state.runs = runsRes.runs || [];
+          state.documents = docsRes.documents || [];
+
+          if (state.runs.length === 0) {
+            state.mode = "catalog";
+            state.selectedRunId = "";
+            state.snapshot = null;
+            if (state.documents.length > 0) {
+              state.selectedDocId = state.documents[0].document_id;
+              state.selectedPage = state.documents[0].pages[0] || 1;
+            }
+            renderAll();
+            return;
+          }
+
+          state.mode = "live";
+          const preferred = state.selectedRunId && state.runs.some(r => r.run_id === state.selectedRunId)
+            ? state.selectedRunId
+            : state.runs[0].run_id;
+          state.selectedRunId = preferred;
+          await loadSnapshot(preferred, true);
+          return;
+        }
+      } catch (_) {
+        // Fallback to Offline UI Preview Mode
+      }
+
+      state.mode = "preview";
+      state.health = null;
+      state.runs = [{
+        run_id: PREVIEW_SNAPSHOT.run_id,
+        status: PREVIEW_SNAPSHOT.status,
+        turn: PREVIEW_SNAPSHOT.turn,
+        model: PREVIEW_SNAPSHOT.model,
+        verification: PREVIEW_SNAPSHOT.verification,
+        started: PREVIEW_SNAPSHOT.started,
+        has_damages: true,
+        fact_count: PREVIEW_SNAPSHOT.facts.length,
+        proven_count: 2,
+        total_checklist: 3,
+        open_requests: 1
+      }];
+      state.selectedRunId = PREVIEW_SNAPSHOT.run_id;
+      state.snapshot = JSON.parse(JSON.stringify(PREVIEW_SNAPSHOT));
+      state.documents = state.snapshot.documents;
+      state.selectedDocId = state.documents[0].document_id;
+      state.selectedPage = state.documents[0].pages[0] || 1;
+      state.sseState = "Preview Ready";
+      renderAll();
+    }
+
+    async function loadSnapshot(runId, autoStream = true) {
+      if (!runId) return;
+      try {
+        const snap = await apiFetch(`/api/runs/${encodeURIComponent(runId)}/snapshot`);
+        state.selectedRunId = runId;
+        state.snapshot = snap;
+        state.replayLimit = null;
+        state.documents = snap.documents || state.documents;
+
+        if (state.documents.length > 0 && !state.documents.some(d => d.document_id === state.selectedDocId)) {
+          state.selectedDocId = state.documents[0].document_id;
+          state.selectedPage = state.documents[0].pages[0] || 1;
+        }
+
+        renderAll();
+        if (autoStream && snap.status === "running") {
+          openStream(runId);
+        } else {
+          state.sseState = snap.status === "running" ? "Ready" : "Completed";
+          if (state.activeTab === "trace") renderActiveTab();
+        }
+      } catch (err) {
+        showToast(`Failed to load snapshot: ${err.message}`, "error");
+      }
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION HELPERS
+    // =========================================================================
+    function jumpToSource(docId, page) {
+      if (!docId) return;
+      const doc = state.documents.find(d => d.document_id === docId);
+      state.selectedDocId = docId;
+      state.selectedPage = Number(page) || (doc && doc.pages[0]) || 1;
+      renderDocumentViewer();
+      showToast(`Opened ${docId} · p.${state.selectedPage}`, "info");
+    }
+
+    // =========================================================================
+    // 6. RENDERING FUNCTIONS
+    // =========================================================================
+    function renderHeader() {
+      const pill = document.getElementById("modePill");
+      const pillText = document.getElementById("modePillText");
+      if (state.mode === "live") {
+        pill.className = "mode-pill live";
+        pillText.textContent = "LIVE API CONNECTED";
+      } else if (state.mode === "catalog") {
+        pill.className = "mode-pill catalog";
+        pillText.textContent = "LIVE CATALOG MODE";
+      } else {
+        pill.className = "mode-pill preview";
+        pillText.textContent = "PREVIEW MODE";
+      }
+
+      const sel = document.getElementById("runSelector");
+      if (state.runs.length === 0) {
+        sel.innerHTML = `<option value="">No saved runs yet</option>`;
+        sel.disabled = true;
+      } else {
+        sel.disabled = false;
+        sel.innerHTML = state.runs.map(r => `
+          <option value="${escapeHtml(r.run_id)}" ${r.run_id === state.selectedRunId ? "selected" : ""}>
+            ${escapeHtml(r.run_id)} (${escapeHtml(r.status)} • t${escapeHtml(r.turn)})
+          </option>
+        `).join("");
+      }
+
+      const startBtn = document.getElementById("btnStartRun");
+      const exportBtn = document.getElementById("btnExportDossier");
+      const downloadBtn = document.getElementById("btnDownloadHtml");
+
+      if (state.mode === "preview") {
+        startBtn.disabled = false;
+        exportBtn.removeAttribute("href");
+        downloadBtn.removeAttribute("href");
+        exportBtn.style.opacity = "0.55";
+        downloadBtn.style.opacity = "0.55";
+      } else if (state.mode === "catalog") {
+        startBtn.disabled = state.health && state.health.live_run_ready === false;
+        exportBtn.removeAttribute("href");
+        downloadBtn.removeAttribute("href");
+        exportBtn.style.opacity = "0.45";
+        downloadBtn.style.opacity = "0.45";
+      } else {
+        startBtn.disabled = state.health && state.health.live_run_ready === false;
+        const enc = encodeURIComponent(state.selectedRunId);
+        exportBtn.href = `/api/runs/${enc}/report`;
+        downloadBtn.href = `/api/runs/${enc}/report?download=1`;
+        exportBtn.style.opacity = "1";
+        downloadBtn.style.opacity = "1";
+      }
+    }
+
+    function renderBanners() {
+      const wrap = document.getElementById("bannersWrap");
+      const items = [];
+
+      if (state.mode === "preview") {
+        items.push(`
+          <div class="banner banner-amber">
+            <div>
+              <strong>PREVIEW MODE — Illustrative UI Layout (not live repo data).</strong>
+              Save this file to <span class="mono">web_ui/index.html</span> and run <span class="mono">api_server.py</span> to load real Northbridge v. Caldera pages and saved runs.
+            </div>
+          </div>
+        `);
+      }
+
+      if (state.mode === "catalog") {
+        const readyNote = state.health && state.health.live_run_ready === false
+          ? " Note: live run execution is disabled (check API key configuration on server)."
+          : " Click <strong>Start Live Run</strong> to begin your first investigation.";
+        items.push(`
+          <div class="banner banner-cyan">
+            <div>
+              <strong>Live Catalog Mode — No saved runs found in <span class="mono">agent/workspace/runs/</span>.</strong>
+              All ${escapeHtml(state.documents.length)} real document(s) and PNG pages are loaded below from <span class="mono">GET /api/documents</span>.${readyNote}
+            </div>
+          </div>
+        `);
+      }
+
+      const warnIds = (state.snapshot && state.snapshot.signature_authenticity_warning) || [];
+      if (warnIds.length > 0) {
+        items.push(`
+          <div class="banner banner-danger">
+            <div>
+              <strong>Signature-authenticity caution:</strong>
+              The checklist records <span class="mono">${escapeHtml(warnIds.join(", "))}</span> as proven, but this is an application-recorded status, not independent authentication. Human review of the signature and candidate reference is required.
+            </div>
+          </div>
+        `);
+      }
+
+      wrap.innerHTML = items.join("");
+    }
+
+    function renderKpis() {
+      const snap = state.snapshot;
+      if (!snap) {
+        document.getElementById("kpiProven").textContent = "0 / 0";
+        document.getElementById("kpiEscalatedOpen").textContent = "0 / 0";
+        document.getElementById("kpiFacts").textContent = "0";
+        document.getElementById("kpiFactsSub").textContent = "0 privileged withheld • 0 rejected";
+        document.getElementById("kpiRequests").textContent = "0";
+        document.getElementById("kpiRunStatusSub").textContent = "status: no run selected • turn 0";
+        return;
+      }
+
+      const cs = snap.checklist_summary || { proven: 0, escalated: 0, open: 0, total: 0 };
+      const openReqs = (snap.requests || []).filter(r => r.status === "open").length;
+
+      document.getElementById("kpiProven").textContent = `${cs.proven} / ${cs.total}`;
+      document.getElementById("kpiEscalatedOpen").textContent = `${cs.escalated} / ${cs.open}`;
+      document.getElementById("kpiFacts").textContent = `${(snap.facts || []).length}`;
+      document.getElementById("kpiFactsSub").textContent = `${snap.privileged_count || 0} privileged withheld • ${snap.rejected_facts_count || 0} rejected`;
+      document.getElementById("kpiRequests").textContent = `${openReqs}`;
+      document.getElementById("kpiRunStatusSub").textContent = `status: ${snap.status} • turn ${snap.turn}`;
+    }
+
+    function renderDocumentViewer() {
+      const docSel = document.getElementById("docSelector");
+      if (state.documents.length === 0) {
+        docSel.innerHTML = `<option value="">No documents</option>`;
+        document.getElementById("pageIndicator").textContent = "Page — / —";
+        document.getElementById("docCanvasWrap").innerHTML = `
+          <div class="doc-placeholder-card">
+            <div class="muted">No documents returned by server.</div>
+          </div>
+        `;
+        document.getElementById("pageFactsList").textContent = "No document selected.";
+        document.getElementById("pageFactsCount").textContent = "0";
+        return;
+      }
+
+      docSel.innerHTML = state.documents.map(d => `
+        <option value="${escapeHtml(d.document_id)}" ${d.document_id === state.selectedDocId ? "selected" : ""}>
+          ${escapeHtml(d.document_id)} (${escapeHtml(d.page_count || d.pages.length)}p)
+        </option>
+      `).join("");
+
+      const doc = state.documents.find(d => d.document_id === state.selectedDocId) || state.documents[0];
+      state.selectedDocId = doc.document_id;
+      const pages = doc.pages && doc.pages.length ? doc.pages : [1];
+      if (!pages.includes(state.selectedPage)) state.selectedPage = pages[0];
+      const pIdx = pages.indexOf(state.selectedPage);
+
+      document.getElementById("pageIndicator").textContent = `Page ${state.selectedPage} / ${pages.length}`;
+      document.getElementById("btnPrevPage").disabled = pIdx <= 0;
+      document.getElementById("btnNextPage").disabled = pIdx >= pages.length - 1;
+      document.getElementById("zoomLabel").textContent = `${state.zoom}%`;
+
+      const canvasWrap = document.getElementById("docCanvasWrap");
+      canvasWrap.style.transform = `scale(${state.zoom / 100})`;
+      const filterClass = state.imgFilter === "contrast" ? "filter-contrast"
+        : state.imgFilter === "invert" ? "filter-invert"
+        : state.imgFilter === "edge" ? "filter-edge" : "";
+
+      if (state.mode === "preview") {
+        // Safe inline SVG placeholder for offline Preview Mode
+        canvasWrap.innerHTML = `
+          <div class="doc-page-img ${filterClass}" style="width:100%;max-width:540px;padding:0;overflow:hidden;background:#f8fafc;">
+            <svg viewBox="0 0 540 680" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustrative sample document page">
+              <rect width="540" height="680" fill="#f8fafc"/>
+              <rect x="28" y="28" width="484" height="624" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+              <text x="52" y="72" font-family="ui-monospace, monospace" font-size="13" fill="#475569">${escapeHtml(doc.document_id)} · p.${escapeHtml(state.selectedPage)}</text>
+              <text x="52" y="100" font-family="Inter, sans-serif" font-size="20" font-weight="700" fill="#0f172a">[Sample Preview Document Sheet]</text>
+              <line x1="52" y1="118" x2="488" y2="118" stroke="#94a3b8" stroke-width="1"/>
+              <rect x="52" y="148" width="436" height="12" rx="3" fill="#cbd5e1"/>
+              <rect x="52" y="172" width="410" height="12" rx="3" fill="#e2e8f0"/>
+              <rect x="52" y="196" width="424" height="12" rx="3" fill="#e2e8f0"/>
+              <rect x="52" y="236" width="436" height="72" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+              <text x="68" y="264" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#92400e">ILLUSTRATIVE PREVIEW PLACEHOLDER</text>
+              <text x="68" y="286" font-family="Inter, sans-serif" font-size="12" fill="#78350f">Connect api_server.py to render real PNG pages here.</text>
+              <rect x="52" y="340" width="436" height="12" rx="3" fill="#e2e8f0"/>
+              <rect x="52" y="364" width="380" height="12" rx="3" fill="#e2e8f0"/>
+              <rect x="52" y="388" width="420" height="12" rx="3" fill="#e2e8f0"/>
+              <rect x="52" y="510" width="210" height="78" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 4"/>
+              <text x="72" y="553" font-family="ui-monospace, monospace" font-size="12" fill="#64748b">[Sample Signature Area]</text>
+              <text x="52" y="628" font-family="ui-monospace, monospace" font-size="10.5" fill="#94a3b8">VeriSight AI • Offline UI Preview Mode</text>
+            </svg>
+          </div>
+        `;
+      } else {
+        const query = state.selectedRunId ? `?run_id=${encodeURIComponent(state.selectedRunId)}` : "";
+        const imgUrl = `/api/documents/${encodeURIComponent(doc.document_id)}/pages/${encodeURIComponent(state.selectedPage)}${query}`;
+        canvasWrap.innerHTML = `<img id="liveDocImg" class="doc-page-img ${filterClass}" alt="${escapeHtml(doc.document_id)} page ${escapeHtml(state.selectedPage)}" src="${imgUrl}" />`;
+        const imgEl = document.getElementById("liveDocImg");
+        imgEl.onerror = () => {
+          canvasWrap.innerHTML = `
+            <div class="doc-placeholder-card" style="border-color:rgba(240,113,120,0.5);">
+              <div class="badge badge-danger" style="margin-bottom:10px;">PRIVILEGED / UNAVAILABLE</div>
+              <h3 style="margin:6px 0;font-size:15px;">Privileged Document Withheld</h3>
+              <p class="muted" style="font-size:12px;margin:0;">
+                <span class="mono">${escapeHtml(doc.document_id)} · p.${escapeHtml(state.selectedPage)}</span> could not be loaded (HTTP 403 privileged redaction or missing PNG page).
+              </p>
+            </div>
+          `;
+        };
+      }
+
+      // Footer: Facts cited on this exact page
+      const pageFacts = ((state.snapshot && state.snapshot.facts) || []).filter(
+        f => f.document_id === doc.document_id && Number(f.page) === Number(state.selectedPage)
+      );
+      document.getElementById("pageFactsCount").textContent = `${pageFacts.length}`;
+      const listEl = document.getElementById("pageFactsList");
+      if (pageFacts.length === 0) {
+        listEl.textContent = `No recorded non-privileged facts cite ${doc.document_id} · p.${state.selectedPage}.`;
+      } else {
+        listEl.innerHTML = pageFacts.map(f => `
+          <div style="padding:6px 0;border-bottom:1px solid var(--line-soft);">
+            <span class="mono cyan">${escapeHtml(f.id)}</span>
+            <span class="muted">(${escapeHtml(f.item)})</span>:
+            <span style="color:var(--text);">“${escapeHtml(f.quote)}”</span>
+          </div>
+        `).join("");
+      }
+    }
+
+    // ---- TAB RENDERERS ----
+    function renderActiveTab() {
+      const container = document.getElementById("tabContent");
+      const snap = state.snapshot;
+
+      if (!snap && state.activeTab !== "schema") {
+        container.innerHTML = `
+          <div class="section-card" style="text-align:center;padding:34px 20px;">
+            <div class="badge badge-open" style="margin-bottom:10px;">LIVE CATALOG MODE</div>
+            <p class="muted" style="margin:6px 0 0;font-size:12.5px;">
+              No saved run is selected. Browse real document pages on the left or click <strong>Start Live Run</strong> to generate an investigation record.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.activeTab === "checklist") renderChecklistTab(container, snap);
+      else if (state.activeTab === "trace") renderTraceTab(container, snap);
+      else if (state.activeTab === "signatures") renderSignaturesTab(container, snap);
+      else if (state.activeTab === "memo") renderMemoTab(container, snap);
+      else if (state.activeTab === "schema") renderSchemaTab(container, snap);
+    }
+
+    function renderChecklistTab(container, snap) {
+      const checklistRows = (snap.checklist || []).map(item => `
+        <tr>
+          <td class="mono" style="white-space:nowrap;">
+            ${escapeHtml(item.id)}
+            <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
+              ${item.needs_signature_check ? `<span class="badge badge-warning">sig check</span>` : ""}
+              ${item.added_after_check ? `<span class="badge badge-cyan">added after check</span>` : ""}
+            </div>
+          </td>
+          <td>
+            <div style="font-weight:600;color:var(--text);">${escapeHtml(item.question)}</div>
+            <div class="muted" style="font-size:11px;margin-top:2px;">Needs: ${escapeHtml(item.evidence_needed)}</div>
+          </td>
+          <td><span class="badge ${badgeClass(item.status)}">${escapeHtml(item.status)}</span></td>
+          <td class="mono">${escapeHtml((item.fact_ids || []).length)}</td>
+        </tr>
+      `).join("");
+
+      const factsHtml = (snap.facts || []).length === 0
+        ? `<p class="muted" style="margin:0;font-size:12px;">No non-privileged facts recorded for this run.</p>`
+        : (snap.facts || []).map(f => `
+          <div style="border-bottom:1px solid var(--line-soft);padding:10px 0;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+              <div>
+                <span class="mono cyan" style="font-weight:700;">${escapeHtml(f.id)}</span>
+                <span class="badge" style="margin-left:6px;">${escapeHtml(f.item)}</span>
+              </div>
+              <button type="button" class="source-chip" data-jump-doc="${escapeHtml(f.document_id)}" data-jump-page="${escapeHtml(f.page)}">
+                ${escapeHtml(f.document_id)} · p.${escapeHtml(f.page)}
+              </button>
+            </div>
+            <div class="quote-block">${escapeHtml(f.quote)}</div>
+            <div class="muted" style="font-size:12px;">${escapeHtml(f.claim)}</div>
+          </div>
+        `).join("");
+
+      const flagsHtml = (snap.flags || []).length === 0
+        ? `<p class="muted" style="margin:0;font-size:12px;">No flags recorded.</p>`
+        : `<table class="data-table"><thead><tr><th>Kind</th><th>Document</th><th>Reason</th><th>Review</th></tr></thead><tbody>` +
+          (snap.flags || []).map(fl => `
+            <tr>
+              <td><span class="badge ${badgeClass(fl.kind)}">${escapeHtml(fl.kind)}</span></td>
+              <td class="mono">${escapeHtml(fl.document_id)}</td>
+              <td>${escapeHtml(fl.reason)}</td>
+              <td><span class="badge">${escapeHtml(fl.review)}</span></td>
+            </tr>
+          `).join("") + `</tbody></table>`;
+
+      container.innerHTML = `
+        <div class="section-card">
+          <div class="section-title"><span>Checklist State</span><span class="mono muted">${(snap.checklist || []).length} items</span></div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead><tr><th>Item</th><th>Question &amp; Evidence Needed</th><th>Status</th><th>Facts</th></tr></thead>
+              <tbody>${checklistRows || `<tr><td colspan="4" class="muted">No checklist items recorded.</td></tr>`}</tbody>
+            </table>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-title"><span>Recorded Non-Privileged Facts</span><span class="mono muted">${(snap.facts || []).length} verified</span></div>
+          ${factsHtml}
+        </div>
+        <div class="section-card">
+          <div class="section-title"><span>Flags (Privileged &amp; Signature)</span><span class="mono muted">${(snap.flags || []).length}</span></div>
+          <div style="overflow-x:auto;">${flagsHtml}</div>
+        </div>
+      `;
+      bindJumpChips(container);
+    }
+
+    function renderTraceTab(container, snap) {
+      const allTurns = snap.trace || [];
+      const shownTurns = state.replayLimit === null ? allTurns : allTurns.slice(0, state.replayLimit);
+      const totalIn = allTurns.reduce((a, b) => a + (Number(b.input_tokens) || 0), 0);
+      const totalOut = allTurns.reduce((a, b) => a + (Number(b.output_tokens) || 0), 0);
+
+      const sseBadgeCls = state.sseState === "Streaming..." ? "badge-cyan"
+        : state.sseState === "Completed" ? "badge-proven" : "badge-escalated";
+
+      container.innerHTML = `
+        <div class="section-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge ${sseBadgeCls}">${escapeHtml(state.sseState)}</span>
+            <span class="mono muted" style="font-size:11.5px;">${allTurns.length} turns • ${totalIn.toLocaleString()} in / ${totalOut.toLocaleString()} out tokens</span>
+          </div>
+          <button id="btnReplayTrace" class="btn btn-sm btn-primary">↻ Replay Trace</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${shownTurns.length === 0
+            ? `<div class="section-card muted">No trace entries recorded yet.</div>`
+            : shownTurns.map(t => `
+              <div class="trace-item">
+                <div class="trace-head">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="mono cyan" style="font-weight:700;">Turn ${escapeHtml(t.turn)}</span>
+                    <span class="badge badge-open">${escapeHtml(t.tool || "message")}</span>
+                    <span class="badge ${badgeClass(t.status)}">${escapeHtml(t.status || "running")}</span>
+                  </div>
+                  <span class="mono muted" style="font-size:10.5px;">${escapeHtml(t.input_tokens || 0)} in / ${escapeHtml(t.output_tokens || 0)} out</span>
+                </div>
+                <div style="font-size:12px;color:var(--text);">${escapeHtml(t.summary || "")}</div>
+                <div class="mono muted" style="font-size:10.5px;">${escapeHtml(t.time || "")}</div>
+              </div>
+            `).join("")}
+        </div>
+      `;
+
+      const replayBtn = document.getElementById("btnReplayTrace");
+      if (replayBtn) {
+        replayBtn.addEventListener("click", () => {
+          if (allTurns.length === 0) return;
+          state.replayLimit = 0;
+          renderTraceTab(container, snap);
+          const timer = setInterval(() => {
+            if (state.activeTab !== "trace") {
+              clearInterval(timer);
+              state.replayLimit = null;
+              return;
+            }
+            state.replayLimit++;
+            renderTraceTab(container, snap);
+            if (state.replayLimit >= allTurns.length) {
+              clearInterval(timer);
+              state.replayLimit = null;
+            }
+          }, 420);
+        });
+      }
+    }
+
+    function renderSourceChip(src) {
+      if (!src || typeof src !== "object") return `<span class="muted">—</span>`;
+      if (src.withheld) return `<span class="source-chip withheld">Privileged withheld</span>`;
+      return `<button type="button" class="source-chip" data-jump-doc="${escapeHtml(src.document_id)}" data-jump-page="${escapeHtml(src.page)}">${escapeHtml(src.document_id)} · p.${escapeHtml(src.page)}</button>`;
+    }
+
+    function renderSignaturesTab(container, snap) {
+      const sigRows = (snap.signature_checks || []).map(sc => `
+        <tr>
+          <td>${renderSourceChip({ document_id: sc.document_id, page: sc.page, withheld: false })}</td>
+          <td>${renderSourceChip(sc.reference)}</td>
+          <td><span class="badge ${badgeClass(sc.verdict)}">${escapeHtml(sc.verdict)}</span></td>
+          <td class="mono">${escapeHtml(sc.reference_review_decision || "not recorded")}</td>
+          <td>${escapeHtml(sc.reason || "")}</td>
+        </tr>
+      `).join("");
+
+      const d = snap.damages;
+      const damagesHtml = !d
+        ? `<p class="muted" style="margin:0;font-size:12px;">No schema_version=2 calculation recorded for this run.</p>`
+        : `
+          <div style="margin-bottom:10px;">
+            <span class="badge badge-warning">CALCULATED FROM SUPPLIED INPUTS · NOT VERIFIED</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead><tr><th>Measure</th><th>Value</th><th>Recorded Source</th></tr></thead>
+              <tbody>
+                <tr><td>Stated contractual cap</td><td class="mono"><strong>${escapeHtml(d.display?.contract_cap ?? "—")}</strong></td><td>${renderSourceChip(d.sources?.contract_cap)}</td></tr>
+                <tr><td>Stated claim</td><td class="mono"><strong>${escapeHtml(d.display?.stated_claim ?? "—")}</strong></td><td>${renderSourceChip(d.sources?.uncapped_claim)}</td></tr>
+                <tr><td>Arithmetic difference vs. cap</td><td class="mono"><strong>${escapeHtml(d.display?.difference_vs_cap ?? "—")}</strong></td><td class="muted">—</td></tr>
+                <tr><td>Claim-to-cap multiplier</td><td class="mono"><strong>${escapeHtml(d.display?.claim_to_cap_multiplier ?? "—")}</strong></td><td class="muted">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top:10px;font-size:12px;">
+            <strong>Asserted basis:</strong> ${escapeHtml(d.legal_basis_statement || "—")}
+            <div style="margin-top:6px;">Recorded basis source: ${renderSourceChip(d.sources?.legal_basis)}</div>
+          </div>
+          <div style="margin-top:10px;">
+            <strong style="font-size:11.5px;color:var(--muted);">Interpretation limits</strong>
+            <ul class="muted" style="font-size:11.5px;margin:6px 0 0;padding-left:18px;">
+              ${(d.limitations || []).map(l => `<li>${escapeHtml(l)}</li>`).join("")}
+            </ul>
+          </div>
+        `;
+
+      container.innerHTML = `
+        <div class="section-card">
+          <div class="section-title"><span>Multimodal Signature Screening</span><span class="mono muted">${(snap.signature_checks || []).length} checks</span></div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead><tr><th>Target</th><th>Candidate Reference</th><th>Verdict</th><th>Ref Review</th><th>Reason</th></tr></thead>
+              <tbody>${sigRows || `<tr><td colspan="5" class="muted">No signature-screening results recorded.</td></tr>`}</tbody>
+            </table>
+          </div>
+          <div class="notice-box" style="margin-top:12px;">
+            Visual screening does not authenticate a signature or establish signer identity. The candidate reference must be independently reviewed by a human.
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-title"><span>Financial Arithmetic Panel</span></div>
+          ${damagesHtml}
+        </div>
+      `;
+      bindJumpChips(container);
+    }
+
+    function renderMemoTab(container, snap) {
+      const reqs = snap.requests || [];
+      const reqsHtml = reqs.length === 0
+        ? `<p class="muted" style="margin:0;font-size:12px;">No evidence requests opened.</p>`
+        : reqs.map(r => `
+          <div style="border:1px solid var(--line-soft);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--surface);">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:6px;">
+              <div>
+                <span class="mono cyan" style="font-weight:700;">${escapeHtml(r.id)}</span>
+                <span class="badge" style="margin-left:6px;">${escapeHtml(r.item)}</span>
+                <span class="mono muted" style="font-size:10.5px;margin-left:6px;">${escapeHtml(r.rule)}</span>
+              </div>
+              <span class="badge ${badgeClass(r.status)}">${escapeHtml(r.status)}</span>
+            </div>
+            <div style="font-size:12px;margin-bottom:8px;">${escapeHtml(r.need)}</div>
+            ${r.status === "open" ? `
+              <textarea class="req-answer-input" data-req-id="${escapeHtml(r.id)}" rows="2" style="width:100%;margin-bottom:6px;" placeholder="Enter human answer or document release confirmation..."></textarea>
+              <button type="button" class="btn btn-sm btn-primary btn-submit-answer" data-req-id="${escapeHtml(r.id)}">Submit Answer</button>
+            ` : `<div class="muted" style="font-size:11.5px;"><strong>Response:</strong> ${escapeHtml(r.response || "—")}</div>`}
+          </div>
+        `).join("");
+
+      const m = snap.memo;
+      const latestCheck = m && m.latest_check;
+      const memoHtml = !m
+        ? `<p class="muted" style="margin:0;font-size:12px;">No investigation memo has been submitted yet.</p>`
+        : `
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <span class="badge ${badgeClass(m.status)}">status: ${escapeHtml(m.status)}</span>
+            <span class="badge ${badgeClass(m.review?.decision)}">review: ${escapeHtml(m.review?.decision || "not recorded")}</span>
+            <span class="badge ${badgeClass(latestCheck?.status || (latestCheck?.passed ? "passed" : ""))}">
+              latest check: ${escapeHtml(latestCheck ? (latestCheck.status || (latestCheck.passed ? "passed" : "failed")) : "not run")}
+            </span>
+            <span class="badge">checks: ${escapeHtml(m.checks_count ?? 0)}</span>
+          </div>
+          ${latestCheck && Array.isArray(latestCheck.problems) && latestCheck.problems.length ? `
+            <div class="banner banner-danger" style="margin-bottom:10px;">
+              <div><strong>Verification Problems:</strong> ${latestCheck.problems.map(p => escapeHtml(p)).join(" • ")}</div>
+            </div>
+          ` : ""}
+          <p style="font-size:12.5px;margin:0 0 8px;"><strong>Conclusion:</strong> ${escapeHtml(m.conclusion || "—")}</p>
+          <p style="font-size:12.5px;margin:0 0 10px;"><strong>Remaining gaps:</strong> ${escapeHtml(m.gaps || "—")}</p>
+          ${(m.findings || []).length ? `
+            <div style="margin-top:8px;">
+              <strong style="font-size:11.5px;color:var(--muted);">Findings</strong>
+              ${m.findings.map(fi => `
+                <div style="padding:7px 0;border-bottom:1px solid var(--line-soft);font-size:12px;">
+                  <span class="badge">${escapeHtml(fi.item || "")}</span>
+                  <span style="margin-left:6px;">${escapeHtml(fi.summary || fi.text || "")}</span>
+                  <span class="mono cyan" style="margin-left:6px;font-size:11px;">${escapeHtml((fi.citations || []).join(", "))}</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        `;
+
+      const canResume = ["paused", "needs_input", "awaiting_signoff"].includes(snap.status);
+
+      container.innerHTML = `
+        <div class="section-card">
+          <div class="section-title"><span>Evidence Requests</span><span class="mono muted">${reqs.length}</span></div>
+          ${reqsHtml}
+        </div>
+        <div class="section-card">
+          <div class="section-title"><span>Investigation Memo</span></div>
+          ${memoHtml}
+        </div>
+        <div class="section-card">
+          <div class="section-title"><span>Human Sign-off &amp; Resume Controls</span></div>
+          <textarea id="reviewNotesInput" rows="2" style="width:100%;margin-bottom:10px;" placeholder="Enter attorney/reviewer notes (required for rejection, optional for approval)..."></textarea>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button id="btnApproveMemo" class="btn btn-success" ${!m ? "disabled" : ""}>✓ Approve Memo</button>
+            <button id="btnRejectMemo" class="btn btn-danger" ${!m ? "disabled" : ""}>✕ Reject Memo</button>
+            <button id="btnResumeRun" class="btn btn-amber" ${!canResume ? "disabled" : ""}>▶ Resume Run (+15 turns)</button>
+          </div>
+        </div>
+      `;
+
+      // Bind HITL actions
+      container.querySelectorAll(".btn-submit-answer").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const reqId = btn.dataset.reqId;
+          const textarea = container.querySelector(`.req-answer-input[data-req-id="${reqId}"]`);
+          const answer = (textarea ? textarea.value : "").trim();
+          if (!answer) return showToast("Please enter an answer before submitting.", "warn");
+          if (state.mode === "preview") {
+            const req = snap.requests.find(r => r.id === reqId);
+            if (req) { req.status = "answered"; req.response = answer; }
+            showToast(`[Preview] Recorded simulated answer for ${reqId}.`, "success");
+            renderAll();
+            return;
+          }
+          try {
+            await apiFetch(`/api/runs/${encodeURIComponent(state.selectedRunId)}/requests/${encodeURIComponent(reqId)}/answer`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ response: answer })
+            });
+            showToast(`Answer submitted for ${reqId}.`, "success");
+            await loadSnapshot(state.selectedRunId, false);
+          } catch (err) {
+            showToast(`Failed to submit answer: ${err.message}`, "error");
+          }
+        });
+      });
+
+      const approveBtn = document.getElementById("btnApproveMemo");
+      const rejectBtn = document.getElementById("btnRejectMemo");
+      const resumeBtn = document.getElementById("btnResumeRun");
+
+      const handleReview = async (approve) => {
+        const notes = (document.getElementById("reviewNotesInput").value || "").trim();
+        if (state.mode === "preview") {
+          if (snap.memo) {
+            snap.memo.status = approve ? "approved" : "rejected";
+            snap.memo.review = { decision: snap.memo.status, notes };
+          }
+          showToast(`[Preview] Memo marked as ${approve ? "approved" : "rejected"}.`, "success");
+          renderAll();
+          return;
+        }
+        try {
+          await apiFetch(`/api/runs/${encodeURIComponent(state.selectedRunId)}/memo/review`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ approve, notes })
+          });
+          showToast(`Memo ${approve ? "approved" : "rejected"}.`, "success");
+          await loadSnapshot(state.selectedRunId, false);
+        } catch (err) {
+          showToast(`Review failed: ${err.message}`, "error");
+        }
+      };
+
+      if (approveBtn) approveBtn.addEventListener("click", () => handleReview(true));
+      if (rejectBtn) rejectBtn.addEventListener("click", () => handleReview(false));
+      if (resumeBtn) {
+        resumeBtn.addEventListener("click", async () => {
+          if (state.mode === "preview") {
+            showToast("[Preview] Resume is simulated in offline mode.", "warn");
+            return;
+          }
+          try {
+            await apiFetch(`/api/runs/${encodeURIComponent(state.selectedRunId)}/resume`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ turns: 15 })
+            });
+            showToast("Run resumed (+15 turns). Streaming trace...", "success");
+            await loadSnapshot(state.selectedRunId, true);
+          } catch (err) {
+            showToast(`Resume failed: ${err.message}`, "error");
+          }
+        });
+      }
+    }
+
+    function renderSchemaTab(container, snap) {
+      const jsonText = JSON.stringify(snap || { message: "No active run snapshot loaded." }, null, 2);
+      container.innerHTML = `
+        <div class="section-card">
+          <div class="section-title"><span>FastAPI Endpoint Reference</span></div>
+          <ul class="mono muted" style="font-size:11.5px;margin:0;padding-left:18px;line-height:1.8;">
+            <li><span class="cyan">GET</span> /api/health</li>
+            <li><span class="cyan">GET</span> /api/documents?run_id=...</li>
+            <li><span class="cyan">GET</span> /api/documents/{document_id}/pages/{page}?run_id=...</li>
+            <li><span class="cyan">GET</span> /api/runs</li>
+            <li><span class="cyan">GET</span> /api/runs/{run_id}/snapshot</li>
+            <li><span class="cyan">GET</span> /api/runs/{run_id}/stream (SSE)</li>
+            <li><span class="cyan">GET</span> /api/runs/{run_id}/report[?download=1]</li>
+            <li><span class="amber">POST</span> /api/runs/start • /resume • /requests/{id}/answer • /memo/review</li>
+          </ul>
+        </div>
+        <div class="section-card">
+          <div class="section-title">
+            <span>Active Snapshot JSON</span>
+            <button id="btnCopyJson" class="btn btn-sm btn-primary">Copy JSON</button>
+          </div>
+          <pre id="rawJsonPre" class="json-pre">${escapeHtml(jsonText)}</pre>
+        </div>
+      `;
+
+      document.getElementById("btnCopyJson").addEventListener("click", () => {
+        const ta = document.createElement("textarea");
+        ta.value = jsonText;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Snapshot JSON copied to clipboard.", "success");
+        } catch (_) {
+          showToast("Copy failed — select JSON manually.", "warn");
+        }
+        ta.remove();
+      });
+    }
+
+    function bindJumpChips(root) {
+      root.querySelectorAll("[data-jump-doc]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          jumpToSource(btn.dataset.jumpDoc, Number(btn.dataset.jumpPage) || 1);
+        });
+      });
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderBanners();
+      renderKpis();
+      renderDocumentViewer();
+      renderActiveTab();
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("runSelector").addEventListener("change", (e) => {
+        if (state.mode === "live" && e.target.value) loadSnapshot(e.target.value, true);
+      });
+
+      document.getElementById("btnRefresh").addEventListener("click", () => bootstrap());
+
+      document.getElementById("docSelector").addEventListener("change", (e) => {
+        const doc = state.documents.find(d => d.document_id === e.target.value);
+        if (doc) {
+          state.selectedDocId = doc.document_id;
+          state.selectedPage = (doc.pages && doc.pages[0]) || 1;
+          renderDocumentViewer();
+        }
+      });
+
+      document.getElementById("btnPrevPage").addEventListener("click", () => {
+        const doc = state.documents.find(d => d.document_id === state.selectedDocId);
+        if (!doc) return;
+        const idx = doc.pages.indexOf(state.selectedPage);
+        if (idx > 0) { state.selectedPage = doc.pages[idx - 1]; renderDocumentViewer(); }
+      });
+
+      document.getElementById("btnNextPage").addEventListener("click", () => {
+        const doc = state.documents.find(d => d.document_id === state.selectedDocId);
+        if (!doc) return;
+        const idx = doc.pages.indexOf(state.selectedPage);
+        if (idx >= 0 && idx < doc.pages.length - 1) { state.selectedPage = doc.pages[idx + 1]; renderDocumentViewer(); }
+      });
+
+      document.getElementById("btnZoomIn").addEventListener("click", () => {
+        state.zoom = Math.min(200, state.zoom + 15);
+        renderDocumentViewer();
+      });
+      document.getElementById("btnZoomOut").addEventListener("click", () => {
+        state.zoom = Math.max(60, state.zoom - 15);
+        renderDocumentViewer();
+      });
+      document.getElementById("btnZoomReset").addEventListener("click", () => {
+        state.zoom = 100;
+        renderDocumentViewer();
+      });
+
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.imgFilter = btn.dataset.filter;
+          document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b === btn));
+          renderDocumentViewer();
+        });
+      });
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+          renderActiveTab();
+        });
+      });
+
+      // Start Run Modal
+      const modal = document.getElementById("startRunModal");
+      const openModal = () => {
+        document.getElementById("startRunHint").textContent = state.mode === "preview"
+          ? "Offline Preview Mode: this will simulate a toast without calling the backend."
+          : `Server status: ${state.health && state.health.live_run_ready ? "ready to run" : "not ready (check server key)"}`;
+        modal.classList.remove("hidden");
+      };
+      const closeModal = () => modal.classList.add("hidden");
+
+      document.getElementById("btnStartRun").addEventListener("click", openModal);
+      document.getElementById("btnCancelStartRun").addEventListener("click", closeModal);
+      document.getElementById("btnConfirmStartRun").addEventListener("click", async () => {
+        const turns = Math.max(5, Math.min(50, Number(document.getElementById("turnsInput").value) || 30));
+        closeModal();
+        if (state.mode === "preview") {
+          showToast(`[Preview] Simulated POST /api/runs/start with turns=${turns}.`, "warn");
+          return;
+        }
+        try {
+          const res = await apiFetch("/api/runs/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ turns })
+          });
+          showToast(`Started run ${res.run_id || ""}`, "success");
+          await bootstrap();
+          if (res.run_id) await loadSnapshot(res.run_id, true);
+        } catch (err) {
+          showToast(`Failed to start run: ${err.message}`, "error");
+        }
+      });
+
+      bootstrap();
+    });
+  </script>
+</body>
+</html>
