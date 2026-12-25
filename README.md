@@ -1,6 +1,8 @@
 # VeriSight AI
 
 ### AI-Assisted Forensic Investigation for Legal and Financial Disputes
+**Live UI Demo (Preview Mode):** https://chloee-ne.github.io/verisight-forensic-agent/
+*(Interactive interface using illustrative sample data; full forensic agent pipeline is in this repository.)*
 
 VeriSight AI is a multimodal AI investigation agent designed to help legal teams, forensic accountants, and compliance professionals examine complex documentary evidence.
 
