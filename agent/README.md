@@ -27,12 +27,12 @@ CASE_DIR=../cases/other ./helper setup # work on a different case
 ./helper test [--no-verification]      # offline tests; verification is on by default; never call the live API
 ./helper run --turns 30                # run the agent
 ./helper run --resume RUN_ID --turns 15
-./helper review RUN_ID --approve  | --reject --reviewer "Name" --notes "..." | --answer R1 --notes "..."
-./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Name" --notes "..."
-./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Name" --notes "..."
-./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Name"
-./helper review RUN_ID --delete-provider-file DOC_ID --reviewer "Name"
-./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Name" --notes "Retention disposition reviewed"
+./helper review RUN_ID --approve | --reject --notes "..." | --answer R1 --notes "..."
+./helper review RUN_ID --confirm-privileged DOC_ID --notes "..."
+./helper review RUN_ID --reject-privileged DOC_ID --notes "..."
+./helper review RUN_ID --retry-privileged-cleanup DOC_ID
+./helper review RUN_ID --delete-provider-file DOC_ID
+./helper review RUN_ID --review-provider-retention DOC_ID --notes "Retention disposition reviewed"
 ./helper verify RUN_ID --memo | --checklist   # run the verification checks on a finished run
 ./helper branch RUN_ID                 # continue a run from its checklist with verification on
 ./helper reset [--clear-runs]
@@ -43,11 +43,11 @@ CASE_DIR=../cases/other ./helper setup # work on a different case
 
 A local privilege flag withdraws facts and purges local derived caches but does not delete the original source or earlier audit/conversation excerpts. Where VeriSight has a recorded Meta Files API upload ID, use the following command to delete that exact upload:
 
-    ./helper review RUN_ID --delete-provider-file DOC_ID --reviewer "Reviewer label"
+    ./helper review RUN_ID --delete-provider-file DOC_ID
 
 Memo approval remains blocked until the API confirms deletion and a separate provider-retention disposition is recorded:
 
-    ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer label" --notes "Describe remaining provider-retention questions."
+    ./helper review RUN_ID --review-provider-retention DOC_ID --notes "Describe remaining provider-retention questions."
 
 This confirms deletion from the Files API only, not erasure of inference requests, logs, backups, or other provider-side records. If no Files API ID is recorded, an operator must still investigate whether non-file requests or older uploads may have processed the document. OIDC reviewer authentication is implemented for the local CLI but requires an integration test with the organization's actual identity provider. See ../docs/PRODUCTION_READINESS.md, ../docs/SECURITY_PRIVACY_REVIEW.md, and ../docs/INDEPENDENT_VALIDATION_PROTOCOL.md before production use.
 
