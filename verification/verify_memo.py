@@ -240,14 +240,34 @@ def _signature_problems(
             "on the cited page"
         ]
 
-    return [
-        f"{item} is marked proven, but the signature attributed to "
-        f"{check.get('signer')} on {check['document_id']} "
-        f"p{check.get('page')} is {check.get('verdict')}: mark the item "
-        "not proven and name it as a gap"
-        for check in checks
-        if check.get("verdict") != "consistent"
-    ]
+    problems = []
+    for check in checks:
+        reference = check.get("reference") or {}
+        reference_document_id = reference.get("document_id")
+        reference_review = check.get("reference_review") or {}
+
+        if reference_document_id and case.flagged(reference_document_id):
+            problems.append(
+                f"{item} uses a signature reference from confidential document "
+                f"{reference_document_id}; choose a non-confidential specimen"
+            )
+        elif reference_review.get("decision") != "confirmed":
+            decision = reference_review.get("decision", "not recorded")
+            problems.append(
+                f"{item} cannot be proven from visual signature screening alone: "
+                f"reference provenance and signer attribution for "
+                f"{reference_document_id or 'the reference page'} are {decision}; "
+                "a human reviewer must confirm them first"
+            )
+
+        if check.get("verdict") != "consistent":
+            problems.append(
+                f"{item} is marked proven, but the signature attributed to "
+                f"{check.get('signer')} on {check['document_id']} "
+                f"p{check.get('page')} is {check.get('verdict')}: mark the item "
+                "not proven and name it as a gap"
+            )
+    return problems
 
 
 def _citation_problems(case, item: str, citation: dict) -> list:

@@ -8,7 +8,7 @@ Verification is enabled for runs with `VERIFICATION=on` in `.env`. The checks li
 |---|---|---|---|
 | `set_checklist` | `verification/verify_checklist.py` | Compares the agent checklist with the case's facilitator-only ground truth. Muse Spark assesses coverage; code calculates the score. | Returns feedback without exposing the ground-truth checklist. After the configured retry limit, the draft may be accepted with the score retained for human review. |
 | `request_evidence` | `verification/verify_evidence_request.py` | Checks that the request concerns an unresolved checklist item and that all visible, non-confidential documents have been reviewed. | Refuses the request with the reason. |
-| `submit_memo` | `verification/verify_memo.py` | Checks that every checklist item has a finding; proven findings cite recorded facts; citations match the recorded document, page, and quote; confidential documents are not cited; signature-dependent findings have a screening result on the cited page; and no evidence request remains open. | Refuses the memo with the identified problems. |
+| `submit_memo` | `verification/verify_memo.py` | Checks that every checklist item has a finding; proven findings cite recorded facts; citations match the recorded document, page, and quote; confidential documents are not cited; signature-dependent findings have a consistent visual screening result and a human-confirmed reference provenance record; and no evidence request remains open. | Refuses the memo with the identified problems. |
 | `submit_memo` | `verification/verify_claims.py` | Uses a model check to assess whether each finding is supported by its cited quotations. | Refuses unsupported claims. |
 | After repeated memo refusals | `agent_kit/tools/submit_memo.py` | Escalates a repeatedly refused memo when one affected checklist item can be identified unambiguously. | Escalates to a human; otherwise returns the unresolved refusal rather than guessing. |
 | After checks pass | `agent_kit/tools/submit_memo.py` | Files the memo as awaiting attorney sign-off. | The memo is not automatically approved. A human reviewer must approve or reject it. |
@@ -19,7 +19,15 @@ Verification is enabled for runs with `VERIFICATION=on` in `.env`. The checks li
 
 A `consistent` verdict means only that the model reported visual similarity in the supplied images. It does **not** authenticate a signature, establish who signed, prove that a reference sample genuinely belongs to a person, or establish authority to sign. An `inconsistent`, `unclear`, or `unsigned` result prevents a signature-dependent finding from being marked proven by the memo rules. Even a `consistent` result is only one screening input and must be independently reviewed by a qualified human before any real-world reliance.
 
-The reference page's provenance and signer attribution must be independently verified. Do not describe this tool as handwriting authentication, forgery detection, identity verification, or a certified forensic examination.
+The reference page's provenance and signer attribution must be independently verified. The verification layer records this as a separate human decision; a model cannot set its own reference to confirmed. To record the decision after checking the original source record and a genuine specimen outside the model's visual comparison, run from the `agent/` directory:
+
+```bash
+./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --notes "Describe the independent provenance check"
+```
+
+Use `--decision rejected` with explanatory notes if provenance cannot be established. A rejected or pending reference does not support a proven signature finding. A later review can only confirm a specimen after the reviewer has actually verified its provenance; do not use the command as a rubber stamp.
+
+Even after a reference is human-confirmed, the model's result remains a visual consistency observation, not handwriting authentication. This workflow does not establish the target signer's identity, authority, intent, or document authenticity. Do not describe this tool as handwriting authentication, forgery detection, identity verification, or a certified forensic examination.
 
 ## Other controls
 

@@ -88,6 +88,7 @@ def segment(
             model=sam_model(),
             input=[
                 {
+                    "type": "message",
                     "role": "user",
                     "content": [
                         {"type": "input_text", "text": prompt},
@@ -112,6 +113,10 @@ def run(ctx: Context, args: dict) -> dict:
         return {
             "error": "the reference must be a different page; its provenance and signer attribution must be independently verified by a human"
         }
+    if ctx.case.flagged(document_id) or ctx.case.flagged(reference_id):
+        return {"error": "confidential/privileged documents cannot be used as signature targets or reference specimens"}
+    if not signer.strip():
+        return {"error": "signer attribution must be a non-empty name"}
     target_img = document_text.page_image(ctx.root, document_id, page)
     ref_img = document_text.page_image(ctx.root, reference_id, reference_page)
 
@@ -165,6 +170,7 @@ def run(ctx: Context, args: dict) -> dict:
                 model=model(),
                 input=[
                     {
+                        "type": "message",
                         "role": "user",
                         "content": [
                             {"type": "input_text", "text": prompt},

@@ -4,7 +4,9 @@
     ./helper review RUN_ID --approve [--notes "..."]
     ./helper review RUN_ID --reject --notes "what to fix"
     ./helper review RUN_ID --answer R1 --notes "reply to the evidence request"
+    ./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --notes "Verified against source register and original signed specimen"
 
+A signature-reference confirmation is a human action. Confirm only after independently checking the reference document's provenance and signer attribution.
 Then resume the same run: ./helper run --resume RUN_ID
 """
 
@@ -30,6 +32,14 @@ def main() -> None:
     group.add_argument("--approve", action="store_true")
     group.add_argument("--reject", action="store_true")
     group.add_argument("--answer", metavar="REQUEST_ID")
+    group.add_argument("--review-signature-reference", metavar="REFERENCE_DOCUMENT_ID")
+    parser.add_argument("--page", type=int, help="Reference page for --review-signature-reference")
+    parser.add_argument("--signer", help="Signer attributed to the reference specimen")
+    parser.add_argument(
+        "--decision",
+        choices=("confirmed", "rejected"),
+        help="Human provenance decision for the reference specimen",
+    )
     parser.add_argument("--notes", default="")
     args = parser.parse_args()
     if not (ROOT / "workspace/case_records" / f"{args.run_id}.json").is_file():
@@ -40,22 +50,39 @@ def main() -> None:
             result = case.answer_request(
                 args.answer, args.notes or "Answered by reviewer."
             )
+        elif args.review_signature_reference:
+            if args.page is None or not args.signer or not args.decision:
+                parser.error(
+                    "--review-signature-reference requires --page, --signer, and --decision"
+                )
+            result = case.review_signature_reference(
+                args.review_signature_reference,
+                args.page,
+                args.signer,
+                args.decision,
+                args.notes,
+            )
         else:
+            if args.page is not None or args.signer or args.decision:
+                parser.error("--page, --signer, and --decision are only valid with --review-signature-reference")
             if args.reject and not args.notes:
                 parser.error("--reject needs --notes saying what to fix")
             result = case.review_memo(args.approve, args.notes)
     except CaseError as error:
         parser.error(str(error))
-    print(
-        json.dumps(
-            {
-                k: result.get(k)
-                for k in ("id", "status", "review", "response")
-                if k in result
-            },
-            indent=2,
+    if args.review_signature_reference:
+        print(json.dumps(result, indent=2))
+    else:
+        print(
+            json.dumps(
+                {
+                    k: result.get(k)
+                    for k in ("id", "status", "review", "response")
+                    if k in result
+                },
+                indent=2,
+            )
         )
-    )
     print(f"Now resume the same run: ./helper run --resume {args.run_id}")
 
 

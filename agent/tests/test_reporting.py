@@ -236,5 +236,105 @@ class ReportingTests(unittest.TestCase):
         )
 
 
+    def test_run_scoped_damages_output_renders_current_source_facts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            run_id = "run-demo-456"
+            run_dir = root / "workspace" / "runs" / run_id
+            run_dir.mkdir(parents=True)
+            (root / "workspace" / "case_records").mkdir(parents=True)
+
+            progress = {"run_id": run_id, "status": "awaiting_signoff", "verification": True}
+            case = self.sample()["case"]
+            case["run_id"] = run_id
+            case["facts"].append({
+                "id": "F3", "item": "damages", "document_id": "DOC-CLAIM",
+                "page": 1, "quote": "Claimed amount: $2,500.00.",
+                "claim": "The claim schedule asserts $2,500.00."
+            })
+            (run_dir / "progress.json").write_text(json.dumps(progress), encoding="utf-8")
+            (root / "workspace" / "case_records" / f"{run_id}.json").write_text(
+                json.dumps(case), encoding="utf-8"
+            )
+            damages = {
+                "schema_version": 3,
+                "run_id": run_id,
+                "calculation_type": "arithmetic_only",
+                "display": {
+                    "contract_cap": "$1,000.00",
+                    "stated_claim": "$2,500.00",
+                    "difference_vs_cap": "$1,500.00",
+                    "amount_above_cap_arithmetic": "$1,500.00",
+                    "claim_to_cap_multiplier": "2.50x",
+                },
+                "sources": {
+                    "contract_cap": [
+                        {"fact_id": "F1", "document_id": "DOC-MSA", "page": 4}
+                    ],
+                    "uncapped_claim": [
+                        {"fact_id": "F3", "document_id": "DOC-CLAIM", "page": 1}
+                    ],
+                },
+                "limitations": ["Arithmetic only; payment and causation are not verified."],
+            }
+            (run_dir / "damages_quantification.json").write_text(
+                json.dumps(damages), encoding="utf-8"
+            )
+
+            output_path = export_report(
+                root, run_id=run_id, output=root / "dossier.html"
+            )
+            output = output_path.read_text(encoding="utf-8")
+
+            self.assertIn("Financial arithmetic", output)
+            self.assertIn("$1,500.00", output)
+            self.assertIn("DOC-MSA · p.4", output)
+            self.assertIn("DOC-CLAIM · p.1", output)
+            self.assertIn("Arithmetic only; payment and causation are not verified.", output)
+
+    def test_run_scoped_calculation_is_suppressed_after_source_becomes_privileged(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            run_id = "run-demo-789"
+            run_dir = root / "workspace" / "runs" / run_id
+            run_dir.mkdir(parents=True)
+            (root / "workspace" / "case_records").mkdir(parents=True)
+
+            case = self.sample()["case"]
+            case["run_id"] = run_id
+            case["facts"].append({
+                "id": "F3", "item": "damages", "document_id": "DOC-PRIV",
+                "page": 2, "quote": "Claimed amount: $2,500.00.",
+                "claim": "Privileged source"
+            })
+            (root / "workspace" / "case_records" / f"{run_id}.json").write_text(
+                json.dumps(case), encoding="utf-8"
+            )
+            (run_dir / "progress.json").write_text(
+                json.dumps({"run_id": run_id, "status": "done"}), encoding="utf-8"
+            )
+            damages = {
+                "schema_version": 3,
+                "run_id": run_id,
+                "display": {
+                    "contract_cap": "$1,000.00", "stated_claim": "$2,500.00",
+                    "difference_vs_cap": "$1,500.00",
+                    "amount_above_cap_arithmetic": "$1,500.00",
+                    "claim_to_cap_multiplier": "2.50x"
+                },
+                "sources": {
+                    "contract_cap": [{"fact_id": "F1", "document_id": "DOC-MSA", "page": 4}],
+                    "uncapped_claim": [{"fact_id": "F3", "document_id": "DOC-PRIV", "page": 2}]
+                },
+                "limitations": ["Arithmetic only."]
+            }
+            (run_dir / "damages_quantification.json").write_text(
+                json.dumps(damages), encoding="utf-8"
+            )
+            output_path = export_report(root, run_id, root / "withheld.html")
+            output = output_path.read_text(encoding="utf-8")
+            self.assertNotIn("CALCULATED FROM SUPPLIED INPUTS · NOT VERIFIED", output)
+            self.assertNotIn("$1,500.00", output)
+
 if __name__ == "__main__":
     unittest.main()
