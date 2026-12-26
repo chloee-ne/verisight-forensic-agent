@@ -42,6 +42,12 @@ Before a pending privilege flag can be approved, a human must explicitly confirm
 
 Rejecting the designation does not restore withdrawn facts. The document must be re-analyzed and new facts recorded. The `--reviewer` value is an operator-entered label, not authenticated identity; production deployments need authenticated reviewer identities and access controls.
 
+Before approving a memo, also record a separate provider-retention disposition when a privilege flag exists. This is an operator's review of what may have been sent and the applicable retention/deletion process; it does not delete data or prove erasure:
+```bash
+./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Describe the provider retention/disposition reviewed; do not claim deletion unless independently verified."
+```
+Memo approval remains blocked until this review is recorded. The recorded status is `reviewed`, not `deleted`; VeriSight does not call a provider deletion API.
+
 ## Other controls
 
 - `flag_privileged` marks confidential or privileged documents; flagged documents cannot be cited, their previously recorded facts are withdrawn, and local derived text/analysis/render caches are purged.
