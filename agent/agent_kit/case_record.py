@@ -79,7 +79,9 @@ class CaseRecord:
 
     def flagged(self, document_id: str) -> bool:
         return any(
-            flag["document_id"] == document_id and flag["kind"] == "privileged"
+            flag.get("document_id") == document_id
+            and flag.get("kind") == "privileged"
+            and flag.get("review") != "rejected"
             for flag in self.data["flags"]
         )
 
@@ -316,18 +318,27 @@ class CaseRecord:
         return dict(fact, progress=self.progress())
 
     def flag_privileged(self, document_id: str, reason: str) -> dict:
-        document_text.get_document(self.root, document_id)
+        document = document_text.get_document(self.root, document_id)
         if self.flagged(document_id):
             return next(
                 f
-                for f in self.data["flags"]
-                if f["document_id"] == document_id and f["kind"] == "privileged"
+                for f in reversed(self.data["flags"])
+                if f.get("document_id") == document_id
+                and f.get("kind") == "privileged"
+                and f.get("review") != "rejected"
             )
+
+        # Remove local derived copies, but preserve the original source and provider
+        # file registry so an authorized operator can investigate external retention.
+        local_purge = document_text.purge_local_document_caches(self.root, document)
         flag = {
             "kind": "privileged",
             "document_id": document_id,
             "reason": str(reason),
             "review": "pending",
+            "local_cache_purge": local_purge,
+            "provider_file_id_recorded": local_purge["provider_file_id_recorded"],
+            "provider_deletion_status": "not_attempted_manual_review_required",
             "at": now(),
         }
         self.data["flags"].append(flag)
@@ -344,9 +355,74 @@ class CaseRecord:
         self._save(
             "document_flagged",
             "agent",
-            {"document_id": document_id, "withdrawn_facts": withdrawn},
+            {
+                "document_id": document_id,
+                "withdrawn_facts": withdrawn,
+                "local_cache_purge": local_purge,
+                "provider_deletion_status": flag["provider_deletion_status"],
+            },
         )
         return flag
+
+    def review_privileged(
+        self, document_id: str, decision: str, notes: str, reviewer: str
+    ) -> dict:
+        """Human-review a privilege classification without silently restoring withdrawn facts."""
+        document_id = str(document_id or "").strip()
+        reviewer = str(reviewer or "").strip()
+        if not document_id:
+            raise CaseError("document ID is required")
+        if not reviewer:
+            raise CaseError("reviewer name or ID is required")
+        if decision not in ("confirmed", "rejected"):
+            raise CaseError("privilege decision must be confirmed or rejected")
+        if decision == "rejected" and not str(notes or "").strip():
+            raise CaseError("rejecting a privilege flag requires explanatory notes")
+
+        flag = next(
+            (
+                entry
+                for entry in reversed(self.data.get("flags", []))
+                if entry.get("kind") == "privileged"
+                and entry.get("document_id") == document_id
+                and entry.get("review") == "pending"
+            ),
+            None,
+        )
+        if flag is None:
+            raise CaseError(f"no pending privilege flag exists for {document_id}")
+
+        flag["review"] = decision
+        flag["reviewer"] = reviewer
+        flag["review_notes"] = str(notes or "").strip()
+        flag["reviewed_at"] = now()
+
+        if decision == "rejected":
+            # Facts withdrawn at flag time remain withdrawn. The document must be
+            # analyzed again and new facts recorded from the source before reliance.
+            self.data["read_ids"] = [
+                read_id for read_id in self.data.get("read_ids", [])
+                if read_id != document_id
+            ]
+
+        self._save(
+            "privilege_flag_reviewed",
+            reviewer,
+            {
+                "document_id": document_id,
+                "decision": decision,
+                "notes": str(notes or "").strip(),
+                "requires_reanalysis": decision == "rejected",
+            },
+        )
+        return {
+            "document_id": document_id,
+            "decision": decision,
+            "reviewer": reviewer,
+            "requires_reanalysis": decision == "rejected",
+            "source_facts_restored": False,
+            "provider_deletion_status": flag["provider_deletion_status"],
+        }
 
     def add_signature_check(self, result: dict) -> dict:
         record = dict(result, at=now())
@@ -507,24 +583,42 @@ class CaseRecord:
         raise CaseError(f"no request {request_id}")
 
     def review_memo(
-        self, approve: bool, notes: str = "", flag_decisions: dict | None = None
+        self, approve: bool, notes: str = "", reviewer: str = "human"
     ) -> dict:
         if type(approve) is not bool:
             raise CaseError("memo review decision must be a boolean")
         memo = self.data.get("memo")
         if not memo:
             raise CaseError("no memo has been filed")
+        reviewer = str(reviewer or "").strip()
+        if not reviewer:
+            raise CaseError("reviewer name or ID is required")
+
+        pending_privilege_flags = [
+            flag.get("document_id")
+            for flag in self.data.get("flags", [])
+            if flag.get("kind") == "privileged" and flag.get("review") == "pending"
+        ]
+        if approve and pending_privilege_flags:
+            raise CaseError(
+                "memo cannot be approved while privilege flags remain unreviewed: "
+                + ", ".join(sorted(set(pending_privilege_flags)))
+                + "; review each flag explicitly with ./helper review RUN_ID "
+                "--confirm-privileged DOC_ID or --reject-privileged DOC_ID"
+            )
+
         memo["review"] = {
             "decision": "approved" if approve else "rejected",
             "notes": notes,
+            "reviewer": reviewer,
             "at": now(),
         }
         memo["status"] = "approved" if approve else "rejected"
-        for flag in self.data["flags"]:
-            flag["review"] = (flag_decisions or {}).get(
-                flag["document_id"], "confirmed" if approve else flag["review"]
-            )
-        self._save("memo_reviewed", "human", {"decision": memo["status"]})
+        self._save(
+            "memo_reviewed",
+            reviewer,
+            {"decision": memo["status"], "reviewer": reviewer, "notes": notes},
+        )
         return memo
 
     # ---- reads ----
