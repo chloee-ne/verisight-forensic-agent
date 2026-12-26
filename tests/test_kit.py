@@ -439,14 +439,33 @@ class KitTest(unittest.TestCase):
             "reviewer-cleanup",
             case.data["audit"][-1]["actor"],
         )
+        file_id = retried.get("provider_file_id")
+        self.assertTrue(file_id)
+        with self.assertRaisesRegex(CaseError, "known Meta Files API uploads are deleted"):
+            case.review_memo(
+                True, "attempt before provider file deletion", "reviewer-cleanup"
+            )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_requested", "reviewer-cleanup"
+        )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "deleted_from_files_api", "reviewer-cleanup"
+        )
+        self.assertTrue(
+            document_text.clear_provider_file_id(self.root, "DOC-REPORT", file_id)
+        )
         with self.assertRaisesRegex(CaseError, "provider-side retention is manually reviewed"):
-            case.review_memo(True, "attempt before provider retention review", "reviewer-cleanup")
+            case.review_memo(
+                True, "attempt before provider retention review", "reviewer-cleanup"
+            )
         retention = case.review_provider_retention(
             "DOC-REPORT",
-            "Reviewed provider retention disposition; no remote deletion was attempted by VeriSight.",
+            "Known Files API upload deleted. Other provider-side records were not "
+            "independently verified as erased.",
             "reviewer-cleanup",
         )
-        self.assertFalse(retention["remote_deletion_attempted"])
+        self.assertTrue(retention["remote_file_deleted_from_files_api"])
+        self.assertFalse(retention["complete_provider_erasure_proven"])
         case.review_memo(True, "approved after local and provider retention review", "reviewer-cleanup")
         self.assertEqual("approved", case.data["memo"]["status"])
 
@@ -486,11 +505,25 @@ class KitTest(unittest.TestCase):
         self.assertEqual("confirmed", decision["decision"])
         self.assertEqual("reviewer-1", decision["reviewer"])
         self.assertTrue(case.flagged("DOC-REPORT"))
-        with self.assertRaisesRegex(CaseError, "provider-side retention is manually reviewed"):
-            case.review_memo(True, "attempt before provider retention review", "reviewer-1")
+        with self.assertRaisesRegex(CaseError, "known Meta Files API uploads are deleted"):
+            case.review_memo(
+                True, "attempt before provider upload deletion", "reviewer-1"
+            )
+        file_id = document_text.provider_file_id(self.root, "DOC-REPORT")
+        self.assertTrue(file_id)
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_requested", "reviewer-1"
+        )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "deleted_from_files_api", "reviewer-1"
+        )
+        self.assertTrue(
+            document_text.clear_provider_file_id(self.root, "DOC-REPORT", file_id)
+        )
         case.review_provider_retention(
             "DOC-REPORT",
-            "Reviewed provider retention; remote deletion is not confirmed.",
+            "Known Files API upload deleted. Other provider-side records were not "
+            "independently verified as erased.",
             "reviewer-1",
         )
         case.review_memo(True, "approved after privilege and retention review", "reviewer-1")
