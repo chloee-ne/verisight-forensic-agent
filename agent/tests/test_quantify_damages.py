@@ -63,7 +63,7 @@ class QuantifyDamagesTests(unittest.TestCase):
         self.assertEqual(["F1"], result["cap_fact_ids"])
         self.assertEqual(["F2"], result["claim_fact_ids"])
         self.assertEqual("run-demo-123", result["run_id"])
-        self.assertEqual(2, result["schema_version"])
+        self.assertEqual(3, result["schema_version"])
         self.assertEqual("$1,500.00", result["display"]["amount_above_cap_arithmetic"])
         self.assertEqual(
             [{"fact_id": "F1", "document_id": "DOC-CONTRACT", "page": "8"}],
