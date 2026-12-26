@@ -216,10 +216,13 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
 
     for _attempt in range(MAX_ATTEMPTS):
         try:
+            attempt_prompt = prompt + (
+                f"\nYour previous output was invalid: {error}" if error else ""
+            )
             output = ask(
                 client,
                 [
-                    {"type": "input_text", "text": prompt},
+                    {"type": "input_text", "text": attempt_prompt},
                     {"type": "input_file", "file_id": file_id},
                 ],
             )
@@ -227,9 +230,12 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
             if document["modality"] != "pdf":
                 raise
             try:
+                fallback_prompt = prompt + (
+                    f"\nYour previous output was invalid: {error}" if error else ""
+                )
                 output = ask(
                     client,
-                    _rendered_page_content(root, document, prompt),
+                    _rendered_page_content(root, document, fallback_prompt),
                 )
                 source = "rendered_pages"
             except (DocumentError, openai.APIError) as fallback_error:
