@@ -285,6 +285,7 @@ def purge_local_document_caches(root: Path, document: dict) -> dict:
         "analysis_cache_files_removed": len(analysis_files),
         "rendered_page_files_removed": len(rendered_images) + int(manifest_existed),
         "provider_file_id_recorded": bool(provider_file_id),
+        "provider_file_id": provider_file_id if isinstance(provider_file_id, str) else None,
         "provider_deletion_attempted": False,
         "provider_retention_review_required": True,
     }
@@ -324,6 +325,48 @@ def _file_id(client: OpenAI, root: Path, document: dict) -> str:
         current[document["sha256"]] = file_id
         registry_path.write_text(json.dumps(current, indent=2))
     return file_id
+
+
+def provider_file_id(root: Path, document_id: str) -> str | None:
+    """Return the exact Meta Files API ID recorded for this source PDF, if any."""
+    document = get_document(root, document_id)
+    registry_path = cache(root) / "files.json"
+    if not registry_path.is_file():
+        return None
+    try:
+        with _REGISTRY_LOCK:
+            registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise DocumentError("provider file registry is unreadable; refusing to guess a file ID") from error
+    if not isinstance(registry, dict):
+        raise DocumentError("provider file registry is invalid; refusing to guess a file ID")
+    value = registry.get(document["sha256"])
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def clear_provider_file_id(
+    root: Path, document_id: str, expected_file_id: str
+) -> bool:
+    """Remove a SHA-256 mapping only when it still points to the deleted provider file."""
+    document = get_document(root, document_id)
+    registry_path = cache(root) / "files.json"
+    if not registry_path.is_file():
+        return False
+
+    with _REGISTRY_LOCK:
+        try:
+            registry = json.loads(registry_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise DocumentError("provider file registry is unreadable; cannot clear deleted ID") from error
+        if not isinstance(registry, dict):
+            raise DocumentError("provider file registry is invalid; cannot clear deleted ID")
+        if registry.get(document["sha256"]) != expected_file_id:
+            return False
+        registry.pop(document["sha256"], None)
+        temporary = registry_path.with_suffix(registry_path.suffix + ".tmp")
+        temporary.write_text(json.dumps(registry, indent=2), encoding="utf-8")
+        temporary.replace(registry_path)
+    return True
 
 
 TRANSCRIPTION_PROMPT_VERSION = "3"
