@@ -13,6 +13,7 @@ import importlib
 import re
 from typing import TYPE_CHECKING
 
+from .. import settings
 from .request_evidence import escalate
 
 if TYPE_CHECKING:
@@ -91,6 +92,10 @@ DEFINITION = {
 
 
 def run(ctx: Context, args: dict) -> dict:
+    if ctx.verification:
+        settings.require_external_data_processing_authorized(
+            ctx.root, purpose="verification"
+        )
     memo = {
         "conclusion": str(args.get("conclusion", "")),
         "findings": args.get("findings") or [],
