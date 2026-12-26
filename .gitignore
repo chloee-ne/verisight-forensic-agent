@@ -3,3 +3,12 @@
 
 .env
 .env.*
+
+# Local application runtime and case material (never commit client or audit data)
+.venv/
+workspace/inbox/
+workspace/runs/
+workspace/case_records/
+workspace/cache/
+workspace/audit/
+workspace/control.json
