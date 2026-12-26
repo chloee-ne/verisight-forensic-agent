@@ -191,6 +191,13 @@ class KitTest(unittest.TestCase):
             "not_attempted_manual_review_required",
             reviewed["provider_deletion_status"],
         )
+        retention = case.review_provider_retention(
+            "DOC-REPORT",
+            "Reviewed provider-side retention requirements; no remote deletion is claimed.",
+            "reviewer-legacy",
+        )
+        self.assertEqual("reviewed", retention["provider_retention_review"])
+        self.assertFalse(retention["remote_deletion_attempted"])
 
     def test_privileged_flag_still_blocks_document_when_local_purge_fails(self) -> None:
         self.read(["DOC-REPORT"])
@@ -253,7 +260,15 @@ class KitTest(unittest.TestCase):
             "reviewer-cleanup",
             case.data["audit"][-1]["actor"],
         )
-        case.review_memo(True, "approved after successful local cleanup", "reviewer-cleanup")
+        with self.assertRaisesRegex(CaseError, "provider-side retention is manually reviewed"):
+            case.review_memo(True, "attempt before provider retention review", "reviewer-cleanup")
+        retention = case.review_provider_retention(
+            "DOC-REPORT",
+            "Reviewed provider retention disposition; no remote deletion was attempted by VeriSight.",
+            "reviewer-cleanup",
+        )
+        self.assertFalse(retention["remote_deletion_attempted"])
+        case.review_memo(True, "approved after local and provider retention review", "reviewer-cleanup")
         self.assertEqual("approved", case.data["memo"]["status"])
 
     def test_privilege_decision_is_explicit_and_never_restores_withdrawn_facts(self) -> None:
@@ -292,7 +307,14 @@ class KitTest(unittest.TestCase):
         self.assertEqual("confirmed", decision["decision"])
         self.assertEqual("reviewer-1", decision["reviewer"])
         self.assertTrue(case.flagged("DOC-REPORT"))
-        case.review_memo(True, "approved after privilege review", "reviewer-1")
+        with self.assertRaisesRegex(CaseError, "provider-side retention is manually reviewed"):
+            case.review_memo(True, "attempt before provider retention review", "reviewer-1")
+        case.review_provider_retention(
+            "DOC-REPORT",
+            "Reviewed provider retention; remote deletion is not confirmed.",
+            "reviewer-1",
+        )
+        case.review_memo(True, "approved after privilege and retention review", "reviewer-1")
 
         # The second run already recorded a fact; its own flag must withdraw it too.
         other_case.mark_read(["DOC-REPORT"])
