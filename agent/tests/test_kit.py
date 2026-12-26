@@ -488,6 +488,10 @@ class KitTest(unittest.TestCase):
             "DOC-REPORT", "confirmed", "Privilege classification confirmed.",
             "reviewer-delete",
         )
+        with self.assertRaisesRegex(CaseError, "known Meta Files API uploads are deleted"):
+            case.review_memo(
+                True, "Approval attempt before upload deletion.", "reviewer-delete"
+            )
 
         with self.assertRaisesRegex(CaseError, "delete it first"):
             case.review_provider_retention(
