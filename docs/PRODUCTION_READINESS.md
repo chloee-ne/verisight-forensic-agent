@@ -52,3 +52,31 @@ For a document with no recorded Files API ID, the operator must still investigat
 A release owner should attach: identity-provider configuration and authorization tests; provider deletion test logs and provider-retention answers; independent benchmark report and adjudication records; security/privacy assessment and remediation evidence; signed rights/license decision and Agensi test/approval record; and a release-specific CI/test report.
 
 Until all applicable gates are closed, the correct status remains **prototype / release candidate — not approved for production use with restricted case material**.
+
+
+## 2026-12-26 technical baseline and remaining gates
+
+The technical baseline on main is commit a6586f79b5c4eb6764d6b97ab1785a83058c0a8d. At the time of this assessment, GitHub Actions reports success for Root tests, Agent tests, both dependency audits, Agensi Skill package validation/build/upload, and Pages build/deployment. The repository has no open pull requests or issues. This proves the tested code and package workflow ran successfully; it does not prove real-IdP integration, external security approval, legal authority, model accuracy or production readiness.
+
+The following newly explicit blockers must be tracked separately:
+- **MFA assurance:** the local OIDC code does not currently enforce a required ACR/AMR assurance claim. Require an application-specific IdP MFA policy with sign-in-log proof, or implement application-side assurance-claim enforcement and negative tests.
+- **Separation of duties:** the local CLI does not yet prevent a preparer from approving their own memo or enforce case-specific reviewer assignment.
+- **Audit integrity:** the case record is a locally writable JSON file. It is not immutable or tamper-proof. Production needs separately administered append-only/WORM audit storage and tamper-detection evidence.
+- **Case isolation:** a production multi-tenant service boundary has not been established. The current product is a local CLI workflow.
+- **Provider and privacy evidence:** legal provider identity, DPA, data regions, subprocessor list, training use, retention and full deletion scope have not been documented for the exact endpoints/account tier.
+- **Independent validation:** the benchmark fixtures are synthetic examples and the study has not been run on a blind hold-out set with two independent annotators and an adjudicator.
+- **Commercial/IP:** LICENSE_STATUS.md remains All Rights Reserved. Rights-chain review and the Agensi seller authorization have not been signed.
+
+## Execution documents and evidence registers
+
+Use the documents below as the controlled execution package. Do not mark a gate closed based only on a completed checklist; attach the underlying evidence and reviewer sign-off.
+
+- Real IdP, MFA, role and revocation test plan: [IDP_INTEGRATION_TEST_PLAN.md](IDP_INTEGRATION_TEST_PLAN.md); record results in [IDP_TEST_RESULTS.csv](templates/IDP_TEST_RESULTS.csv).
+- Provider/endpoint due diligence: [PROVIDER_DUE_DILIGENCE.md](PROVIDER_DUE_DILIGENCE.md).
+- Security and privacy testing scope: [SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md](SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md); use [SECURITY_PRIVACY_REVIEW.md](SECURITY_PRIVACY_REVIEW.md) for the review worksheet.
+- Independent validation execution: [INDEPENDENT_VALIDATION_EXECUTION_PLAN.md](INDEPENDENT_VALIDATION_EXECUTION_PLAN.md), [annotation template v2](../benchmark/independent_validation_annotation_template_v2.csv), and [study manifest template](../benchmark/independent_validation_manifest_template.json).
+- Rights-chain and marketplace decision: [COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md](COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md) and [AGENSI_SKILL_RELEASE_CHECKLIST.md](AGENSI_SKILL_RELEASE_CHECKLIST.md).
+- Master evidence register: [RELEASE_GATE_EVIDENCE_REGISTER.csv](templates/RELEASE_GATE_EVIDENCE_REGISTER.csv).
+- Final approval record: [RELEASE_DECISION_RECORD_TEMPLATE.md](templates/RELEASE_DECISION_RECORD_TEMPLATE.md).
+
+**Release decision remains NO-GO** for real client, privileged, personal, regulated or commercially confidential data, and for a paid Agensi listing, until the applicable gates are supported by evidence and approved by the responsible people.
