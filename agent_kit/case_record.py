@@ -351,10 +351,8 @@ class CaseRecord:
             )
             existing["local_cache_purge"] = local_purge
             existing["provider_file_id_recorded"] = bool(
-                local_purge.get(
-                    "provider_file_id_recorded",
-                    existing.get("provider_file_id_recorded", False),
-                )
+                local_purge.get("provider_file_id_recorded")
+                or existing.get("provider_file_id_recorded", False)
             )
             existing["provider_file_id"] = local_purge.get(
                 "provider_file_id", existing.get("provider_file_id")
