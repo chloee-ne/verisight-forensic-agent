@@ -222,7 +222,7 @@ def _save_text(
         "file_id": file_id,
         "pages": pages,
     }
-    (cache(root) / "text" / f"{document['sha256']}.json").write_text(
+    (cache(root) / "text" / f"v{TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json").write_text(
         json.dumps(record, indent=1)
     )
     return record
