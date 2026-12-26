@@ -97,3 +97,13 @@ The following are not hypothetical checklist items; they are known limitations o
 Use [SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md](SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md) for the test matrix, severity rules and sign-off bundle. Use [IDP_INTEGRATION_TEST_PLAN.md](IDP_INTEGRATION_TEST_PLAN.md) for real MFA/RBAC/revocation testing, and [PROVIDER_DUE_DILIGENCE.md](PROVIDER_DUE_DILIGENCE.md) for endpoint-specific retention, region, subprocessor and deletion questions. Track evidence in [RELEASE_GATE_EVIDENCE_REGISTER.csv](templates/RELEASE_GATE_EVIDENCE_REGISTER.csv).
 
 **Status remains self-assessment only.** No independent security reviewer or privacy/legal reviewer has signed this document. Do not represent it as a penetration test, DPIA, certification or security approval.
+
+## 10. Follow-up implementation update — 2026-12-26
+
+The local CLI now has a maker-checker control: a verified memo requires a human preparer acknowledgement and a separate reviewer identity for approval. The two identities are compared using the OIDC issuer/subject audit identifier. Re-filing a memo invalidates the earlier preparer acknowledgement. A local `REVIEWER_AUTH_REQUIRED=off` label remains development-only and is not authentication evidence.
+
+The local case audit now has a per-case JSONL SHA-256 chain bound to the latest case-state digest, case-to-journal references, best-effort restrictive file permissions, and optional HMAC authentication. Production configuration must require HMAC and inject the key from external secret management. Legacy files are anchored on first migration; their pre-migration history is not retroactively authenticated. The `audit-verify` command verifies the current case and journal.
+
+These changes address the **local code-level** maker-checker and tamper-detection gaps only. They do not provide matter-level reviewer assignment, a hosted authorization boundary, remote append-only/WORM storage, external hash anchoring or immunity to a privileged host attacker. A host administrator who can access both the application and key custody can defeat local controls. The security worksheet remains **OPEN / self-assessment only** until real-IdP two-account tests, managed-key evidence, independent tamper/recovery testing, remote audit architecture, independent penetration testing and signed security/privacy approval are completed.
+
+See [MAKER_CHECKER_AND_AUDIT_CONTROLS.md](MAKER_CHECKER_AND_AUDIT_CONTROLS.md) for exact setup and operating steps.
