@@ -178,6 +178,45 @@ class OIDCTokenVerificationTests(unittest.TestCase):
             with self.assertRaisesRegex(IdentityError, "invalid OIDC role mapping"):
                 identity.identity_from_claims(self.claims, self.issuer)
 
+    def test_loopback_callback_accepts_code_only_when_state_matches(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+
+        handler = object.__new__(identity._CallbackHandler)
+        handler.expected_path = "/callback"
+        handler.expected_state = "state-value"
+        handler.path = "/callback?code=auth-code&state=state-value"
+        handler.send_response = Mock()
+        handler.send_header = Mock()
+        handler.end_headers = Mock()
+        handler.wfile = BytesIO()
+        type(handler).callback_result = None
+
+        handler.do_GET()
+
+        self.assertEqual({"code": "auth-code"}, type(handler).callback_result)
+        handler.send_response.assert_called_once_with(200)
+        self.assertIn(b"callback received", handler.wfile.getvalue())
+
+    def test_loopback_callback_rejects_state_mismatch(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+
+        handler = object.__new__(identity._CallbackHandler)
+        handler.expected_path = "/callback"
+        handler.expected_state = "expected-state"
+        handler.path = "/callback?code=auth-code&state=attacker-state"
+        handler.send_response = Mock()
+        handler.send_header = Mock()
+        handler.end_headers = Mock()
+        handler.wfile = BytesIO()
+        type(handler).callback_result = None
+
+        handler.do_GET()
+
+        self.assertEqual({"error": "state_mismatch"}, type(handler).callback_result)
+        handler.send_response.assert_called_once_with(400)
+
     def test_redirect_must_be_loopback_http(self):
         with self.assertRaisesRegex(IdentityError, "localhost/127.0.0.1"):
             identity._loopback_redirect("https://public.example/callback")
