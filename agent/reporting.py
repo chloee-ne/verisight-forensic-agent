@@ -98,6 +98,20 @@ def _source_text(source: dict, hidden: set[str]) -> str:
     return f"{_e(doc)} · p.{_e(source.get('page', '—'))}"
 
 
+def _sources_text(value: Any, hidden: set[str]) -> str:
+    """Render one or many source references, withholding every privileged source."""
+    if isinstance(value, dict):
+        return _source_text(value, hidden)
+    if isinstance(value, list):
+        references = [
+            _source_text(source, hidden)
+            for source in value
+            if isinstance(source, dict)
+        ]
+        return "; ".join(references) if references else "—"
+    return "—"
+
+
 def _render_checklist(case: dict) -> str:
     checklist = _as_dict(case.get("checklist"))
     if not checklist:
@@ -216,36 +230,53 @@ def _render_signatures(case: dict) -> str:
 def _render_damages(damages: dict | None, hidden: set[str]) -> str:
     if not damages:
         return '<p class="muted">No source-linked calculation is recorded for this run.</p>'
-    display = damages.get("display") or {}
-    sources = damages.get("sources") or {}
+
+    display = _as_dict(damages.get("display"))
+    sources = _as_dict(damages.get("sources"))
     rows = [
-        ("Stated contractual cap", display.get("contract_cap", "—"), sources.get("contract_cap")),
-        ("Stated claim", display.get("stated_claim", "—"), sources.get("uncapped_claim")),
-        ("Arithmetic difference vs. cap", display.get("difference_vs_cap", "—"), None),
-        ("Claim-to-cap multiplier", display.get("claim_to_cap_multiplier", "—"), None),
+        (
+            "Stated contractual cap (source-linked amount)",
+            display.get("contract_cap", "—"),
+            sources.get("contract_cap"),
+        ),
+        (
+            "Claimed amount (source-linked assertion)",
+            display.get("stated_claim", "—"),
+            sources.get("uncapped_claim"),
+        ),
+        ("Claim minus cap (arithmetic only)", display.get("difference_vs_cap", "—"), None),
+        (
+            "Amount above cap (arithmetic only)",
+            display.get("amount_above_cap_arithmetic", "—"),
+            None,
+        ),
+        (
+            "Claim-to-cap ratio (arithmetic only)",
+            display.get("claim_to_cap_multiplier", "—"),
+            None,
+        ),
     ]
+
     body = []
     for label, value, source in rows:
-        source_html = _source_text(source, hidden) if isinstance(source, dict) else "—"
+        source_html = _sources_text(source, hidden)
         body.append(
             f"<tr><td>{_e(label)}</td><td><strong>{_e(value)}</strong></td>"
             f"<td>{source_html}</td></tr>"
         )
-    basis_source = sources.get("legal_basis")
-    basis_html = (
-        f"<p><strong>Recorded basis source:</strong> {_source_text(basis_source, hidden)}</p>"
-        if isinstance(basis_source, dict)
-        else ""
+
+    raw_limitations = damages.get("limitations") or []
+    limitations = (
+        [raw_limitations]
+        if isinstance(raw_limitations, str)
+        else _as_list(raw_limitations)
     )
-    limitations = damages.get("limitations") or []
     notes = "".join(f"<li>{_e(note)}</li>" for note in limitations)
     return (
         "<p><span class='status warning'>CALCULATED FROM SUPPLIED INPUTS · NOT VERIFIED</span></p>"
         "<table><thead><tr><th>Measure</th><th>Value</th><th>Recorded source</th></tr></thead><tbody>"
         + "".join(body)
         + "</tbody></table>"
-        + f"<p><strong>Asserted basis:</strong> {_e(damages.get('legal_basis_statement', ''))}</p>"
-        + basis_html
         + "<h3>Interpretation limits</h3><ul>" + notes + "</ul>"
     )
 
