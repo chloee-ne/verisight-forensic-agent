@@ -55,8 +55,10 @@ Memo approval remains blocked until this review is recorded. The recorded status
   ```bash
   ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
   ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Why the designation was rejected"
+  ./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Reviewer Name"
+  ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Describe retention disposition reviewed; do not claim deletion without verification"
   ```
-  Rejection removes the active privilege block but does not restore withdrawn facts; the document must be analyzed again and new facts recorded.
+  Rejection removes the active privilege block but does not restore withdrawn facts; the document must be analyzed again and new facts recorded. Memo approval is also blocked until local cleanup succeeds and provider-side retention has a human-recorded disposition. The provider-retention command records that review only; it does not delete remote data or prove erasure.
 - At most three facts are recorded per checklist item and at most three citations are accepted per memo finding.
 - The ground truth is stored outside the agent's working case folder. The agent should not be given direct access to facilitator-only reference data.
 
