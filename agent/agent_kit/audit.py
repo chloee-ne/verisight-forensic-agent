@@ -1,8 +1,8 @@
-"""Tamper-evident, case-bound audit journal for local VeriSight runs.
+"""Case-bound local audit journal with an optional mandatory AWS S3 WORM anchor.
 
-The journal is a local JSONL chain. HMAC signing is enabled when a separate
-secret is configured; production deployments should require it and inject the
-secret from an external secret manager. This module does not claim WORM storage.
+Local SHA-256/HMAC integrity is combined with per-event S3 Object Lock COMPLIANCE
+objects when AUDIT_REMOTE_REQUIRED=on. The application never silently falls back
+to local-only writes when remote storage is required.
 """
 
 from __future__ import annotations
