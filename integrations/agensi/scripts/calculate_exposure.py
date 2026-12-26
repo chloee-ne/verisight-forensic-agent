@@ -21,7 +21,7 @@ from typing import Sequence
 
 CENT = Decimal("0.01")
 MAX_AMOUNT = Decimal("999999999999999999.99")
-DECIMAL_INPUT = re.compile(r"^\d+(?:\.\d{1,2})?$")
+DECIMAL_INPUT = re.compile(r"^-?\d+(?:\.\d{1,2})?$")
 
 
 def parse_amount(raw: str, label: str) -> Decimal:
