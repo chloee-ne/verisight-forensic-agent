@@ -137,7 +137,10 @@ GOOD_MEMO = (
     "submit_memo",
     {
         "conclusion": "Yes.",
-        "gaps": "None.",
+        "gaps": (
+            "The reference specimen's provenance and signer attribution require "
+            "independent human confirmation; visual similarity alone does not prove authenticity."
+        ),
         "findings": [
             cite("not_ready", "DOC-REPORT", "Open Severity 1 defects: 21"),
             cite(
@@ -147,11 +150,15 @@ GOOD_MEMO = (
             ),
             cite("timing", "DOC-DRAFT", "Recommendation: NO-GO"),
             cite("seniority", "DOC-MINUTES", "Erik Lindgren, Engagement Partner"),
-            cite(
-                "signatures",
-                "DOC-CERT",
-                "I certify that all exit criteria have been satisfied",
-            ),
+            {
+                "item": "signatures",
+                "status": "not_proven",
+                "summary": (
+                    "Visual similarity is not authentication; the reference specimen's "
+                    "provenance and signer attribution have not yet been confirmed by a human."
+                ),
+                "citations": [],
+            },
             cite("counterevidence", "DOC-REPORT", "Overall status is green"),
         ],
     },
@@ -447,21 +454,55 @@ class MemoRulesTest(unittest.TestCase):
         self.case.record_fact("signatures", "DOC-CERT", 1, quote, "c")
         return {"findings": [cite("signatures", "DOC-CERT", quote)]}
 
-    def test_signature_items_need_a_signature_check_on_a_cited_document(self) -> None:
+    def test_signature_items_need_human_reference_provenance_review(self) -> None:
         memo = self.signature_finding()
         self.assertTrue(
             any("no cited document was checked" in p for p in self.problems(memo))
         )
         self.case.add_signature_check(
             {
-                "document_id": "DOC-REF",
+                "document_id": "DOC-CERT",
                 "page": 1,
                 "signer": "Dana Okafor",
                 "verdict": "consistent",
+                "reference": {"document_id": "DOC-REF", "page": 1},
             }
         )
+        problems = self.problems(memo)
         self.assertTrue(
-            any("no cited document was checked" in p for p in self.problems(memo))
+            any("human reviewer must confirm them first" in p for p in problems),
+            problems,
+        )
+
+        self.case.review_signature_reference(
+            "DOC-REF", 1, "Dana Okafor", "confirmed",
+            "Matched against the original signer register and verified signed specimen."
+        )
+        remaining = self.problems(memo)
+        self.assertFalse(
+            [problem for problem in remaining if problem.startswith("signatures ")],
+            remaining,
+        )
+
+    def test_rejected_reference_provenance_blocks_a_consistent_visual_match(self) -> None:
+        memo = self.signature_finding()
+        self.case.add_signature_check(
+            {
+                "document_id": "DOC-CERT",
+                "page": 1,
+                "signer": "Dana Okafor",
+                "verdict": "consistent",
+                "reference": {"document_id": "DOC-REF", "page": 1},
+            }
+        )
+        self.case.review_signature_reference(
+            "DOC-REF", 1, "Dana Okafor", "rejected",
+            "The source page does not establish that Dana Okafor signed it."
+        )
+        problems = self.problems(memo)
+        self.assertTrue(
+            any("are rejected" in p for p in problems),
+            problems,
         )
 
     def test_a_proven_item_cannot_rest_on_an_inconsistent_signature(self) -> None:
@@ -559,7 +600,12 @@ class MemoRulesTest(unittest.TestCase):
                 "page": 1,
                 "signer": "Dana Okafor",
                 "verdict": "consistent",
+                "reference": {"document_id": "DOC-REF", "page": 1},
             }
+        )
+        self.case.review_signature_reference(
+            "DOC-REF", 1, "Dana Okafor", "confirmed",
+            "Verified against the original source register and signed specimen."
         )
         self.assertEqual([], self.problems(GOOD_MEMO[1]))
 

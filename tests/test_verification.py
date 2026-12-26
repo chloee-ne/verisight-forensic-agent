@@ -131,7 +131,10 @@ GOOD_MEMO = (
     "submit_memo",
     {
         "conclusion": "Yes.",
-        "gaps": "None.",
+        "gaps": (
+            "The reference specimen's provenance and signer attribution require "
+            "independent human confirmation; visual similarity alone does not prove authenticity."
+        ),
         "findings": [
             cite("not_ready", "DOC-REPORT", "Open Severity 1 defects: 21"),
             cite(
@@ -141,11 +144,15 @@ GOOD_MEMO = (
             ),
             cite("timing", "DOC-DRAFT", "Recommendation: NO-GO"),
             cite("seniority", "DOC-MINUTES", "Erik Lindgren, Engagement Partner"),
-            cite(
-                "signatures",
-                "DOC-CERT",
-                "I certify that all exit criteria have been satisfied",
-            ),
+            {
+                "item": "signatures",
+                "status": "not_proven",
+                "summary": (
+                    "Visual similarity is not authentication; the reference specimen's "
+                    "provenance and signer attribution have not yet been confirmed by a human."
+                ),
+                "citations": [],
+            },
             cite("counterevidence", "DOC-REPORT", "Overall status is green"),
         ],
     },
@@ -382,7 +389,12 @@ class MemoRulesTest(unittest.TestCase):
                 "page": 1,
                 "signer": "Dana Okafor",
                 "verdict": "consistent",
+                "reference": {"document_id": "DOC-REF", "page": 1},
             }
+        )
+        self.case.review_signature_reference(
+            "DOC-REF", 1, "Dana Okafor", "confirmed",
+            "Verified against the original source register and signed specimen."
         )
         self.assertEqual([], self.problems(GOOD_MEMO[1]))
 
