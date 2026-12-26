@@ -139,21 +139,16 @@ Resources:
               Bool:
                 aws:SecureTransport: false
 
-          - Sid: DenyObjectAndVersionDeletion
+          - Sid: DenyAuditWriterObjectDeletion
             Effect: Deny
-            Principal: "*"
+            Principal:
+              AWS: !Ref AuditWriterRoleArn
             Action:
               - s3:DeleteObject
               - s3:DeleteObjectVersion
-            Resource: !Sub "${AuditBucket.Arn}/*"
+            Resource: !Sub "${AuditBucket.Arn}/verisight/audit/cases/*"
 
-          - Sid: DenyBucketDeletion
-            Effect: Deny
-            Principal: "*"
-            Action: s3:DeleteBucket
-            Resource: !GetAtt AuditBucket.Arn
-
-          - Sid: RequireCustomerManagedKmsEncryption
+          - Sid: DenyMissingKmsEncryption
             Effect: Deny
             Principal: "*"
             Action: s3:PutObject
@@ -161,6 +156,14 @@ Resources:
             Condition:
               StringNotEquals:
                 s3:x-amz-server-side-encryption: aws:kms
+
+          - Sid: DenyWrongKmsKey
+            Effect: Deny
+            Principal: "*"
+            Action: s3:PutObject
+            Resource: !Sub "${AuditBucket.Arn}/*"
+            Condition:
+              StringNotEquals:
                 s3:x-amz-server-side-encryption-aws-kms-key-id: !GetAtt AuditKmsKey.Arn
 
           - Sid: AllowAuditWriterBucketPreflightAndVersionInventory
