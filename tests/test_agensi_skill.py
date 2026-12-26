@@ -46,7 +46,7 @@ class AgensiSkillPackageTest(unittest.TestCase):
 
     def test_skill_states_its_non_legal_advice_boundaries(self) -> None:
         content = SKILL_FILE.read_text(encoding="utf-8").lower()
-        self.assertIn("does not provide legal advice", content)
+        self.assertIn("not for legal advice", content)
         self.assertIn("does not", content)
         self.assertIn("human", content)
         self.assertIn("signature", content)
