@@ -272,9 +272,14 @@ class KitTest(unittest.TestCase):
         case = self.case()
         file_id = document_text.provider_file_id(self.root, "DOC-REPORT")
         self.assertTrue(file_id)
+        case.file_memo({"findings": []}, "awaiting_signoff")
         flag = case.flag_privileged("DOC-REPORT", "privilege review")
         self.assertTrue(flag["provider_file_id_recorded"])
         self.assertEqual(file_id, flag["provider_file_id"])
+        case.review_privileged(
+            "DOC-REPORT", "confirmed", "Privilege classification confirmed.",
+            "reviewer-delete",
+        )
 
         with self.assertRaisesRegex(CaseError, "delete it first"):
             case.review_provider_retention(
@@ -302,6 +307,10 @@ class KitTest(unittest.TestCase):
         self.assertTrue(
             document_text.clear_provider_file_id(self.root, "DOC-REPORT", file_id)
         )
+        self.assertEqual(
+            "deleted_from_files_api",
+            case.data["flags"][-1]["provider_deletion_status"],
+        )
         self.assertIsNone(document_text.provider_file_id(self.root, "DOC-REPORT"))
 
         reviewed = case.review_provider_retention(
@@ -312,6 +321,12 @@ class KitTest(unittest.TestCase):
         )
         self.assertTrue(reviewed["remote_file_deleted_from_files_api"])
         self.assertFalse(reviewed["complete_provider_erasure_proven"])
+        approved = case.review_memo(
+            True,
+            "Known Files API upload deletion and separate provider retention review completed.",
+            "reviewer-delete",
+        )
+        self.assertEqual("approved", approved["status"])
 
     def test_legacy_privileged_flag_reconciles_cache_purge_and_can_be_reviewed(self) -> None:
         self.read(["DOC-REPORT"])
