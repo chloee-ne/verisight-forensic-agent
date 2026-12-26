@@ -102,7 +102,7 @@ def main() -> None:
         with contextlib.redirect_stdout(sys.stderr):  # stdout carries only the result
             ctx = context(make_client(), ROOT, args.run_id)
             result = (verify_memo if args.memo else verify_checklist)(ctx)
-    except (MissingKeyError, RuntimeError, FileNotFoundError) as error:
+    except (MissingKeyError, RuntimeError, FileNotFoundError, PermissionError) as error:
         sys.exit(str(error))
     result = save(ROOT, args.run_id, result)
     if args.json:
