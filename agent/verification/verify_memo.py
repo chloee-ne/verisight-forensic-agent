@@ -235,9 +235,9 @@ def _signature_problems(
 
     if not checks:
         return [
-            f"{item} rests on a signature attributed to {str(signer).strip()}, "
-            "but no check_signatures result for that signer exists on a cited "
-            "document page"
+            f"{item} rests on a signature attributed to {str(signer).strip()}, but "
+            "no cited document was checked with check_signatures for that signer "
+            "on the cited page"
         ]
 
     return [
