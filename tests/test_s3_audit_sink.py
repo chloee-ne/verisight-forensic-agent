@@ -250,13 +250,14 @@ class S3ObjectLockAuditTests(unittest.TestCase):
             self.sink.verify_entries([])
 
     def test_remote_required_configuration_fails_closed_when_incomplete(self) -> None:
-        with patch.dict(
-            os.environ,
-            {"AUDIT_REMOTE_REQUIRED": "on"},
-            clear=True,
-        ):
-            with self.assertRaisesRegex(AuditIntegrityError, "AUDIT_S3_BUCKET"):
-                AuditJournal(tempfile.TemporaryDirectory().name, "matter-missing-config")
+        with tempfile.TemporaryDirectory() as root:
+            with patch.dict(
+                os.environ,
+                {"AUDIT_REMOTE_REQUIRED": "on"},
+                clear=True,
+            ):
+                with self.assertRaisesRegex(AuditIntegrityError, "AUDIT_S3_BUCKET"):
+                    AuditJournal(Path(root), "matter-missing-config")
 
     def test_audit_journal_requires_remote_configuration_when_enabled(self) -> None:
         with tempfile.TemporaryDirectory() as root:
