@@ -19,7 +19,7 @@ from typing import Any, TYPE_CHECKING
 import openai
 from openai import OpenAI
 
-from .. import document_text
+from .. import document_text, settings
 from ..document_text import DocumentError
 
 if TYPE_CHECKING:
@@ -72,9 +72,11 @@ def run(ctx: Context, args: dict) -> dict:
         return {"error": f"confidential documents cannot be read: {', '.join(flagged)}"}
     result = analyze(ctx.client, ctx.root, ids, str(args.get("request", "")))
     successfully_read = [
-        document["document_id"]
+        document.get("document_id")
         for document in result.get("documents", [])
-        if not str(document.get("note", "")).startswith("error:")
+        if isinstance(document, dict)
+        and document.get("document_id")
+        and not str(document.get("note", "")).lower().startswith("error:")
     ]
     if successfully_read:
         ctx.case.mark_read(successfully_read)
@@ -109,6 +111,9 @@ def analyze(client: OpenAI, root: Path, document_ids: list, request: str) -> dic
 
 def _analyze_one(client: OpenAI, root: Path, document_id: str, request: str) -> dict:
     """Extract (once) and analyze one document for one request."""
+    settings.require_external_data_processing_authorized(
+        root, purpose="document_analysis", document_ids=[document_id]
+    )
     document = document_text.get_document(root, document_id)
     text = document_text.extract_text(client, root, document_id)
     key = hashlib.sha256(

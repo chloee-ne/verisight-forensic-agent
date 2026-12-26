@@ -13,6 +13,7 @@ import importlib
 import re
 from typing import TYPE_CHECKING
 
+from .. import settings
 from .request_evidence import escalate
 
 if TYPE_CHECKING:
@@ -39,6 +40,7 @@ def _escalation_item(checklist: dict, problems: list[str]) -> str | None:
                 implicated.add(item)
 
     return next(iter(implicated)) if len(implicated) == 1 else None
+
 
 ITEM = {
     "type": "string",
@@ -90,6 +92,10 @@ DEFINITION = {
 
 
 def run(ctx: Context, args: dict) -> dict:
+    if ctx.verification:
+        settings.require_external_data_processing_authorized(
+            ctx.root, purpose="verification"
+        )
     memo = {
         "conclusion": str(args.get("conclusion", "")),
         "findings": args.get("findings") or [],

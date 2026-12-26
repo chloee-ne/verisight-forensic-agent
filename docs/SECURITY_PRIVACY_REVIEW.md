@@ -5,7 +5,7 @@
 
 ## 1. Security boundary and intended use
 
-VeriSight is an experimental, human-led evidence-review prototype. It is not currently an authenticated multi-user case-management service. Do not use real client files, privileged communications, personal data, regulated records, or confidential business information until the responsible organization has approved the complete data path and every applicable control.
+VeriSight is an experimental, human-led evidence-review prototype. Its local review CLI now supports OIDC Authorization Code + PKCE with signed-ID-token validation and role mapping, but it is not a centrally hosted multi-user case-management service and has not been configured against a real organizational IdP in this repository. Do not use real client files, privileged communications, personal data, regulated records, or confidential business information until the responsible organization has approved the complete data path and every applicable control.
 
 ## 2. Data flow to map and verify
 
@@ -40,7 +40,7 @@ These controls reduce specific risks. They do not replace an independent penetra
 
 | Risk | Current limitation | Required remediation |
 |---|---|---|
-| Reviewer impersonation | --reviewer is a typed label, not an authenticated principal | Deploy SSO/MFA, server-verified identities, authorization and case-scoped RBAC |
+| Reviewer authentication | Local CLI implements OIDC Code + PKCE, validates signed ID tokens, maps configured group claims and records issuer#subject; real IdP integration, MFA, revocation behavior and role configuration remain untested. Typed --reviewer is a development-only escape hatch when REVIEWER_AUTH_REQUIRED=off. | Configure and integration-test the real IdP; enforce MFA and role claims; bind review actions to verified subjects; use a hosted relying party and secure sessions for multi-user web deployment. |
 | Separation of duties | CLI does not enforce distinct preparer/reviewer/approver accounts | Enforce maker-checker workflows and role restrictions |
 | Audit tampering | JSON audit history is locally writable | Move to append-only or tamper-evident storage with integrity verification and retention policy |
 | Multi-tenant isolation | No production multi-tenant service boundary is established | Threat-model tenant isolation and test cross-case access |
@@ -64,7 +64,8 @@ A qualified privacy/legal reviewer should map data categories, processing purpos
 - [ ] Written client/organization authorization for every data category and provider path.
 - [ ] Provider terms, subprocessors, location, retention, training/use, and deletion scope reviewed.
 - [ ] Pre-upload privilege and confidentiality screening implemented and tested.
-- [ ] SSO/MFA and verified identity integrated.
+- [ ] Real OIDC issuer/client configured and integration-tested, including MFA, group/role claims, disabled-user behavior, callback state/nonce, token expiry, and audit subject.
+- [ ] REVIEWER_AUTH_REQUIRED=on in all production environments; development-only escape hatch disabled.
 - [ ] Case-level RBAC and separation of duties tested.
 - [ ] Tamper-evident audit controls and retention policy approved.
 - [ ] Managed secret storage and rotation implemented.

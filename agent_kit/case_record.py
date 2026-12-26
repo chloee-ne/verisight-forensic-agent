@@ -798,13 +798,19 @@ class CaseRecord:
         return record
 
     # ---- people ----
-    def answer_request(self, request_id: str, response: str) -> dict:
+    def answer_request(
+        self, request_id: str, response: str, reviewer: str = "human"
+    ) -> dict:
+        reviewer = str(reviewer or "").strip()
+        if not reviewer:
+            raise CaseError("reviewer identity is required")
         for request in self.data["requests"]:
             if request["id"] == request_id:
                 request["status"] = "answered"
                 request["response"] = response
                 request["answered"] = now()
-                self._save("request_answered", "human", {"request": request_id})
+                request["answered_by"] = reviewer
+                self._save("request_answered", reviewer, {"request": request_id})
                 return request
         raise CaseError(f"no request {request_id}")
 

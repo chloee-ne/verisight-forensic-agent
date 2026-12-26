@@ -20,7 +20,9 @@ def main() -> None:
     parser.add_argument("--resume", default="")
     args = parser.parse_args()
     try:
-        settings.require_external_data_processing_authorized()
+        settings.require_external_data_processing_authorized(
+            ROOT, purpose="resume" if args.resume else "investigation"
+        )
     except PermissionError as error:
         parser.error(str(error))
     try:

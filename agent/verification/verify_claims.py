@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 
+from agent_kit import settings
 from agent_kit.settings import model
 
 PROMPT = """CLAIMS TO CHECK. Each finding below states a claim and the exact quotes cited for it.
@@ -95,6 +96,9 @@ def run_verification(ctx, memo: dict) -> dict:
         .replace("&", r"\u0026")
     )
 
+    settings.require_external_data_processing_authorized(
+        getattr(ctx, "root", None), purpose="verification"
+    )
     try:
         response = ctx.client.responses.create(
             model=model(),

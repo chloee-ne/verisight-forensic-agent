@@ -10,7 +10,8 @@ This document separates capabilities implemented in the repository from approval
 
 | Area | Current implementation | Required evidence before production |
 |---|---|---|
-| Reviewer identity and authority | CLI records an operator-entered reviewer label. It does not authenticate the person. | Deploy an identity-aware service with SSO/MFA, server-verified identity, case-level RBAC, separation of duties, session controls, and protected audit storage. |
+| Reviewer identity and authority | The local CLI now uses OIDC Authorization Code + PKCE, verifies RS256/ES256 ID tokens (issuer, audience, nonce, exp, iat, auth_time), maps signed group claims to roles, and records issuer#subject for human review actions. It is not a centrally hosted multi-user application and has not yet been integration-tested against the organization's real IdP. | Register/configure the real OIDC client; verify MFA, group claims, role revocation, callback and audit behavior; add hosted sessions if a multi-user web deployment is required; implement case assignment and separation of duties. |
+| Case-level external processing | Ed25519 approval binds the objective, all inbox document hashes, PDF render hashes, provider/model, purposes, approver subject/issuer/role, and expiry. Approval signing now uses the verified OIDC CLI identity. | Configure the real IdP and issuer trust, provision the public key securely, protect the encrypted private key in an organizational vault, and perform end-to-end integration tests before enabling external processing. |
 | Meta Files API deletion | A review command can delete a known upload ID and records whether the Files API confirmed deletion. | Test against an approved Meta account; review provider contracts/retention terms and confirm handling of inference requests, logs, backups, and other derivative records with the provider. |
 | Independent model validation | Offline fake-model tests and deterministic synthetic benchmarks are present. | Complete the independent, blind, human-adjudicated protocol in INDEPENDENT_VALIDATION_PROTOCOL.md. |
 | Security and privacy | Some fail-closed gates and evidence-handling safeguards exist. There is no independent security/privacy sign-off. | Complete SECURITY_PRIVACY_REVIEW.md, remediate findings, and obtain written approval from the responsible organization. |
@@ -19,8 +20,8 @@ This document separates capabilities implemented in the repository from approval
 
 ## Non-negotiable operating conditions
 
-1. Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off unless the responsible organization has documented authority to send the particular documents to the configured provider.
-2. Do not use the CLI reviewer string as proof of reviewer identity. It is an audit label only.
+1. Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off unless the responsible organization has documented authority to send the particular documents to the configured provider. Keep CASE_APPROVAL_REQUIRED=on and provision the trusted approval public key through a protected configuration channel.
+2. Keep REVIEWER_AUTH_REQUIRED=on. The OIDC-verified issuer#subject is the audit identity; the typed --reviewer label is honored only when authentication is explicitly disabled for isolated local development.
 3. A successful Meta Files API deletion means only that the identified upload was deleted from that API. It is not proof that inference requests, logs, backups, abuse-monitoring records, or other provider-side material have been erased.
 4. A traceable citation is not proof that the cited source semantically supports a claim. Model output is not a legal opinion or forensic conclusion.
 5. Never describe the product as certified, independently validated, court-ready, or production-approved until the corresponding evidence exists.
@@ -29,11 +30,11 @@ This document separates capabilities implemented in the repository from approval
 
 Run from the agent directory after flagging a document for privilege review:
 
-    ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer label" --notes "..."
-    ./helper review RUN_ID --delete-provider-file DOC_ID --reviewer "Reviewer label"
-    ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer label" --notes "Describe remaining provider-retention questions and the scope of review."
+    ./helper review RUN_ID --confirm-privileged DOC_ID --notes "..."
+    ./helper review RUN_ID --delete-provider-file DOC_ID
+    ./helper review RUN_ID --review-provider-retention DOC_ID --notes "Describe remaining provider-retention questions and the scope of review."
 
-The deletion command requires a valid configured Meta API key and a provider file ID recorded by VeriSight. It is deliberately available only within an active privilege-review workflow. It does not upload the document again. Memo approval remains blocked until the known upload is deleted and a separate retention disposition is recorded.
+Each review command triggers OIDC login and role authorization when REVIEWER_AUTH_REQUIRED=on. The deletion command also requires a valid configured Meta API key and a provider file ID recorded by VeriSight. It is deliberately available only within an active privilege-review workflow. It does not upload the document again. Memo approval remains blocked until the known upload is deleted and a separate retention disposition is recorded.
 
 For a document with no recorded Files API ID, the operator must still investigate whether non-file model requests or older uploads may have processed its content. A manual retention note does not prove erasure.
 
