@@ -246,10 +246,7 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
             raise
         file_id = None
         source = "rendered_pages"
-        upload_error = error
-    else:
-        upload_error = None
-
+    
     last_error = ""
     for _attempt in range(MAX_ATTEMPTS):
         attempt_prompt = prompt
