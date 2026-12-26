@@ -15,7 +15,7 @@ cp .env.example .env      # add MODEL_API_KEY; CASE_DIR names the case
 
 The agent talks to the Meta Model API with the official OpenAI Python SDK (`base_url=https://api.meta.ai/v1`). `./helper` selects `.venv/Scripts/python.exe` on Windows or `.venv/bin/python` on macOS/Linux.
 
-Documents are read through the Files API, up to 4 at a time in parallel. The rendered-page fallback supports up to 50 page images per request. PDFs above 50 pages bypass the one-shot PDF route and are transcribed in sequential batches while retaining original page numbers; every batch and the complete page sequence must validate before a transcript is cached. The `--reviewer` values recorded by the CLI are operator-entered audit labels, not authenticated identities; production requires login, role-based access, and protected audit storage.
+Documents are read through the Files API, up to 4 at a time in parallel. The rendered-page fallback supports up to 50 page images per request. PDFs above 50 pages bypass the one-shot PDF route and are transcribed in sequential batches while retaining original page numbers; every batch and the complete page sequence must validate before a transcript is cached. Human review commands authenticate through OIDC Authorization Code + PKCE by default, validate the ID token, map signed group claims to VeriSight roles, and record the verified issuer#subject in the audit log. Configure the real IdP as described in ../docs/REVIEWER_AUTH.md. The --reviewer label is honored only in local development when REVIEWER_AUTH_REQUIRED=off.
 
 The fallback requires a complete SHA-256-bound render manifest under `workspace/inbox/pages/`. `./helper setup` creates it only after a successful, contiguous full render with Poppler's `pdftoppm`; incomplete or unverified page sets are rejected. A verified `pdfinfo` page count also allows the normal Files API path when local rendering is unavailable.
 
@@ -27,7 +27,7 @@ CASE_DIR=../cases/other ./helper setup # work on a different case
 ./helper test [--no-verification]      # offline tests; verification is on by default; never call the live API
 ./helper run --turns 30                # run the agent
 ./helper run --resume RUN_ID --turns 15
-./helper review RUN_ID --approve --reviewer "Name" | --reject --reviewer "Name" --notes "..." | --answer R1 --notes "..."
+./helper review RUN_ID --approve  | --reject --reviewer "Name" --notes "..." | --answer R1 --notes "..."
 ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Name" --notes "..."
 ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Name" --notes "..."
 ./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Name"
@@ -49,7 +49,7 @@ Memo approval remains blocked until the API confirms deletion and a separate pro
 
     ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer label" --notes "Describe remaining provider-retention questions."
 
-This confirms deletion from the Files API only, not erasure of inference requests, logs, backups, or other provider-side records. If no Files API ID is recorded, an operator must still investigate whether non-file requests or older uploads may have processed the document. Reviewer labels are not authenticated identities. See ../docs/PRODUCTION_READINESS.md, ../docs/SECURITY_PRIVACY_REVIEW.md, and ../docs/INDEPENDENT_VALIDATION_PROTOCOL.md before production use.
+This confirms deletion from the Files API only, not erasure of inference requests, logs, backups, or other provider-side records. If no Files API ID is recorded, an operator must still investigate whether non-file requests or older uploads may have processed the document. OIDC reviewer authentication is implemented for the local CLI but requires an integration test with the organization's actual identity provider. See ../docs/PRODUCTION_READINESS.md, ../docs/SECURITY_PRIVACY_REVIEW.md, and ../docs/INDEPENDENT_VALIDATION_PROTOCOL.md before production use.
 
 
 ## Signed case-level external processing approval
