@@ -85,7 +85,7 @@ Until the checklist is completed and evidence is retained, classify the project 
 
 The following are not hypothetical checklist items; they are known limitations of the current design and must remain visible in release decisions:
 
-1. **MFA assurance claim is not enforced in application code.** OIDC authentication validates signature, issuer, audience, nonce, token times and auth_time, but does not currently require a particular acr or amr claim. An organization may enforce MFA through IdP policy, but must provide the exact application policy and sign-in-log evidence. For stronger enforcement, add configurable acr/amr allow-list validation and negative tests.
+1. **MFA assurance is configurable but not configured against a real IdP.** OIDC authentication can require exact signed acr and/or amr allow-list values and fails closed when authenticated review has no assurance configuration. The organization must supply the exact values, enforce MFA at the IdP and provide policy and sign-in-log evidence.
 2. **Separation of duties is not implemented.** The local review CLI does not enforce that the memo preparer differs from the approver, nor does it enforce assignment of a reviewer to a specific matter.
 3. **Audit records are locally writable.** A JSON audit array is not immutable. An actor with write access can alter or replace the file. A local hash chain by itself would not stop a privileged actor who can rewrite the entire chain. Use an independently administered append-only/WORM destination with external integrity anchors.
 4. **There is no proven multi-tenant isolation boundary.** Do not deploy the local CLI as though it were a centrally hosted multi-customer case-management service.
