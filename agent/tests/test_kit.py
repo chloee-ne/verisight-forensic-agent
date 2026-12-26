@@ -317,6 +317,120 @@ class KitTest(unittest.TestCase):
         self.assertEqual("F2", second["id"])
         self.assertEqual(["F2"], case.data["checklist"]["not_ready"]["facts"])
 
+    def test_privileged_flag_purges_local_derivatives_but_records_remote_review_gap(self) -> None:
+        self.read(["DOC-REPORT"], "read source for cache purge test")
+        case = self.case()
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        recorded = case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+        self.assertEqual("F1", recorded["id"])
+
+        cache_root = document_text.cache(self.root)
+        transcript = cache_root / "text" / f"v3-{document['sha256']}.json"
+        analysis_files = list((cache_root / "analysis").glob("*.json"))
+        self.assertTrue(transcript.is_file())
+        self.assertTrue(analysis_files)
+        self.assertTrue(any(
+            json.loads(path.read_text(encoding="utf-8")).get("document_id") == "DOC-REPORT"
+            for path in analysis_files
+        ))
+
+        registry_path = cache_root / "files.json"
+        registry_path.write_text(
+            json.dumps({document["sha256"]: "provider-file-123"}),
+            encoding="utf-8",
+        )
+        source_pdf = self.root / "workspace/inbox" / document["file"]
+        page_image = self.root / "workspace/inbox/pages/DOC-REPORT-p1.png"
+        render_manifest = self.root / "workspace/inbox/pages/DOC-REPORT.render.json"
+        self.assertTrue(source_pdf.is_file())
+        self.assertTrue(page_image.is_file())
+        self.assertTrue(render_manifest.is_file())
+
+        result = case.flag_privileged("DOC-REPORT", "attorney work product")
+        purge = result["local_cache_purge"]
+        self.assertGreaterEqual(purge["transcription_cache_files_removed"], 1)
+        self.assertGreaterEqual(purge["analysis_cache_files_removed"], 1)
+        self.assertTrue(purge["provider_file_id_recorded"])
+        self.assertFalse(purge["provider_deletion_attempted"])
+        self.assertTrue(purge["provider_retention_review_required"])
+
+        self.assertFalse(transcript.exists())
+        self.assertFalse(any(
+            json.loads(path.read_text(encoding="utf-8")).get("document_id") == "DOC-REPORT"
+            for path in (cache_root / "analysis").glob("*.json")
+        ))
+        self.assertFalse(page_image.exists())
+        self.assertFalse(render_manifest.exists())
+        self.assertTrue(source_pdf.is_file(), "original inbox source is retained, not deleted")
+        self.assertEqual(
+            "provider-file-123",
+            json.loads(registry_path.read_text(encoding="utf-8"))[document["sha256"]],
+        )
+        self.assertFalse(document_text._verified_render_manifest(source_pdf))
+        self.assertEqual([], case.data["facts"])
+        self.assertEqual([], case.data["checklist"]["not_ready"]["facts"])
+        self.assertTrue(case.flagged("DOC-REPORT"))
+        self.assertEqual(
+            "not_attempted_manual_review_required",
+            result["provider_deletion_status"],
+        )
+
+    def test_privilege_decision_is_explicit_and_never_restores_withdrawn_facts(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        fact = case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "Open defect count.",
+        )
+        case.flag_privileged("DOC-REPORT", "privilege review required")
+        case.file_memo({"findings": []}, "awaiting_signoff")
+
+        with self.assertRaisesRegex(CaseError, "privilege flags remain unreviewed"):
+            case.review_memo(True, "attempt without privilege decision", "reviewer-1")
+
+        decision = case.review_privileged(
+            "DOC-REPORT",
+            "confirmed",
+            "Reviewed and confirmed as privileged.",
+            "reviewer-1",
+        )
+        self.assertEqual("confirmed", decision["decision"])
+        self.assertEqual("reviewer-1", decision["reviewer"])
+        self.assertTrue(case.flagged("DOC-REPORT"))
+        case.review_memo(True, "approved after privilege review", "reviewer-1")
+
+        # Rejection is a separate, fresh case so it cannot inherit the approval above.
+        other_case = CaseRecord(self.root, "privilege-rejection")
+        # Reuse the already-analyzed source; it is in this same test workspace.
+        other_case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "Fact later withdrawn.",
+        )
+        other_case.flag_privileged("DOC-REPORT", "classification disputed")
+        rejected = other_case.review_privileged(
+            "DOC-REPORT",
+            "rejected",
+            "Reviewer determined privilege designation was unsupported.",
+            "reviewer-2",
+        )
+        self.assertEqual("rejected", rejected["decision"])
+        self.assertFalse(other_case.flagged("DOC-REPORT"))
+        self.assertEqual([], other_case.data["facts"])
+        self.assertNotIn("DOC-REPORT", other_case.data["read_ids"])
+        self.assertFalse(rejected["source_facts_restored"])
+
     def test_set_checklist_validates_and_keeps_items_with_facts(self) -> None:
         case = CaseRecord(self.root, self.run_id)
         with self.assertRaisesRegex(CaseError, "snake_case"):
