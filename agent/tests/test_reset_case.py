@@ -54,7 +54,9 @@ class RenderMissingPagesTests(unittest.TestCase):
 
     def test_non_contiguous_successful_render_does_not_create_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
-            inbox = Path(temp)
+            root = Path(temp)
+            inbox = root / "workspace" / "inbox"
+            inbox.mkdir(parents=True)
             pdf = inbox / "CASE-002.pdf"
             pdf.write_bytes(b"synthetic pdf source bytes")
             pages = inbox / "pages"
@@ -78,7 +80,7 @@ class RenderMissingPagesTests(unittest.TestCase):
             self.assertFalse((pages / "CASE-002.render.json").exists())
             self.assertEqual((3, False), document_text.page_count_info(pdf))
             with self.assertRaises(document_text.DocumentError):
-                document_text.page_image(inbox.parent, "CASE-002", 1)
+                document_text.page_image(root, "CASE-002", 1)
 
 
 if __name__ == "__main__":
