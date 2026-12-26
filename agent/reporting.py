@@ -66,12 +66,6 @@ def load_run(root: Path, run_id: str) -> dict[str, Any]:
             if (
                 candidate
                 and candidate.get("run_id") == run_id
-                and candidate.get("schema_version") == 2
-            ):
-                damages = candidate
-            elif (
-                candidate
-                and candidate.get("run_id") == run_id
                 and candidate.get("schema_version") == 3
                 and _damages_sources_current(candidate, case)
             ):
