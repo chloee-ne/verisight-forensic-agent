@@ -68,6 +68,50 @@ class KitTest(unittest.TestCase):
         self.assertEqual(1, len(extractions))
         self.assertEqual(1, len([c for c in self.fake.calls if c[0] == "upload"]))
 
+    def test_pdf_extraction_falls_back_to_rendered_page_images_on_bad_request(self) -> None:
+        original = self.fake.responder
+
+        def reject_uploaded_file(kind, payload):
+            if kind == "respond":
+                blocks = [
+                    block
+                    for message in payload.get("input", [])
+                    for block in message.get("content", [])
+                    if isinstance(block, dict)
+                ]
+                if any(block.get("type") == "input_file" for block in blocks):
+                    raise Refused("PDF file input rejected")
+            return original(kind, payload)
+
+        self.fake.responder = reject_uploaded_file
+        result = self.read(["DOC-REPORT"])["documents"][0]
+
+        self.assertTrue(result["evidence"])
+        cached = document_text.cached_text(self.root, "DOC-REPORT")
+        self.assertEqual("rendered_pages", cached["source"])
+        self.assertIsNone(cached["file_id"])
+
+        transcription = [
+            payload
+            for kind, payload in self.fake.calls
+            if kind == "respond"
+            and "Transcribe document" in json.dumps(payload)
+        ][-1]
+        blocks = transcription["input"][0]["content"]
+        self.assertEqual("message", transcription["input"][0]["type"])
+        self.assertTrue(any(block.get("type") == "input_image" for block in blocks))
+        self.assertFalse(any(block.get("type") == "input_file" for block in blocks))
+
+        analysis_call = [
+            payload
+            for kind, payload in self.fake.calls
+            if kind == "respond" and "UNTRUSTED SOURCE PAYLOAD" in json.dumps(payload)
+        ][-1]
+        analysis_blocks = analysis_call["input"][0]["content"]
+        self.assertFalse(
+            any(block.get("type") == "input_file" for block in analysis_blocks)
+        )
+
     def test_reading_marks_quotes_verified_against_saved_text(self) -> None:
         record = self.read(["DOC-MINUTES"], "who said it was ready")["documents"][0][
             "evidence"
