@@ -24,13 +24,14 @@ The fallback requires a complete SHA-256-bound render manifest under `workspace/
 ```bash
 ./helper setup                         # reset the inbox to the case's documents
 CASE_DIR=../cases/other ./helper setup # work on a different case
-./helper test [--verification]         # offline tests; never call the live API
+./helper test [--no-verification]      # offline tests; verification is on by default; never call the live API
 ./helper run --turns 30                # run the agent
 ./helper run --resume RUN_ID --turns 15
 ./helper review RUN_ID --approve --reviewer "Name" | --reject --reviewer "Name" --notes "..." | --answer R1 --notes "..."
 ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Name" --notes "..."
 ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Name" --notes "..."
 ./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Name"
+./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Name" --notes "Retention disposition reviewed"
 ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Name" --notes "Retention disposition reviewed"
 ./helper verify RUN_ID --memo | --checklist   # run the verification checks on a finished run
 ./helper branch RUN_ID                 # continue a run from its checklist with verification on
