@@ -22,7 +22,7 @@ sys.path.append(
     str(ROOT)
 )  # after the test runner's own paths, so tests import the same modules
 
-from agent_kit import tools  # noqa: E402
+from agent_kit import settings, tools  # noqa: E402
 from agent_kit.case_record import CaseRecord  # noqa: E402
 from agent_kit.client import make_client, MissingKeyError  # noqa: E402
 from agent_kit.progress import now  # noqa: E402
@@ -98,6 +98,7 @@ def main() -> None:
     if not (ROOT / "workspace/runs" / args.run_id / "progress.json").is_file():
         sys.exit(f"no such run: {args.run_id}")
     try:
+        settings.require_external_data_processing_authorized()
         with contextlib.redirect_stdout(sys.stderr):  # stdout carries only the result
             ctx = context(make_client(), ROOT, args.run_id)
             result = (verify_memo if args.memo else verify_checklist)(ctx)
