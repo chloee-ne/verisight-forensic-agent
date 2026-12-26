@@ -118,7 +118,11 @@ def _analyze_one(client: OpenAI, root: Path, document_id: str, request: str) -> 
         if error:
             prompt += f"\n\nYour previous output was invalid: {error}"
         content: list[dict[str, Any]] = [{"type": "input_text", "text": prompt}]
-        if text.get("source") == "files_api" and text.get("file_id"):
+        if (
+            document["modality"] == "image"
+            and text.get("source") == "files_api"
+            and text.get("file_id")
+        ):
             content.append({"type": "input_file", "file_id": text["file_id"]})
         output = document_text.ask(client, content)
         try:
