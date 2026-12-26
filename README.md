@@ -30,6 +30,7 @@ VeriSight is designed to support human-led investigations, not replace professio
 | `tests/` | Automated tests |
 | `scripts/` | Setup, review, and verification utilities |
 | `ui/` | User interface components |
+| `integrations/agensi/` | Experimental marketplace Skill adaptation |
 | `run_forensics_and_export.py` | HTML report generation |
 
 ## Requirements
@@ -142,7 +143,7 @@ To enable verification:
 VERIFICATION=on
 ```
 
-Restart the investigation process after changing this configuration.
+Restart the investigation process after changing this configuration. See [VERIFICATION.md](VERIFICATION.md) for the implemented checks and the limits of signature screening.
 
 ## Generate the Forensic Report
 
@@ -187,34 +188,40 @@ This is an illustrative prototype output, not a certified forensic opinion or a 
 
 ## Testing & Validation
 
-The following verification-enabled test suites were run locally on the `main` branch after the latest merge (November 15, 2026).
+The repository includes offline unit tests for both the root package and the agent package. The tests use a fake model and do not require a live Meta API key.
 
-### Root Test Suite
-
-Run from the repository root:
+Run the root suite from the repository root:
 
 ```bash
-VERIFICATION=on agent/.venv/Scripts/python.exe -m unittest discover -s tests -v
+VERIFICATION=on python -m unittest discover -s tests -v
 ```
 
-### Agent Test Suite
-
-Run from the `agent/` directory:
+Run the agent suite from the `agent/` directory:
 
 ```bash
-VERIFICATION=on .venv/Scripts/python.exe -m unittest discover -s tests -v
+VERIFICATION=on python -m unittest discover -s tests -v
 ```
 
-### Latest Test Results
+A GitHub Actions workflow in `.github/workflows/tests.yml` runs both suites on pushes to `main` and pull requests targeting `main`. The workflow uses Python 3.11.
 
-| Test Suite | Total Tests | Passed (non-skipped) | Skipped | Failed |
+The PR #7 signer-attribution changes were validated by GitHub Actions on December 26, 2026, at commit `aa0ce97781b373123d850b7aca94db8769120c31` in [workflow run #51920028015](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51920028015). Both offline test suites completed successfully.
+
+| Test suite | Total | Passed | Skipped | Failed |
 |---|---:|---:|---:|---:|
-| Root suite | 75 | 64 | 11 | 0 |
-| Agent suite | 89 | 78 | 11 | 0 |
+| Root suite | 81 | 70 | 11 | 0 |
+| Agent suite | 91 | 80 | 11 | 0 |
 
-Both suites completed successfully with `OK`. The skipped tests are intentionally covered by the verification-enabled test modules; the two suite totals are separate and should not be added together as a count of unique tests.
+These are offline automated tests using the repository's fake model. The 11 skipped tests in each suite are marked as covered by verification-enabled tests. The Agensi Skill package has additional structural and calculator regression tests in `tests/test_agensi_skill.py`.
 
-These results demonstrate automated software behavior, not independent validation of forensic accuracy or legal conclusions. Tests using mocked or offline components do not establish the reliability of live model outputs.
+Automated tests do not validate live model accuracy, legal conclusions, signature authenticity, or suitability for professional forensic use.
+
+## Agensi Skill Integration
+
+An experimental marketplace-oriented Skill adaptation is maintained under [`integrations/agensi/`](integrations/agensi/). It contains `SKILL.md`, evidence-review guidance, memo/checklist templates, and a small dependency-free arithmetic helper.
+
+This adaptation is **not feature-equivalent to the full VeriSight Python application**. It does not automatically provide the application's Meta Muse Spark / SAM 3.1 multimodal pipeline, case-management state, or complete verification system. Compatibility and execution behavior must be tested in each target agent platform before marketplace publication.
+
+The Skill is for organizing authorized materials and drafting work for human review. It is not legal advice, a signature-authentication service, or a substitute for a qualified professional. Do not provide privileged, confidential, personal, or regulated information to third-party services without authorization and appropriate safeguards.
 
 ## Important Limitations
 
@@ -232,6 +239,10 @@ These results demonstrate automated software behavior, not independent validatio
 VeriSight AI was developed as a prototype for the Meta Global AI Developer Hackathon.
 
 The project demonstrates an AI-assisted investigation workflow covering evidence analysis, verification, human escalation, and structured forensic reporting.
+
+## License
+
+No open-source license is currently granted. See [LICENSE_STATUS.md](LICENSE_STATUS.md) before copying, modifying, redistributing, or using this project commercially.
 
 ---
 

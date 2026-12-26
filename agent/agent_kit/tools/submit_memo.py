@@ -62,6 +62,10 @@ FINDING = {
         "item": ITEM,
         "status": {"type": "string", "enum": ["proven", "not_proven", "escalated"]},
         "summary": {"type": "string"},
+        "signer": {
+            "type": "string",
+            "description": "Required when this finding's checklist item needs signature screening. Use the exact name attributed to the signature and supplied to check_signatures.",
+        },
         "citations": {"type": "array", "items": CITATION, "maxItems": 3},
     },
     "required": ["item", "status", "summary", "citations"],
@@ -71,7 +75,8 @@ DEFINITION = {
     "type": "function",
     "name": "submit_memo",
     "description": "File the case memo: the answer to the question in 2-3 sentences, one finding per checklist item "
-    "in one sentence citing its 1-3 strongest recorded facts, and the remaining gaps as a short list.",
+    "in one sentence citing its 1-3 strongest recorded facts, and the remaining gaps as a short list. "
+    "For signature-dependent findings, include the attributed signer name using the same name supplied to check_signatures.",
     "parameters": {
         "type": "object",
         "additionalProperties": False,

@@ -1,12 +1,12 @@
 # Agent Console (`ui/`)
 
-A pre-built browser UI for the legal agent workshop. It ships in the workshop repository and shows whatever agent participants built with Muse Code: start runs, watch the plan-act-observe timeline, see the agent's checklist and how each item is proven, the signature checks, and act as the reviewer (release evidence, answer a request, approve or reject the memo).
+A pre-built browser UI for the legal agent workshop. It ships in the workshop repository and shows the agent workflow: start runs, watch the plan-act-observe timeline, inspect the checklist and evidence records, review signature-screening results, and act as the human reviewer (release evidence, answer a request, approve or reject the memo).
 
-Participants never build or edit it, and it is outside `agent/`, so Muse Code cannot see it.
+The console is a companion interface; it does not authenticate evidence or replace professional review.
 
 ## Run
 
-From the `legal-agent-workshop` folder:
+From the repository root:
 
 ```bash
 python3 ui/ui.py
@@ -20,23 +20,29 @@ It finds the workshop automatically (the folder that contains `ui/`). `--worksho
 - **Tools Available** (left): the tools the model can call this session, with their parameters.
 - **Case** (header): pick any folder under `cases/` that has an `objective.md`. Switching sets `CASE_DIR` in `agent/.env` and resets the inbox to that case's documents (runs are kept); it is disabled while the agent runs.
 - **The agent's assignment** (centre): the selected case's `objective.md` (its path is shown in the header), rendered as Markdown. Click the header to collapse it.
-- **Checklist** (right): the checklist the agent drafted, item by item: the question, what evidence settles it, its status (open / proven / escalated), each fact as it is recorded (document · page · quote), and the signature verdict on items that need one. With a ground-truth checklist, the header shows the coverage score and the feedback the agent got (the agent itself never sees the score).
-- **Timeline**: one card per turn with three rows. **Plan**: the agent's model call (tokens). **Act**: the one tool it chose and its arguments; "show details" lists one line per document read (evidence records, how many verified) or per page SAM looked at. **Observe**: what came back, coloured by outcome (checklist set or refused with feedback, fact recorded, refused, memo refused by the memo rules or the claims check, escalated, signature verdict). Click a turn's header for **what the model saw and decided**.
-- **Step through turns**: tick it before Start; the run pauses before every turn until you click **Next turn** (or **Run to end**). Use it for the first run in Session 1.
-- **Run** (below the timeline): pick a run, its status, counts (turns, tool calls, agent tokens, facts, failed checks, escalations, flags), and the agent's terminal output.
+- **Checklist** (right): the checklist the agent drafted, item by item: the question, what evidence settles it, its status (open / proven / escalated), each fact as it is recorded (document · page · quote), and the signature-screening verdict on items that need one. With a ground-truth checklist, the header shows the coverage score and feedback; the agent itself never sees the score.
+- **Timeline**: one card per turn with three rows. **Plan**: the agent's model call (tokens). **Act**: the one tool it chose and its arguments; details list documents read and pages screened. **Observe**: the returned outcome, including checklist feedback, facts recorded, memo checks, escalations, and signature-screening results.
+- **Step through turns**: tick it before Start; the run pauses before every turn until you click **Next turn** (or **Run to end**).
+- **Run** (below the timeline): pick a run, its status, counts, and the agent's terminal output.
 
 ## What it uses from the workshop
 
-- Reads: `agent/workspace/runs/<run>/progress.json` (the conversation and each turn's tokens, saved by `agent_kit.progress`), `agent/workspace/case_records/<run>.json`, page images, `agent/.env` (only for CASE_DIR, the verification setting, and whether a key is set; the key itself is never sent to the browser), and the case folder's objective and page images.
-- **Verify this run** (finished runs without verification): **Verify the memo** and **Verify the checklist** run the checks on the work the run already did (`./helper verify`); **Continue from the checklist, verification on** creates a new run from the checklist step (`./helper branch`) and selects it.
-- Runs: `./helper run [--resume]`, `./helper review`, `./helper verify`, `./helper branch`, `./helper reset`, `./helper describe`, `world/release.py`.
-- Writes `agent/workspace/control.json` (step mode), which `agent_kit.progress` reads after each saved turn, and the `CASE_DIR` line of `agent/.env` when you switch case (nothing else in `.env` is touched).
-- Never imports the participant's agent.
+- Reads saved run progress, case records, page images, `agent/.env` (only CASE_DIR, verification setting, and whether a key is set; the key itself is not sent to the browser), and the selected case objective and page images.
+- **Verify this run**: runs memo/checklist checks on completed work; **Continue from the checklist, verification on** creates a new run from the checklist step.
+- Runs agent commands such as `./helper run`, `./helper review`, `./helper verify`, and `world/release.py`.
+- Writes the step-mode control file and the `CASE_DIR` line of `agent/.env` when switching cases; other environment settings are left untouched.
+- The console binds to localhost (`127.0.0.1`).
 
-## A typical Session 2 flow in the console
+## Signature screening: important distinction
 
-1. Select the Session 1 run. **Verify the memo**: the memo rules and the claims check list what it misses. **Verify the checklist**: the coverage score and the feedback.
-2. **Continue from the checklist, verification on**: a new run starts with the Session 1 checklist refused with feedback. **Resume this run**: the agent revises the checklist, investigates, has an early memo refused, and escalates.
-3. Handoff card → **Release follow-up evidence** → **Resume this run**.
-4. The run reads the new documents, proves the open items, checks the certification's signature against a page the signer genuinely signed (`check_signatures` is a placeholder for now and reports it consistent), and files a memo that passes the memo rules and the claims check.
-5. Sign-off card → **Approve** (or reject with notes, which sends it back to the agent). Compare with the Session 1 run.
+The current `check_signatures` implementation uses SAM 3.1 for visual region screening and Muse Spark for a visual consistency assessment. It is not a placeholder that automatically returns `consistent`.
+
+A `consistent` verdict means only that the supplied images were assessed as visually similar. It does not authenticate a signature, identify the signer, prove the reference sample's provenance, or establish signing authority. Other outcomes such as `inconsistent`, `unclear`, or `unsigned` are recorded for human review. All results require independent review; they are not certified forensic conclusions.
+
+## Typical review flow
+
+1. Inspect the checklist and source-linked evidence.
+2. Review any missing-evidence request and release new material only when authorized.
+3. Inspect the signature-screening pages and limitations where relevant.
+4. Review the memo checks and supporting quotations.
+5. Make the final approve/reject decision as a human reviewer.
