@@ -9,11 +9,13 @@ it through ./helper review (answer a request, approve or reject the memo).
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
 
 from . import document_text
+from .audit import AuditIntegrityError, AuditJournal, canonical_hash
 from .progress import now
 
 ITEM_STATUSES = ("open", "proven", "escalated")
@@ -38,9 +40,19 @@ class CaseRecord:
     def __init__(self, root: Path, run_id: str) -> None:
         self.root = root
         self.path = root / "workspace/case_records" / f"{run_id}.json"
+        self.audit_journal = AuditJournal(root, run_id)
         if self.path.is_file():
-            self.data: dict[str, Any] = json.loads(self.path.read_text())
+            self.data: dict[str, Any] = json.loads(self.path.read_text(encoding="utf-8"))
+            if self.audit_journal.path.exists():
+                self._verify_embedded_audit()
+            else:
+                self._migrate_legacy_audit()
         else:
+            if self.audit_journal.path.exists():
+                raise AuditIntegrityError(
+                    "audit journal exists but its case record is missing; restore the "
+                    "matching case snapshot before continuing"
+                )
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.data = {
                 "run_id": run_id,
@@ -59,14 +71,149 @@ class CaseRecord:
             }
             self._save("created", "runtime", {})
 
-    # ---- persistence ----
-    def _save(self, action: str, actor: str, detail: dict) -> None:
-        self.data["audit"].append(
-            {"at": now(), "actor": actor, "action": action, "detail": detail}
-        )
+    # ---- persistence and audit integrity ----
+    def _case_state_hash(self) -> str:
+        snapshot = dict(self.data)
+        snapshot.pop("audit", None)
+        return canonical_hash(snapshot)
+
+    def _write_case_file(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            os.chmod(self.path.parent, 0o700)
+        except OSError:
+            pass
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, indent=2))
-        tmp.replace(self.path)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        flags |= getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(tmp, flags, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\\n") as stream:
+                json.dump(
+                    self.data,
+                    stream,
+                    indent=2,
+                    ensure_ascii=False,
+                    allow_nan=False,
+                )
+                stream.write("\\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, self.path)
+            os.chmod(self.path, 0o600)
+        except (OSError, TypeError, ValueError) as error:
+            raise AuditIntegrityError(
+                f"case record save failed: {type(error).__name__}"
+            ) from error
+
+    def _verify_embedded_audit(self) -> None:
+        entries = self.audit_journal.verify()
+        audit = self.data.get("audit")
+        if not isinstance(audit, list) or len(audit) != len(entries):
+            raise AuditIntegrityError(
+                "case audit rows do not match the independently chained journal"
+            )
+        for seq, (row, entry) in enumerate(zip(audit, entries), start=1):
+            if not isinstance(row, dict):
+                raise AuditIntegrityError(f"case audit row {seq} is malformed")
+            event = entry["event"]
+            expected_detail_hash = canonical_hash(row.get("detail", {}))
+            if (
+                row.get("journal_seq") != seq
+                or row.get("journal_hash") != entry.get("event_hash")
+                or row.get("at") != event.get("at")
+                or row.get("actor") != event.get("actor")
+                or row.get("action") != event.get("action")
+                or expected_detail_hash != event.get("detail_hash")
+            ):
+                raise AuditIntegrityError(
+                    f"case audit row {seq} does not match its chained journal event"
+                )
+        if not entries or entries[-1].get("state_hash") != self._case_state_hash():
+            raise AuditIntegrityError(
+                "case state does not match the last signed audit snapshot; "
+                "do not continue or overwrite this case"
+            )
+
+    def _migrate_legacy_audit(self) -> None:
+        """Anchor a pre-journal case once; this does not retroactively validate history."""
+        audit = self.data.setdefault("audit", [])
+        for seq, row in enumerate(audit, start=1):
+            if not isinstance(row, dict):
+                raise AuditIntegrityError(f"legacy case audit row {seq} is malformed")
+            if "journal_seq" in row or "journal_hash" in row:
+                raise AuditIntegrityError(
+                    "case contains audit-journal references but the journal is missing"
+                )
+            row.setdefault("at", now())
+            row.setdefault("actor", "legacy-import")
+            row.setdefault("action", "legacy_event")
+            row.setdefault("detail", {})
+            event = {
+                "at": str(row["at"]),
+                "actor": str(row["actor"]),
+                "action": str(row["action"]),
+                "detail_hash": canonical_hash(row["detail"]),
+            }
+            record = self.audit_journal.append(event, state_hash=None)
+            row["journal_seq"] = record["seq"]
+            row["journal_hash"] = record["event_hash"]
+
+        anchor_detail = {"legacy_event_count": len(audit)}
+        anchor_event = {
+            "at": now(),
+            "actor": "system",
+            "action": "legacy_state_anchored",
+            "detail_hash": canonical_hash(anchor_detail),
+        }
+        anchor = self.audit_journal.append(
+            anchor_event, state_hash=self._case_state_hash()
+        )
+        audit.append(
+            dict(
+                anchor_event,
+                detail=anchor_detail,
+                journal_seq=anchor["seq"],
+                journal_hash=anchor["event_hash"],
+            )
+        )
+        self._write_case_file()
+        self._verify_embedded_audit()
+
+    def _save(self, action: str, actor: str, detail: dict) -> None:
+        at = now()
+        event = {
+            "at": at,
+            "actor": str(actor),
+            "action": str(action),
+            "detail_hash": canonical_hash(detail),
+        }
+        record = self.audit_journal.append(
+            event, state_hash=self._case_state_hash()
+        )
+        self.data.setdefault("audit", []).append(
+            dict(
+                event,
+                detail=detail,
+                journal_seq=record["seq"],
+                journal_hash=record["event_hash"],
+            )
+        )
+        self._write_case_file()
+
+    def audit_status(self) -> dict:
+        """Return a verified local-journal summary for an operator or test."""
+        entries = self.audit_journal.verify()
+        self._verify_embedded_audit()
+        return {
+            "verified": True,
+            "event_count": len(entries),
+            "head_hash": entries[-1]["event_hash"] if entries else None,
+            "hmac_protected": self.audit_journal.key is not None,
+            "hmac_required": self.audit_journal.hmac_required,
+            "storage": "local_jsonl",
+            "external_worm_anchor": False,
+        }
 
     def _item(self, item: str) -> dict:
         if not self.data["checklist"]:
@@ -792,7 +939,13 @@ class CaseRecord:
                     f"the finding for {finding.get('item')} cites {len(citations)} facts; "
                     f"cite its {MAX_CITATIONS_PER_FINDING} strongest at most"
                 )
-        record = dict(memo, status=status, filed=now(), review=None)
+        record = dict(
+            memo,
+            status=status,
+            filed=now(),
+            review=None,
+            preparation_review=None,
+        )
         self.data["memo"] = record
         self._save("memo_filed", "agent", {"status": status})
         return record
@@ -814,6 +967,43 @@ class CaseRecord:
                 return request
         raise CaseError(f"no request {request_id}")
 
+    def acknowledge_memo_preparation(
+        self, notes: str, preparer: str
+    ) -> dict:
+        """Record the accountable human preparer before a different reviewer approves."""
+        memo = self.data.get("memo")
+        if not memo:
+            raise CaseError("no memo has been filed")
+        if memo.get("status") != "awaiting_signoff":
+            raise CaseError(
+                "only a verified memo awaiting attorney sign-off can be accepted for preparation"
+            )
+        preparer = str(preparer or "").strip()
+        notes = str(notes or "").strip()
+        if not preparer:
+            raise CaseError("authenticated memo preparer identity is required")
+        if not notes:
+            raise CaseError(
+                "memo preparation acceptance requires notes confirming independent review "
+                "of the complete draft and its cited evidence"
+            )
+        if memo.get("preparation_review") is not None:
+            raise CaseError(
+                "memo preparation has already been accepted; do not replace its accountable preparer"
+            )
+        record = {
+            "preparer": preparer,
+            "notes": notes,
+            "at": now(),
+        }
+        memo["preparation_review"] = record
+        self._save(
+            "memo_preparation_acknowledged",
+            preparer,
+            {"memo_filed_at": memo.get("filed"), "notes": notes},
+        )
+        return {"status": "preparation_accepted", "preparation_review": record}
+
     def review_memo(
         self, approve: bool, notes: str = "", reviewer: str = "human"
     ) -> dict:
@@ -825,6 +1015,25 @@ class CaseRecord:
         reviewer = str(reviewer or "").strip()
         if not reviewer:
             raise CaseError("reviewer name or ID is required")
+
+        if approve:
+            if memo.get("status") != "awaiting_signoff":
+                raise CaseError(
+                    "only a verified memo awaiting sign-off may be approved"
+                )
+            preparation = memo.get("preparation_review")
+            if not isinstance(preparation, dict):
+                raise CaseError(
+                    "memo approval requires a separate preparer acceptance first; "
+                    "use ./helper review RUN_ID --accept-preparation --notes \"reviewed draft and evidence\""
+                )
+            preparer = str(preparation.get("preparer") or "").strip()
+            if not preparer:
+                raise CaseError("memo preparation record has no accountable principal")
+            if preparer == reviewer:
+                raise CaseError(
+                    "maker-checker violation: the memo preparer cannot approve the same memo"
+                )
 
         active_privilege_flags = [
             flag
