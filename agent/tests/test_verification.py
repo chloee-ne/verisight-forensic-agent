@@ -895,7 +895,18 @@ class VerifiedRunTest(unittest.TestCase):
             ["memo", "memo", "claims"], [c["check"] for c in case.data["memo_checks"]]
         )
         self.assertEqual("consistent", case.data["signature_checks"][0]["verdict"])
-        case.review_memo(True, "approved")
+        case.review_privileged(
+            "DOC-MEMO",
+            "confirmed",
+            "Synthetic test fixture marked the memo as privileged.",
+            "test-reviewer",
+        )
+        case.review_provider_retention(
+            "DOC-MEMO",
+            "Synthetic test fixture records a provider-retention disposition; no remote deletion is claimed.",
+            "test-reviewer",
+        )
+        case.review_memo(True, "approved after privilege and retention review", "test-reviewer")
         done = self.resume_run(
             root=self.root, run_id=result["run_id"], client=fake.client, turns=5
         )
