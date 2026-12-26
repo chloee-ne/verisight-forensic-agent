@@ -11,7 +11,7 @@ cp .env.example .env      # add MODEL_API_KEY; CASE_DIR names the case
 ./helper setup            # creates .venv (OpenAI Python SDK), copies the case's documents into the inbox, checks the key
 ```
 
-**Important data boundary:** the API key check during `./helper setup` only checks model availability; it does not transmit the case files. Running, resuming, branching, or externally verifying a case sends case content to the configured model provider and is blocked unless `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on`. Do not enable this for privileged, confidential, personal, or client material until the responsible organization has approved the provider, terms, region, retention, and disclosure basis.
+**Important data boundary:** the API key check during `./helper setup` only checks model availability; it does not transmit the case files. Running, resuming, branching, document analysis, signature screening, memo verification, or remote verification requires both `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on` and an unexpired signed approval bound to the exact case objective, inbox document hashes, provider/model, and processing purpose. Keep the global switch off until the responsible organization has approved the provider, terms, region, retention, and disclosure basis. See ../docs/CASE_APPROVAL.md.
 
 The agent talks to the Meta Model API with the official OpenAI Python SDK (`base_url=https://api.meta.ai/v1`). `./helper` selects `.venv/Scripts/python.exe` on Windows or `.venv/bin/python` on macOS/Linux.
 
