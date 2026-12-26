@@ -98,7 +98,7 @@ class KitTest(unittest.TestCase):
             return original(kind, payload)
 
         self.fake.responder = reject_uploaded_file
-        result = self.read(["DOC-REPORT"])[ "documents" ][0]
+        result = self.read(["DOC-REPORT"])["documents"][0]
 
         self.assertTrue(result["evidence"])
         cached = document_text.cached_text(self.root, "DOC-REPORT")
