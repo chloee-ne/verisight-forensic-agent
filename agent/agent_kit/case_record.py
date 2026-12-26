@@ -317,7 +317,12 @@ class CaseRecord:
         )
         return dict(fact, progress=self.progress())
 
-    def flag_privileged(self, document_id: str, reason: str) -> dict:
+    def flag_privileged(
+        self, document_id: str, reason: str, actor: str = "agent"
+    ) -> dict:
+        actor = str(actor or "").strip()
+        if not actor:
+            raise CaseError("flag actor/reviewer is required")
         document = document_text.get_document(self.root, document_id)
 
         # Remove local derived copies, but preserve the original source and provider
@@ -350,7 +355,7 @@ class CaseRecord:
             existing["provider_deletion_status"] = "not_attempted_manual_review_required"
             self._save(
                 "privileged_cache_purge_reconciled",
-                "agent",
+                actor,
                 {
                     "document_id": document_id,
                     "local_cache_purge_status": local_purge["status"],
@@ -382,7 +387,7 @@ class CaseRecord:
                 entry["status"] = "open"
         self._save(
             "document_flagged",
-            "agent",
+            actor,
             {
                 "document_id": document_id,
                 "withdrawn_facts": withdrawn,
@@ -630,10 +635,20 @@ class CaseRecord:
         if not reviewer:
             raise CaseError("reviewer name or ID is required")
 
+        active_privilege_flags = [
+            flag
+            for flag in self.data.get("flags", [])
+            if flag.get("kind") == "privileged" and flag.get("review") != "rejected"
+        ]
         pending_privilege_flags = [
             flag.get("document_id")
-            for flag in self.data.get("flags", [])
-            if flag.get("kind") == "privileged" and flag.get("review") == "pending"
+            for flag in active_privilege_flags
+            if flag.get("review") == "pending"
+        ]
+        incomplete_local_purges = [
+            flag.get("document_id")
+            for flag in active_privilege_flags
+            if (flag.get("local_cache_purge") or {}).get("status") != "complete"
         ]
         if approve and pending_privilege_flags:
             raise CaseError(
@@ -641,6 +656,13 @@ class CaseRecord:
                 + ", ".join(sorted(set(pending_privilege_flags)))
                 + "; review each flag explicitly with ./helper review RUN_ID "
                 "--confirm-privileged DOC_ID or --reject-privileged DOC_ID"
+            )
+        if approve and incomplete_local_purges:
+            raise CaseError(
+                "memo cannot be approved because local cache cleanup is incomplete for: "
+                + ", ".join(sorted(set(incomplete_local_purges)))
+                + "; resolve local file permissions and retry with ./helper review RUN_ID "
+                "--retry-privileged-cleanup DOC_ID --reviewer NAME"
             )
 
         memo["review"] = {
