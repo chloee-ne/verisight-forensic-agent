@@ -4,7 +4,7 @@
     ./helper review RUN_ID --approve [--notes "..."]
     ./helper review RUN_ID --reject --notes "what to fix"
     ./helper review RUN_ID --answer R1 --notes "reply to the evidence request"
-    ./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --reviewer "Reviewer Name" --notes "Verified against source register and original signed specimen"
+    ./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --reviewer "Reviewer Name" (only when REVIEWER_AUTH_REQUIRED=off) --notes "Verified against source register and original signed specimen"
     ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
     ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege designation not supported; re-analysis required"
     ./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Reviewer Name"
@@ -27,6 +27,44 @@ sys.path.insert(0, str(ROOT))
 
 from agent_kit import document_text  # noqa: E402
 from agent_kit.case_record import CaseError, CaseRecord  # noqa: E402
+from agent_kit.identity import (  # noqa: E402
+    IdentityError,
+    authenticate_interactive,
+    reviewer_auth_required,
+)
+
+
+
+
+def _required_roles(args: argparse.Namespace) -> set[str]:
+    if args.answer:
+        return {"reviewer", "attorney", "case-admin"}
+    if args.confirm_privileged or args.reject_privileged:
+        return {"case-admin", "legal-counsel", "privacy-officer"}
+    if args.retry_privileged_cleanup:
+        return {"case-admin", "privacy-officer"}
+    if args.delete_provider_file or args.review_provider_retention:
+        return {"case-admin", "privacy-officer"}
+    if args.review_signature_reference:
+        return {"case-admin", "legal-counsel"}
+    return {"case-admin", "legal-counsel", "attorney"}
+
+
+def _reviewer_id(args: argparse.Namespace, parser: argparse.ArgumentParser) -> str:
+    """Return a stable issuer/subject from verified OIDC claims in production."""
+    if reviewer_auth_required():
+        try:
+            identity = authenticate_interactive(_required_roles(args))
+        except IdentityError as error:
+            parser.error(str(error))
+        return identity.audit_id
+    # Explicit local-development escape hatch. Never use for a production deployment.
+    label = str(args.reviewer or "").strip()
+    if not label:
+        parser.error(
+            "REVIEWER_AUTH_REQUIRED=off is development-only and requires --reviewer LABEL"
+        )
+    return "local-development:" + label
 
 
 def main() -> None:
@@ -46,7 +84,10 @@ def main() -> None:
     group.add_argument("--delete-provider-file", metavar="DOCUMENT_ID")
     parser.add_argument("--page", type=int, help="Reference page for --review-signature-reference")
     parser.add_argument("--signer", help="Signer attributed to the reference specimen")
-    parser.add_argument("--reviewer", help="Human reviewer name or unique reviewer ID")
+    parser.add_argument(
+        "--reviewer",
+        help="Development-only audit label when REVIEWER_AUTH_REQUIRED=off; ignored after OIDC login",
+    )
     parser.add_argument(
         "--decision",
         choices=("confirmed", "rejected"),
@@ -56,25 +97,22 @@ def main() -> None:
     args = parser.parse_args()
     if not (ROOT / "workspace/case_records" / f"{args.run_id}.json").is_file():
         parser.error(f"no case record for {args.run_id}")
+    reviewer = _reviewer_id(args, parser)
     case = CaseRecord(ROOT, args.run_id)
     try:
         if args.answer:
             result = case.answer_request(
-                args.answer, args.notes or "Answered by reviewer."
+                args.answer, args.notes or "Answered by reviewer.", reviewer
             )
         elif args.confirm_privileged or args.reject_privileged:
-            if not args.reviewer:
-                parser.error("privilege review requires --reviewer")
             decision = "confirmed" if args.confirm_privileged else "rejected"
             document_id = args.confirm_privileged or args.reject_privileged
             if decision == "rejected" and not args.notes:
                 parser.error("--reject-privileged requires explanatory --notes")
             result = case.review_privileged(
-                document_id, decision, args.notes, args.reviewer
+                document_id, decision, args.notes, reviewer
             )
         elif args.retry_privileged_cleanup:
-            if not args.reviewer:
-                parser.error("cache-purge retry requires --reviewer")
             if not case.flagged(args.retry_privileged_cleanup):
                 parser.error(
                     f"{args.retry_privileged_cleanup} has no active privilege flag; "
@@ -83,11 +121,9 @@ def main() -> None:
             result = case.flag_privileged(
                 args.retry_privileged_cleanup,
                 "operator-requested local cache purge retry",
-                args.reviewer,
+                reviewer,
             )
         elif args.delete_provider_file:
-            if not args.reviewer:
-                parser.error("--delete-provider-file requires --reviewer")
             if not case.flagged(args.delete_provider_file):
                 parser.error(
                     f"{args.delete_provider_file} has no active privilege flag; "
@@ -100,7 +136,7 @@ def main() -> None:
                     "review other possible external processing manually"
                 )
             case.record_provider_file_deletion(
-                args.delete_provider_file, file_id, "delete_requested", args.reviewer
+                args.delete_provider_file, file_id, "delete_requested", reviewer
             )
             from agent_kit.client import make_client
 
@@ -111,7 +147,7 @@ def main() -> None:
                     args.delete_provider_file,
                     file_id,
                     "delete_failed",
-                    args.reviewer,
+                    reviewer,
                     type(error).__name__,
                 )
                 raise CaseError(
@@ -128,7 +164,7 @@ def main() -> None:
                     args.delete_provider_file,
                     file_id,
                     "delete_failed",
-                    args.reviewer,
+                    reviewer,
                     "UnconfirmedProviderResponse",
                 )
                 raise CaseError(
@@ -145,7 +181,7 @@ def main() -> None:
                     args.delete_provider_file,
                     file_id,
                     "deleted_from_files_api",
-                    args.reviewer,
+                    reviewer,
                     "LocalRegistryCleanupError",
                 )
                 raise CaseError(
@@ -158,7 +194,7 @@ def main() -> None:
                 args.delete_provider_file,
                 file_id,
                 "deleted_from_files_api",
-                args.reviewer,
+                reviewer,
                 None if registry_cleared else "RegistryReferenceNotCleared",
             )
             if not registry_cleared:
@@ -177,16 +213,15 @@ def main() -> None:
                 ),
             }
         elif args.review_provider_retention:
-            if not args.reviewer or not args.notes:
-                parser.error("--review-provider-retention requires --reviewer and explanatory --notes")
+            if not args.notes:
+                parser.error("--review-provider-retention requires explanatory --notes")
             result = case.review_provider_retention(
-                args.review_provider_retention, args.notes, args.reviewer
+                args.review_provider_retention, args.notes, reviewer
             )
         elif args.review_signature_reference:
-            if args.page is None or not args.signer or not args.decision or not args.reviewer:
+            if args.page is None or not args.signer or not args.decision:
                 parser.error(
-                    "--review-signature-reference requires --page, --signer, "
-                    "--decision, and --reviewer"
+                    "--review-signature-reference requires --page, --signer, and --decision"
                 )
             result = case.review_signature_reference(
                 args.review_signature_reference,
@@ -194,17 +229,14 @@ def main() -> None:
                 args.signer,
                 args.decision,
                 args.notes,
-                args.reviewer,
+                reviewer,
             )
         else:
             if args.page is not None or args.signer or args.decision:
                 parser.error("--page, --signer, and --decision are only valid with --review-signature-reference")
-            if args.approve or args.reject:
-                if not args.reviewer:
-                    parser.error("memo approval/rejection requires --reviewer")
             if args.reject and not args.notes:
                 parser.error("--reject needs --notes saying what to fix")
-            result = case.review_memo(args.approve, args.notes, args.reviewer or "human")
+            result = case.review_memo(args.approve, args.notes, reviewer or "human")
     except CaseError as error:
         parser.error(str(error))
     if (
