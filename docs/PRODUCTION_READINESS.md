@@ -80,3 +80,16 @@ Use the documents below as the controlled execution package. Do not mark a gate 
 - Final approval record: [RELEASE_DECISION_RECORD_TEMPLATE.md](templates/RELEASE_DECISION_RECORD_TEMPLATE.md).
 
 **Release decision remains NO-GO** for real client, privileged, personal, regulated or commercially confidential data, and for a paid Agensi listing, until the applicable gates are supported by evidence and approved by the responsible people.
+
+## 2026-12-26 follow-up: maker-checker and audit implementation
+
+The implementation branch adds:
+- A preparer acknowledgement for verified memos, restricted to an authenticated `case-admin` or `attorney`.
+- A hard check that the final approver's stable OIDC issuer/subject differs from the acknowledged preparer.
+- Invalidation of the preparation acknowledgement whenever a memo is re-filed.
+- A per-case JSONL SHA-256 audit chain bound to the current case-state digest, with optional HMAC authentication and fail-closed verification.
+- A local `audit-verify` command and offline tests covering maker self-approval, case/journal tampering, legacy anchoring and wrong/missing HMAC keys.
+
+These controls close the previous code-level gap for maker-versus-checker identity separation and add local tamper detection. They do **not** establish matter-level reviewer assignment, a production IdP/MFA integration, remote WORM storage, external hash anchoring, or independent security validation. Production must set `AUDIT_LOG_HMAC_REQUIRED=on` and inject `VERISIGHT_AUDIT_HMAC_KEY` from an external secret manager. The local journal remains deletable by a privileged host administrator and must not be described as immutable.
+
+Use [MAKER_CHECKER_AND_AUDIT_CONTROLS.md](MAKER_CHECKER_AND_AUDIT_CONTROLS.md) for the operator procedure, key handling, migration behavior, verification command and residual risks. The release decision remains **NO-GO** for restricted production data until the remaining identity, WORM, security, provider, privacy, validation and legal gates have evidence and sign-off.
