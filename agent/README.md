@@ -13,7 +13,7 @@ cp .env.example .env      # add MODEL_API_KEY; CASE_DIR names the case
 
 The agent talks to the Meta Model API with the official OpenAI Python SDK (`base_url=https://api.meta.ai/v1`). `./helper` runs everything with `.venv/bin/python`.
 
-Documents are read through the Files API, up to 4 at a time in parallel.
+Documents are read through the Files API, up to 4 at a time in parallel. If the provider rejects a PDF upload or file input, the agent falls back to the document's rendered page images (up to 50 pages per fallback request). The fallback requires the page images to exist under `workspace/inbox/pages/`; `./helper setup` renders missing pages when Poppler's `pdftoppm` is installed.
 
 ## Commands
 
