@@ -133,6 +133,35 @@ class KitTest(unittest.TestCase):
                 document,
             )
 
+    def test_pdf_without_verified_page_count_fails_closed_before_upload(self) -> None:
+        manifest = (
+            self.root / "workspace/inbox/pages/DOC-REPORT.render.json"
+        )
+        manifest.unlink()
+
+        result = self.read(["DOC-REPORT"])["documents"][0]
+
+        self.assertIn("error:", result["note"])
+        self.assertIn("cannot verify the total page count", result["note"])
+        self.assertFalse(any(kind == "upload" for kind, _ in self.fake.calls))
+
+    def test_render_manifest_is_invalidated_when_pdf_or_page_image_changes(self) -> None:
+        pdf = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        page_one = self.root / "workspace/inbox/pages/DOC-REPORT-p1.png"
+
+        self.assertEqual((1, True), document_text.page_count_info(pdf))
+        page_one.write_bytes(page_one.read_bytes() + b"tampered")
+        self.assertEqual((1, False), document_text.page_count_info(pdf))
+        with self.assertRaises(document_text.DocumentError):
+            document_text.page_image(self.root, "DOC-REPORT", 1)
+
+        page_one.write_bytes(
+            support.PNG + b"DOC-REPORT" + bytes([1])
+        )
+        self.assertEqual((1, True), document_text.page_count_info(pdf))
+        pdf.write_bytes(pdf.read_bytes() + b"changed-source")
+        self.assertEqual((1, False), document_text.page_count_info(pdf))
+
     def test_reading_marks_quotes_verified_against_saved_text(self) -> None:
         record = self.read(["DOC-MINUTES"], "who said it was ready")["documents"][0][
             "evidence"
