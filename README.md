@@ -59,10 +59,11 @@ cd agent
 cp .env.example .env
 ```
 
-Open `.env` and add your Meta Model API key:
+Open `.env` and add your Meta Model API key. Verification is enabled by default; external processing of case content is disabled until you explicitly authorize it. Only set the authorization flag after confirming you have authority to send the relevant case materials to the configured model provider:
 
 ```env
 MODEL_API_KEY=your_meta_model_api_key_here
+EXTERNAL_DATA_PROCESSING_AUTHORIZED=on
 ```
 
 ### 3. Install Dependencies
@@ -74,6 +75,8 @@ Run the following command from the `agent/` directory:
 ```
 
 This command creates the Python virtual environment, installs the required dependencies, initializes the case workspace, and checks API connectivity.
+
+**Data boundary:** the `./helper setup` API-key check only checks model availability. Starting/resuming/branching a run or using remote verification sends case content to the configured provider and requires `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on`. Do not enable this until the organization has approved the provider, terms, data location, retention, and disclosure basis for the specific materials.
 
 ## Running an Investigation
 
