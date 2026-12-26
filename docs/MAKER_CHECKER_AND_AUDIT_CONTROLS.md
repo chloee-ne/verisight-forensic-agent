@@ -75,13 +75,25 @@ A successful result reports the verified event count, current chain head, whethe
 
 If the journal exists but the case snapshot is missing, if the two records disagree, if a journal line has been edited/reordered/truncated, or if HMAC verification fails, the case must not be processed until a controlled recovery is completed.
 
-## 5. Security limits and remaining production work
+## 5. AWS S3 Object Lock remote journal
 
-This implementation is **tamper-evident local storage**, not immutable or WORM storage.
+The application now supports a remote sink using a versioned S3 general-purpose bucket with Object Lock `COMPLIANCE`, default retention, per-object retention, SSE-KMS and conditional `If-None-Match: *` writes. Each audit event is a separate object with a deterministic sequence key under a SHA-256 digest of the run ID. The object contains audit metadata and hashes only; source documents, evidence quotes, prompts and memo bodies are not uploaded.
 
-It improves detection of accidental edits and offline tampering when the HMAC key is protected separately from the journal. It does not defeat an attacker who can control both the application host and the HMAC secret, replace both the case and journal before an external copy is made, or compromise the secret manager. A local administrator can also delete files despite restrictive file modes.
+When `AUDIT_REMOTE_REQUIRED=on`, case opening checks:
+- Expected AWS bucket owner and configured region/KMS key ARN.
+- Bucket Versioning enabled and Object Lock enabled.
+- Bucket default COMPLIANCE retention exactly matches `AUDIT_S3_RETENTION_DAYS`.
+- The remote object-version inventory matches the complete local chain with no extra versions or delete markers.
+- Each object body and event-hash metadata matches the local event.
+- Each object version has COMPLIANCE retention and uses the configured SSE-KMS key.
 
-Production still requires a separately administered remote append-only/WORM destination, external integrity checkpoints/alerts, key custody and rotation procedures, tested backup/restore, and independent security review. No cloud bucket, WORM retention policy, remote audit collector or KMS signing service is provisioned by this code change.
+Every event is written to S3 before the local JSONL journal and case snapshot advance. An AWS write error fails closed. If S3 accepted an event but local persistence then fails, the next case open detects the remote/local mismatch and stops for controlled recovery rather than silently forking the chain.
+
+Deploy the bucket and KMS key with [infra/aws/audit-bucket.yaml](../infra/aws/audit-bucket.yaml), then attach [infra/aws/audit-writer-policy.template.json](../infra/aws/audit-writer-policy.template.json) to the application IAM role. Follow [REMOTE_WORM_AWS_S3.md](REMOTE_WORM_AWS_S3.md) to configure `AUDIT_S3_BUCKET`, `AUDIT_S3_REGION`, `AUDIT_S3_EXPECTED_BUCKET_OWNER`, `AUDIT_S3_KMS_KEY_ARN`, `AUDIT_S3_RETENTION_DAYS` and `AUDIT_REMOTE_REQUIRED=on`.
+
+**No AWS infrastructure has been provisioned by this code change.** The adapter and templates exist, but the organization still needs to create the stack in its own account, assign runtime credentials, execute a live write/read/tamper test, monitor CloudTrail in an independent destination and conduct recovery testing.
+
+The retention value must be selected and approved by the organization's legal, privacy and records-management owners. COMPLIANCE retention is consequential and is not a normal cleanup setting; S3 will not allow a protected object version to be deleted or shortened before its retain-until date.
 
 Required follow-up evidence includes:
 - CI results for both mirrored test suites.
@@ -91,4 +103,4 @@ Required follow-up evidence includes:
 - A security review of secret delivery, host permissions, concurrent writers and operational monitoring.
 - A deployment design for remote WORM/append-only storage and external hash anchoring.
 
-**Release status:** the local maker-checker and local journal controls are implemented in code, but production remains **NO-GO** until real IdP testing, managed HMAC key custody, remote audit storage, independent security review and the other release gates are complete.
+**Release status:** local maker-checker and the remote S3 Object Lock integration are implemented in code. Production remains **NO-GO** until AWS resources are deployed, IAM/KMS controls are reviewed, live remote tests and recovery are evidenced, real IdP testing is completed, and independent security/privacy approval and the other release gates are closed.
