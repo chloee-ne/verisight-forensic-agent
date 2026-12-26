@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 # Require an explicit USD marker. A bare number could be a date, count, or ID.
 MONEY_PATTERN = re.compile(
     r"(?i)(?:\bUSD\s*|\bUS\$\s*|\$\s*)"
-    r"((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?![\d,.])"
+    r"((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?![\d,]|\.\d)"
 )
 CENT = Decimal("0.01")
 MAX_USD = Decimal("999999999999999999.99")
