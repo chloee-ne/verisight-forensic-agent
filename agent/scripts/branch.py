@@ -30,7 +30,9 @@ def main() -> None:
     parser.add_argument("run_id")
     args = parser.parse_args()
     try:
-        settings.require_external_data_processing_authorized()
+        settings.require_external_data_processing_authorized(
+            ROOT, purpose="branch"
+        )
         with contextlib.redirect_stdout(
             sys.stderr
         ):  # stdout carries only the JSON result
