@@ -67,7 +67,13 @@ def run(ctx: Context, args: dict) -> dict:
     if flagged:
         return {"error": f"confidential documents cannot be read: {', '.join(flagged)}"}
     result = analyze(ctx.client, ctx.root, ids, str(args.get("request", "")))
-    ctx.case.mark_read(ids)
+    successfully_read = [
+        document["document_id"]
+        for document in result.get("documents", [])
+        if document.get("document_id")
+        and not str(document.get("note", "")).lower().startswith("error:")
+    ]
+    ctx.case.mark_read(successfully_read)
     return result
 
 
