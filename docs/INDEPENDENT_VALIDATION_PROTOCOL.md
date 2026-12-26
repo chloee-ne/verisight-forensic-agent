@@ -98,3 +98,18 @@ Do not invent thresholds after seeing model results. If a threshold is not met, 
 The final report must include the frozen system manifest, dataset composition, annotation agreement, adjudication, all dimension-specific metrics, severe error examples (redacted), deviations from protocol, unresolved risks, and a signed go/no-go recommendation from the responsible experts.
 
 A successful benchmark applies only to the tested build, model version, dataset distribution, and intended tasks. It does not establish a legal conclusion, certify a forensic method, or guarantee future model behavior.
+
+
+## 8. Execution plan and study templates
+
+The detailed execution sequence, proposed minimum sampling design, candidate acceptance criteria, governance controls and reporting requirements are in [INDEPENDENT_VALIDATION_EXECUTION_PLAN.md](INDEPENDENT_VALIDATION_EXECUTION_PLAN.md).
+
+New study assets:
+- [Independent annotation template v2](../benchmark/independent_validation_annotation_template_v2.csv): captures two blind annotators and separate adjudication.
+- [Study manifest template](../benchmark/independent_validation_manifest_template.json): freezes build, model, dataset governance, pre-registration and results.
+
+The new manifest intentionally starts with status pre_registered_not_run and a null result record. Do not change it to a passed state until a real run, annotations, adjudication and independent sign-off exist.
+
+Candidate thresholds in the execution plan are proposals only. The study sponsor and independent reviewers must approve them before any hold-out labels are exposed. The existing synthetic demo data is not a live-model validation result.
+
+**Current status:** protocol and execution materials prepared; study NOT RUN.
