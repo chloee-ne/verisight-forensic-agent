@@ -319,25 +319,53 @@ class CaseRecord:
 
     def flag_privileged(self, document_id: str, reason: str) -> dict:
         document = document_text.get_document(self.root, document_id)
+
+        # Remove local derived copies, but preserve the original source and provider
+        # file registry so an authorized operator can investigate external retention.
+        try:
+            local_purge = document_text.purge_local_document_caches(self.root, document)
+            local_purge["status"] = "complete"
+        except OSError as error:
+            # A failed local purge must not prevent the document from being excluded.
+            local_purge = {
+                "status": "failed",
+                "error_type": type(error).__name__,
+                "provider_file_id_recorded": False,
+                "provider_deletion_attempted": False,
+                "provider_retention_review_required": True,
+            }
+
         if self.flagged(document_id):
-            return next(
+            existing = next(
                 f
                 for f in reversed(self.data["flags"])
                 if f.get("document_id") == document_id
                 and f.get("kind") == "privileged"
                 and f.get("review") != "rejected"
             )
+            existing["local_cache_purge"] = local_purge
+            existing["provider_file_id_recorded"] = local_purge.get(
+                "provider_file_id_recorded", existing.get("provider_file_id_recorded", False)
+            )
+            existing["provider_deletion_status"] = "not_attempted_manual_review_required"
+            self._save(
+                "privileged_cache_purge_reconciled",
+                "agent",
+                {
+                    "document_id": document_id,
+                    "local_cache_purge_status": local_purge["status"],
+                    "provider_deletion_status": existing["provider_deletion_status"],
+                },
+            )
+            return existing
 
-        # Remove local derived copies, but preserve the original source and provider
-        # file registry so an authorized operator can investigate external retention.
-        local_purge = document_text.purge_local_document_caches(self.root, document)
         flag = {
             "kind": "privileged",
             "document_id": document_id,
             "reason": str(reason),
             "review": "pending",
             "local_cache_purge": local_purge,
-            "provider_file_id_recorded": local_purge["provider_file_id_recorded"],
+            "provider_file_id_recorded": local_purge.get("provider_file_id_recorded", False),
             "provider_deletion_status": "not_attempted_manual_review_required",
             "at": now(),
         }
@@ -421,7 +449,9 @@ class CaseRecord:
             "reviewer": reviewer,
             "requires_reanalysis": decision == "rejected",
             "source_facts_restored": False,
-            "provider_deletion_status": flag["provider_deletion_status"],
+            "provider_deletion_status": flag.get(
+                "provider_deletion_status", "legacy_status_unknown_manual_review_required"
+            ),
         }
 
     def add_signature_check(self, result: dict) -> dict:
