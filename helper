@@ -39,7 +39,12 @@ case "$COMMAND" in
     "$PYTHON" -m legal_agent "$@"
     ;;
   review)
+    load_env
     "$PYTHON" scripts/review.py "$@"
+    ;;
+  audit-verify)
+    load_env
+    "$PYTHON" scripts/verify_audit.py "$@"
     ;;
   describe)
     load_env
@@ -55,6 +60,8 @@ case "$COMMAND" in
     ;;
   test)
     load_env
+    # Automated tests deliberately use an unkeyed local chain; production must require HMAC.
+    export AUDIT_LOG_HMAC_REQUIRED=off
     if [[ "${1:-}" == "--verification" ]]; then export VERIFICATION=on; else export VERIFICATION=off; fi
     "$PYTHON" scripts/preflight.py --expect-release auto
     "$PYTHON" -m unittest discover -s tests
@@ -67,7 +74,9 @@ Usage: ./helper COMMAND
   run [--turns N] [--resume RUN_ID]      run the agent, or continue a run
   verify RUN_ID --memo | --checklist     run the verification checks on a finished run
   branch RUN_ID                          continue a run from its checklist with verification on
+  review RUN_ID --accept-preparation --notes "Reviewed the complete memo and cited evidence"
   review RUN_ID --approve | --reject --notes "..." | --answer R1 --notes "..."
+  audit-verify RUN_ID                    verify the case snapshot and local audit chain
   reset [--clear-runs]                   reset the inbox to the case's documents
   describe                               what the agent gets (JSON; used by the console)
 USAGE
