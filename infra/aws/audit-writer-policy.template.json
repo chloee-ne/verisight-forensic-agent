@@ -29,8 +29,7 @@
       "Effect": "Allow",
       "Action": [
         "kms:Decrypt",
-        "kms:GenerateDataKey",
-        "kms:DescribeKey"
+        "kms:GenerateDataKey"
       ],
       "Resource": "REPLACE_WITH_AUDIT_KMS_KEY_ARN",
       "Condition": {
