@@ -41,6 +41,7 @@ class QuantifyDamagesTests(unittest.TestCase):
         ]
         self.ctx = SimpleNamespace(
             root=self.root,
+            run_id="run-demo-123",
             case=FakeCase(self.facts),
         )
         self.args = {
@@ -61,9 +62,18 @@ class QuantifyDamagesTests(unittest.TestCase):
         self.assertEqual("2.50x", result["claimed_to_cap_ratio"])
         self.assertEqual(["F1"], result["cap_fact_ids"])
         self.assertEqual(["F2"], result["claim_fact_ids"])
-        saved = json.loads(
-            (self.root / "workspace" / "damages_quantification.json").read_text()
+        self.assertEqual("run-demo-123", result["run_id"])
+        self.assertEqual(2, result["schema_version"])
+        self.assertEqual("$1,500.00", result["display"]["amount_above_cap_arithmetic"])
+        self.assertEqual(
+            [{"fact_id": "F1", "document_id": "DOC-CONTRACT", "page": "8"}],
+            result["sources"]["contract_cap"],
         )
+        saved_path = (
+            self.root / "workspace" / "runs" / "run-demo-123"
+            / "damages_quantification.json"
+        )
+        saved = json.loads(saved_path.read_text())
         self.assertEqual("arithmetic_only", saved["calculation_type"])
 
     def test_unlinked_or_non_currency_quotes_fail_closed_without_output(self) -> None:
@@ -72,7 +82,10 @@ class QuantifyDamagesTests(unittest.TestCase):
 
         self.assertFalse(result["calculable"])
         self.assertIn("explicitly contains USD", result["reason"])
-        self.assertFalse((self.root / "workspace" / "damages_quantification.json").exists())
+        self.assertFalse(
+            (self.root / "workspace" / "runs" / "run-demo-123"
+             / "damages_quantification.json").exists()
+        )
 
     def test_missing_source_fact_ids_fail_closed(self) -> None:
         args = dict(self.args, claim_fact_ids=[])
