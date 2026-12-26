@@ -217,6 +217,31 @@ class CaseRecord:
             "summary": f"{done} of {len(checklist)} items proven or escalated. {next_step}",
         }
 
+    def _next_fact_id(self) -> str:
+        """Allocate a monotonic fact ID, including facts later withdrawn as privileged.
+
+        The append-only audit log preserves historical fact_recorded events. Counting
+        only currently active facts would reuse IDs after a privileged fact is withdrawn.
+        """
+        numbers = []
+        for fact in self.data.get("facts", []):
+            if isinstance(fact, dict):
+                match = re.fullmatch(r"F(\\d+)", str(fact.get("id", "")))
+                if match:
+                    numbers.append(int(match.group(1)))
+
+        for event in self.data.get("audit", []):
+            if not isinstance(event, dict) or event.get("action") != "fact_recorded":
+                continue
+            detail = event.get("detail")
+            if not isinstance(detail, dict):
+                continue
+            match = re.fullmatch(r"F(\\d+)", str(detail.get("fact", "")))
+            if match:
+                numbers.append(int(match.group(1)))
+
+        return f"F{max(numbers, default=0) + 1}"
+
     def record_fact(
         self, item: str, document_id: str, page: int, quote: str, claim: str
     ) -> dict:
@@ -267,7 +292,7 @@ class CaseRecord:
             )
             raise CaseError(str(error)) from None
         fact = {
-            "id": f"F{len(self.data['facts']) + 1}",
+            "id": self._next_fact_id(),
             "item": item,
             "document_id": document_id,
             "page": page,
