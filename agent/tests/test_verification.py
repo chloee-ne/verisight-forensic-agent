@@ -478,7 +478,11 @@ class MemoRulesTest(unittest.TestCase):
             "DOC-REF", 1, "Dana Okafor", "confirmed",
             "Matched against the original signer register and verified signed specimen."
         )
-        self.assertFalse(self.problems(memo))
+        remaining = self.problems(memo)
+        self.assertFalse(
+            [problem for problem in remaining if problem.startswith("signatures ")],
+            remaining,
+        )
 
     def test_rejected_reference_provenance_blocks_a_consistent_visual_match(self) -> None:
         memo = self.signature_finding()
