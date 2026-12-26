@@ -74,6 +74,13 @@ class KitTest(unittest.TestCase):
             and "Transcribe document" in json.dumps(c[1])
         )
         self.assertEqual("message", transcription["input"][0]["type"])
+        analysis_call = next(
+            payload
+            for kind, payload in self.fake.calls
+            if kind == "respond" and "VERIFIED PAGE TEXT" in json.dumps(payload)
+        )
+        analysis_blocks = analysis_call["input"][0]["content"]
+        self.assertFalse(any(b.get("type") == "input_file" for b in analysis_blocks))
 
     def test_pdf_extraction_falls_back_to_rendered_page_images_on_bad_request(self) -> None:
         original = self.fake.responder
