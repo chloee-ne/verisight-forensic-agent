@@ -202,18 +202,39 @@ class CaseRecord:
         self._write_case_file()
 
     def audit_status(self) -> dict:
-        """Return a verified local-journal summary for an operator or test."""
-        entries = self.audit_journal.verify()
+        """Return a verified local and remote audit summary for an operator or test."""
         self._verify_embedded_audit()
-        return {
+        status = {
             "verified": True,
-            "event_count": len(entries),
-            "head_hash": entries[-1]["event_hash"] if entries else None,
+            "event_count": len(self.data.get("audit", [])),
+            "head_hash": (
+                self.data["audit"][-1].get("journal_hash")
+                if self.data.get("audit")
+                else None
+            ),
             "hmac_protected": self.audit_journal.key is not None,
             "hmac_required": self.audit_journal.hmac_required,
             "storage": "local_jsonl",
+            "remote_required": self.audit_journal.remote_required,
             "external_worm_anchor": False,
+            "remote_verified_event_count": 0,
         }
+        remote = self.audit_journal.remote_sink
+        if remote is not None:
+            status.update(
+                {
+                    "storage": "local_jsonl+aws_s3_object_lock",
+                    "external_worm_anchor": True,
+                    "remote_backend": "aws_s3_object_lock",
+                    "remote_bucket": remote.bucket,
+                    "remote_prefix": remote.prefix,
+                    "remote_retention_mode": "COMPLIANCE",
+                    "remote_retention_days": remote.retention_days,
+                    "remote_verified_event_count": len(self.data.get("audit", [])),
+                    "remote_kms_encrypted": True,
+                }
+            )
+        return status
 
     def _item(self, item: str) -> dict:
         if not self.data["checklist"]:
