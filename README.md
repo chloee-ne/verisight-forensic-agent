@@ -78,6 +78,20 @@ This command creates the Python virtual environment, installs the required depen
 
 **Data boundary:** verification is enabled by default. `EXTERNAL_DATA_PROCESSING_AUTHORIZED` defaults to `off`; explicitly set it to `on` in `agent/.env` only after confirming authority and approval for external processing of the specific case materials. The `./helper setup` API-key check only checks model availability. Starting/resuming/branching a run or using remote verification sends case content to the configured provider and requires `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on`. Do not enable this until the organization has approved the provider, terms, data location, retention, and disclosure basis for the specific materials.
 
+## Case-level external processing approval
+
+The global EXTERNAL_DATA_PROCESSING_AUTHORIZED switch is not sufficient on its own. CASE_APPROVAL_REQUIRED defaults to on, and a signed approval must match the current CASE_ID, objective hash, every inbox document hash, configured provider/model, and the processing purpose.
+
+Configure CASE_ID, CASE_APPROVAL_PUBLIC_KEY_FILE, CASE_APPROVAL_ISSUER, CASE_APPROVAL_ALLOWED_ROLES, and CASE_APPROVAL_MAX_DAYS in agent/.env. See [the signed case approval guide](docs/CASE_APPROVAL.md).
+
+From agent/:
+
+    ./helper approval-request
+    ./helper approval-sign --private-key /secure/vault/private.pem --approver-sub "subject" --approver-name "Name" --approver-role case-admin --approver-issuer "https://your-idp.example" --valid-days 7
+    ./helper approval-verify
+
+The key-generation and signing commands use an encrypted Ed25519 private key. Keep that private key outside the repository and within an organization-controlled vault. The signed approver identity fields are not yet verified by OIDC in this milestone; do not treat them as SSO or authenticated reviewer identity.
+ 
 ## Running an Investigation
 
 Run all commands below from the `agent/` directory.
