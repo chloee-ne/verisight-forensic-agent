@@ -243,18 +243,22 @@ def purge_local_document_caches(root: Path, document: dict) -> dict:
     if not document_id or not sha:
         raise DocumentError("cannot purge caches without a document ID and SHA-256")
 
-    transcription_paths = set((cache_root / "text").glob(f"v*-{sha}.json"))
-    legacy_text = cache_root / "text" / f"{sha}.json"
-    if legacy_text.is_file():
-        transcription_paths.add(legacy_text)
-    transcription_files = list(transcription_paths)
+    text_dir = cache_root / "text"
+    transcription_files = [
+        path
+        for path in text_dir.iterdir()
+        if path.is_file() and sha in path.name
+    ] if text_dir.is_dir() else []
     for path in transcription_files:
         path.unlink(missing_ok=True)
 
     # Analysis-cache filenames are opaque hashes of document SHA plus the request.
-    # Delete the derived analysis cache as a whole rather than risk leaving an
-    # unreadable/corrupt document-specific cache entry behind.
-    analysis_files = list((cache_root / "analysis").glob("*.json"))
+    # Delete every derived analysis cache file, including interrupted-write temp files,
+    # rather than risk leaving an unreadable document-specific cache entry behind.
+    analysis_dir = cache_root / "analysis"
+    analysis_files = [
+        path for path in analysis_dir.iterdir() if path.is_file()
+    ] if analysis_dir.is_dir() else []
     for path in analysis_files:
         path.unlink(missing_ok=True)
 
