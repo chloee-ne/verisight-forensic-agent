@@ -11,6 +11,8 @@ import base64
 import hashlib
 import json
 import re
+import shutil
+import subprocess
 import threading
 from pathlib import Path
 from typing import cast
@@ -58,14 +60,47 @@ DOCUMENT_TYPES = {".pdf": "pdf", ".jpg": "image", ".jpeg": "image", ".png": "ima
 _PDF_PAGE = re.compile(rb"/Type\s*/Page(?![a-zA-Z])")
 
 
+def _pdf_page_total(path: Path) -> int | None:
+    """Prefer Poppler's page-tree count; fall back to a conservative PDF token count."""
+    pdfinfo = shutil.which("pdfinfo")
+    if pdfinfo:
+        try:
+            result = subprocess.run(
+                [pdfinfo, str(path)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+            if result.returncode == 0:
+                for line in result.stdout.splitlines():
+                    match = re.match(r"^Pages:\s*(\d+)\s*$", line)
+                    if match:
+                        total = int(match.group(1))
+                        if total > 0:
+                            return total
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            pass
+
+    try:
+        total = len(_PDF_PAGE.findall(path.read_bytes()))
+    except OSError:
+        return None
+    return total if total > 0 else None
+
+
 def page_count(path: Path) -> int:
-    """Rendered page images if there are any (pages/<ID>-p<n>.png), else pages in the PDF, else 1."""
-    rendered = len(list((path.parent / "pages").glob(f"{path.stem}-p*.png")))
-    if rendered:
-        return rendered
+    """Return the best available PDF page count, not merely the number of images present."""
+    rendered = [
+        int(match.group(1))
+        for image in (path.parent / "pages").glob(f"{path.stem}-p*.png")
+        if (match := re.search(r"-p(\d+)\.png$", image.name))
+    ]
     if path.suffix.lower() == ".pdf":
-        return max(1, len(_PDF_PAGE.findall(path.read_bytes())))
-    return 1
+        total = _pdf_page_total(path)
+        if total is not None:
+            return total
+    return max(rendered, default=1)
 
 
 def list_documents(root: Path) -> list:
