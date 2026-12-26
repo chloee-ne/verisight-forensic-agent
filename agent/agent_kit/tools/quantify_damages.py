@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -13,10 +13,11 @@ if TYPE_CHECKING:
 
 # Require an explicit USD marker. A bare number could be a date, count, or ID.
 MONEY_PATTERN = re.compile(
-    r"(?i)(?:\\bUSD\\s*|\\bUS\\$\\s*|\\$\\s*)"
-    r"(\\d[\\d,]*(?:\\.\\d{1,2})?)"
+    r"(?i)(?:\bUSD\s*|\bUS\$\s*|\$\s*)"
+    r"(\d[\d,]*(?:\.\d{1,2})?)"
 )
 CENT = Decimal("0.01")
+MAX_USD = Decimal("999999999999999999.99")
 
 
 DEFINITION = {
@@ -93,8 +94,13 @@ def _parse_usd_amount(value: Any, label: str) -> Decimal:
         raise ValueError(f"{label} must be finite")
     if amount < 0:
         raise ValueError(f"{label} cannot be negative")
-    if amount != amount.quantize(CENT):
-        raise ValueError(f"{label} cannot have more than two decimal places")
+    if amount > MAX_USD:
+        raise ValueError(f"{label} exceeds the supported USD range")
+    try:
+        if amount != amount.quantize(CENT):
+            raise ValueError(f"{label} cannot have more than two decimal places")
+    except InvalidOperation:
+        raise ValueError(f"{label} is outside the supported USD precision") from None
     return amount
 
 
@@ -162,7 +168,7 @@ def _validate_source_facts(
 
 
 def _money(amount: Decimal) -> str:
-    return f"${amount:,.2f}"
+    return "$" + format(amount, ",.2f")
 
 
 def run(ctx: Context, args: dict) -> dict:
@@ -185,7 +191,12 @@ def run(ctx: Context, args: dict) -> dict:
 
     difference = claimed - cap
     above_cap = max(difference, Decimal("0"))
-    ratio = f"{(claimed / cap).quantize(Decimal('0.01'))}x" if cap > 0 else None
+    if cap > 0:
+        with localcontext() as context:
+            context.prec = 40
+            ratio = f"{(claimed / cap).quantize(CENT)}x"
+    else:
+        ratio = None
 
     summary = {
         "calculation_type": "arithmetic_only",
@@ -195,6 +206,8 @@ def run(ctx: Context, args: dict) -> dict:
         "claimed_minus_cap_usd": _money(difference),
         "amount_above_cap_arithmetic_usd": _money(above_cap),
         "claimed_to_cap_ratio": ratio,
+        "cap_fact_ids": cap_ids,
+        "claim_fact_ids": claim_ids,
         "cap_source_facts": cap_sources,
         "claim_source_facts": claim_sources,
         "limitations": (
