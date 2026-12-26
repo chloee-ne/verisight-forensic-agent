@@ -236,5 +236,59 @@ class ReportingTests(unittest.TestCase):
         )
 
 
+    def test_run_scoped_damages_output_renders_all_sources_and_withholds_privileged(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            run_id = "run-demo-456"
+            run_dir = root / "workspace" / "runs" / run_id
+            run_dir.mkdir(parents=True)
+            (root / "workspace" / "case_records").mkdir(parents=True)
+
+            progress = {"run_id": run_id, "status": "awaiting_signoff", "verification": True}
+            case = self.sample()["case"]
+            case["run_id"] = run_id
+            (run_dir / "progress.json").write_text(json.dumps(progress), encoding="utf-8")
+            (root / "workspace" / "case_records" / f"{run_id}.json").write_text(
+                json.dumps(case), encoding="utf-8"
+            )
+            damages = {
+                "schema_version": 2,
+                "run_id": run_id,
+                "calculation_type": "arithmetic_only",
+                "display": {
+                    "contract_cap": "$1,000.00",
+                    "stated_claim": "$2,500.00",
+                    "difference_vs_cap": "$1,500.00",
+                    "amount_above_cap_arithmetic": "$1,500.00",
+                    "claim_to_cap_multiplier": "2.50x",
+                },
+                "sources": {
+                    "contract_cap": [
+                        {"fact_id": "F1", "document_id": "DOC-MSA", "page": 4}
+                    ],
+                    "uncapped_claim": [
+                        {"fact_id": "F2", "document_id": "DOC-CLAIM", "page": 1},
+                        {"fact_id": "F3", "document_id": "DOC-PRIV", "page": 2},
+                    ],
+                },
+                "limitations": ["Arithmetic only; payment and causation are not verified."],
+            }
+            (run_dir / "damages_quantification.json").write_text(
+                json.dumps(damages), encoding="utf-8"
+            )
+
+            output_path = export_report(
+                root, run_id=run_id, output=root / "dossier.html"
+            )
+            output = output_path.read_text(encoding="utf-8")
+
+            self.assertIn("Financial arithmetic", output)
+            self.assertIn("$1,500.00", output)
+            self.assertIn("DOC-MSA · p.4", output)
+            self.assertIn("DOC-CLAIM · p.1", output)
+            self.assertIn("Privileged source withheld", output)
+            self.assertNotIn("DOC-PRIV", output)
+            self.assertIn("Arithmetic only; payment and causation are not verified.", output)
+
 if __name__ == "__main__":
     unittest.main()
