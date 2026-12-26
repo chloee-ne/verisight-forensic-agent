@@ -228,6 +228,15 @@ def verify_id_token(
         raise IdentityError("OIDC_MAX_ID_TOKEN_AGE_SECONDS must be between 60 and 86400")
     if now - issued_at > max_age + CLOCK_SKEW_SECONDS:
         raise IdentityError("OIDC ID token is older than the configured maximum age")
+    auth_time = claims.get("auth_time")
+    try:
+        authenticated_at = float(auth_time)
+    except (TypeError, ValueError) as error:
+        raise IdentityError("OIDC ID token is missing a valid auth_time claim") from error
+    if authenticated_at > now + CLOCK_SKEW_SECONDS:
+        raise IdentityError("OIDC authentication time is in the future")
+    if now - authenticated_at > max_age + CLOCK_SKEW_SECONDS:
+        raise IdentityError("OIDC authentication is older than the configured maximum age")
     return claims
 
 
@@ -397,6 +406,7 @@ def authenticate_interactive(required_roles: set[str] | None = None) -> Verified
         "scope": scope,
         "state": state,
         "nonce": nonce,
+        "max_age": str(int(os.environ.get("OIDC_MAX_ID_TOKEN_AGE_SECONDS", "600"))),
         "code_challenge": challenge,
         "code_challenge_method": "S256",
     }
