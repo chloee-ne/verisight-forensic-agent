@@ -82,6 +82,57 @@ class OIDCTokenVerificationTests(unittest.TestCase):
             jwks=jwks,
         )
 
+
+    def test_required_acr_claim_must_match_allowlist(self):
+        with patch.dict(os.environ, {"OIDC_REQUIRED_ACR": "urn:verisight:loa:2"}):
+            claims = dict(self.claims, acr="urn:verisight:loa:2")
+            token, jwks = make_rsa_token(
+                rsa.generate_private_key(public_exponent=65537, key_size=2048), claims
+            )
+            self.verify(token, jwks)
+
+            weak_claims = dict(self.claims, acr="urn:verisight:loa:1")
+            weak_token, weak_jwks = make_rsa_token(
+                rsa.generate_private_key(public_exponent=65537, key_size=2048), weak_claims
+            )
+            with self.assertRaisesRegex(IdentityError, "acr does not match"):
+                self.verify(weak_token, weak_jwks)
+
+    def test_required_amr_claim_must_include_an_allowed_method(self):
+        with patch.dict(os.environ, {"OIDC_REQUIRED_AMR": "mfa,hwk"}):
+            claims = dict(self.claims, amr=["pwd", "mfa"])
+            token, jwks = make_rsa_token(
+                rsa.generate_private_key(public_exponent=65537, key_size=2048), claims
+            )
+            self.verify(token, jwks)
+
+            weak_claims = dict(self.claims, amr=["pwd"])
+            weak_token, weak_jwks = make_rsa_token(
+                rsa.generate_private_key(public_exponent=65537, key_size=2048), weak_claims
+            )
+            with self.assertRaisesRegex(IdentityError, "amr does not include"):
+                self.verify(weak_token, weak_jwks)
+
+    def test_required_assurance_claim_missing_fails_closed(self):
+        with patch.dict(os.environ, {"OIDC_REQUIRED_AMR": "mfa"}):
+            token, jwks = make_rsa_token(
+                rsa.generate_private_key(public_exponent=65537, key_size=2048), self.claims
+            )
+            with self.assertRaisesRegex(IdentityError, "amr does not include"):
+                self.verify(token, jwks)
+
+    def test_authenticated_reviewer_requires_assurance_configuration(self):
+        with patch.dict(os.environ, {"REVIEWER_AUTH_REQUIRED": "on"}, clear=False):
+            os.environ.pop("OIDC_REQUIRED_ACR", None)
+            os.environ.pop("OIDC_REQUIRED_AMR", None)
+            with self.assertRaisesRegex(IdentityError, "configure OIDC_REQUIRED_ACR"):
+                identity.validate_assurance_configuration()
+
+    def test_empty_assurance_allowlist_value_is_rejected(self):
+        with patch.dict(os.environ, {"OIDC_REQUIRED_AMR": "mfa,,otp"}):
+            with self.assertRaisesRegex(IdentityError, "empty value"):
+                identity.validate_assurance_configuration()
+
     def test_valid_rs256_token_verifies(self):
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         token, jwks = make_rsa_token(key, self.claims)

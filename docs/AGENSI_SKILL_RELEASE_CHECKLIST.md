@@ -125,3 +125,32 @@ Before paid publication:
 - Agensi Package your skill: https://www.agensi.io/docs/packaging
 - Agensi privacy: https://www.agensi.io/privacy
 - Agensi security: https://www.agensi.io/docs/security
+
+
+## 2026-12-26 terms and privacy clarification
+
+The live Terms of Service page identifies an effective date of March 2, 2026 and last-updated date of December 17, 2026. Re-check it at submission. The creator eligibility, IP, listing and payout clauses have material implications:
+- Agensi requires the user to be at least 18 and legally capable of entering a binding contract.
+- A paid listing requires an account and an enabled payout method (Stripe Connect or Zoneless USDC on Solana).
+- The creator warrants original authorship or all rights necessary to distribute; the creator must not upload a package that infringes third-party rights.
+- Listing text may not direct buyers off Agensi to an external website, repository, hosted app/server, package/download page, trial/free version or checkout page.
+- Agensi receives a non-exclusive worldwide license to display, distribute and deliver the Skill through its platform and agent connection; the creator retains ownership.
+- The buyer's license is personal and non-transferable and prohibits saving/exporting/copying the Skill content.
+- Creator share is 70% of net sale price excluding VAT/sales tax; refunds, chargebacks and fraud can reverse earnings.
+- Agensi's security scan is best-effort and is followed by manual review; a pass is not an independent security certification.
+- One-time purchases do not create a contractual right to future updates, even though the platform may load the creator's latest released version for an owned Skill.
+
+Agensi's current privacy documentation says usage logs and agent feedback can be retained up to two years and orders/purchase IDs seven years. Tool prompts/requests and returned files/data may be sent to the tool provider and the model/data provider behind it, which may process outside the EEA (including the US or Asia). Agent feedback is on by default and can be disabled in Dashboard settings. The buyer's connected model provider remains a separate data-processing boundary.
+
+The standalone Skill must not be positioned as a secure private client workspace. Do not put client evidence, privileged communications or confidential matter data into the Agensi listing, creator feedback or demonstration material. A buyer should only use the Skill with an agent/file/model path separately approved by their organization.
+
+## Current source-of-truth links
+
+- Terms of Service (effective 2026-03-02; updated 2026-12-17): https://www.agensi.io/terms
+- Package requirements: https://www.agensi.io/docs/packaging
+- Review and approval: https://www.agensi.io/docs/review-and-approval
+- Security and Trust & Safety: https://www.agensi.io/docs/security
+- Privacy when using Skills: https://www.agensi.io/docs/privacy
+- Privacy policy: https://www.agensi.io/privacy
+
+Use [COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md](COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md) for the rights-chain review and listing decision. The current repository remains All Rights Reserved until the rights holder deliberately chooses a license.

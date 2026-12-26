@@ -64,7 +64,7 @@ A qualified privacy/legal reviewer should map data categories, processing purpos
 - [ ] Written client/organization authorization for every data category and provider path.
 - [ ] Provider terms, subprocessors, location, retention, training/use, and deletion scope reviewed.
 - [ ] Pre-upload privilege and confidentiality screening implemented and tested.
-- [ ] Real OIDC issuer/client configured and integration-tested, including MFA, group/role claims, disabled-user behavior, callback state/nonce, token expiry, and audit subject.
+- [ ] Real OIDC issuer/client configured and integration-tested, including configured acr/amr allow-lists, MFA policy/sign-in logs, group/role claims, disabled-user behavior, callback state/nonce, token expiry, and audit subject.
 - [ ] REVIEWER_AUTH_REQUIRED=on in all production environments; development-only escape hatch disabled.
 - [ ] Case-level RBAC and separation of duties tested.
 - [ ] Tamper-evident audit controls and retention policy approved.
@@ -79,3 +79,21 @@ A qualified privacy/legal reviewer should map data categories, processing purpos
 ## 7. Decision
 
 Until the checklist is completed and evidence is retained, classify the project as **not approved for production use with restricted data**. A successful CI run is software quality evidence only; it is not a security or privacy certification.
+
+
+## 8. Newly explicit findings from the 2026-12-26 implementation review
+
+The following are not hypothetical checklist items; they are known limitations of the current design and must remain visible in release decisions:
+
+1. **MFA assurance is configurable but not configured against a real IdP.** OIDC authentication can require exact signed acr and/or amr allow-list values and fails closed when authenticated review has no assurance configuration. The organization must supply the exact values, enforce MFA at the IdP and provide policy and sign-in-log evidence.
+2. **Separation of duties is not implemented.** The local review CLI does not enforce that the memo preparer differs from the approver, nor does it enforce assignment of a reviewer to a specific matter.
+3. **Audit records are locally writable.** A JSON audit array is not immutable. An actor with write access can alter or replace the file. A local hash chain by itself would not stop a privileged actor who can rewrite the entire chain. Use an independently administered append-only/WORM destination with external integrity anchors.
+4. **There is no proven multi-tenant isolation boundary.** Do not deploy the local CLI as though it were a centrally hosted multi-customer case-management service.
+5. **Preflight privilege screening is incomplete.** Do not rely on post-processing privilege flags as the sole control; classify and approve documents before any remote request.
+6. **A successful Files API deletion is narrow.** It only confirms the identified file object was deleted from that API. It does not prove that prompts, outputs, logs, safety records, backups or other provider-side derivatives were deleted.
+
+## 9. Execution runbook and evidence
+
+Use [SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md](SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md) for the test matrix, severity rules and sign-off bundle. Use [IDP_INTEGRATION_TEST_PLAN.md](IDP_INTEGRATION_TEST_PLAN.md) for real MFA/RBAC/revocation testing, and [PROVIDER_DUE_DILIGENCE.md](PROVIDER_DUE_DILIGENCE.md) for endpoint-specific retention, region, subprocessor and deletion questions. Track evidence in [RELEASE_GATE_EVIDENCE_REGISTER.csv](templates/RELEASE_GATE_EVIDENCE_REGISTER.csv).
+
+**Status remains self-assessment only.** No independent security reviewer or privacy/legal reviewer has signed this document. Do not represent it as a penetration test, DPIA, certification or security approval.
