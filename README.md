@@ -327,3 +327,19 @@ No open-source license is currently granted. See [LICENSE_STATUS.md](LICENSE_STA
 ---
 
 **VeriSight AI — Evidence first. Conclusions with accountability.**
+
+
+## Production validation and commercial release gates
+
+The current main branch is a technical release candidate, not production-approved for restricted case data. The required execution materials are:
+
+- [Production readiness gates](docs/PRODUCTION_READINESS.md)
+- [Real OIDC / MFA / RBAC integration test plan](docs/IDP_INTEGRATION_TEST_PLAN.md)
+- [Provider due diligence and data-processing review](docs/PROVIDER_DUE_DILIGENCE.md)
+- [Security and privacy assessment runbook](docs/SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md)
+- [Independent validation execution plan](docs/INDEPENDENT_VALIDATION_EXECUTION_PLAN.md)
+- [IP and Agensi launch decision](docs/COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md)
+- [Release gate evidence register](docs/templates/RELEASE_GATE_EVIDENCE_REGISTER.csv)
+- [Release decision record template](docs/templates/RELEASE_DECISION_RECORD_TEMPLATE.md)
+
+Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off and CASE_APPROVAL_REQUIRED=on until the provider, client/controller, privilege and security approvals for the exact data path and matter are documented. Keep REVIEWER_AUTH_REQUIRED=on; MFA assurance and separation-of-duties limitations must be closed or formally prevent production approval. A green CI run is not an independent security, privacy or model-validation result.

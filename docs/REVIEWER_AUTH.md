@@ -88,3 +88,22 @@ In local development only, an operator can set REVIEWER_AUTH_REQUIRED=off and su
 - The implementation has unit tests with synthetic RSA/EC keys and claims. Before production, complete an integration test with the actual IdP, MFA, group claims, revocation/disablement, clock skew, user removal and audit export.
 
 Do not disable REVIEWER_AUTH_REQUIRED to get around a broken identity-provider configuration in production.
+
+ 
+## Signed assurance-claim enforcement (added 2026-12-26)
+
+Authenticated review now requires at least one of the following environment settings when REVIEWER_AUTH_REQUIRED=on:
+
+- OIDC_REQUIRED_ACR: comma-separated allow-list of exact acr values issued by the trusted IdP.
+- OIDC_REQUIRED_AMR: comma-separated allow-list of exact amr values issued by the trusted IdP; the ID token must contain at least one configured method.
+
+The application fails closed if neither allow-list is set, if the claim is missing, or if the value does not match. Configure the exact values with the IdP administrator; do not guess generic strings such as "mfa". Values differ by identity provider and authentication policy.
+
+These checks validate signed claims only. They do not configure an IdP MFA policy. The IdP must still require the expected factor for all VeriSight users and supply sign-in-log evidence for successful and denied test accounts. Preserve the policy export, observed claim values, positive/negative test results and reviewer sign-off. See IDP_INTEGRATION_TEST_PLAN.md.
+
+Example placeholders only:
+
+    OIDC_REQUIRED_ACR=<exact-acr-value-from-idp>
+    OIDC_REQUIRED_AMR=<exact-amr-value-from-idp>
+
+At least one must be non-empty when authenticated review is enabled. If the IdP does not expose an assurance claim that can be validated, this control cannot be marked complete until the organization approves an alternative application-enforced control.
