@@ -84,10 +84,10 @@ case "$COMMAND" in
     ;;
   test)
     load_env
-    if [[ "${1:-}" == "--verification" ]]; then
-      export VERIFICATION=on
-    else
+    if [[ "${1:-}" == "--no-verification" ]]; then
       export VERIFICATION=off
+    else
+      export VERIFICATION=on
     fi
     "$PYTHON" scripts/preflight.py --expect-release auto
     "$PYTHON" -m unittest discover -s tests
@@ -96,11 +96,15 @@ case "$COMMAND" in
     cat >&2 <<'USAGE'
 Usage: ./helper COMMAND
   setup                                  create .venv, install requirements, check MODEL_API_KEY
-  test [--verification]                  offline tests (no API calls)
+  test [--no-verification]               offline tests (verification on by default; no API calls)
   run [--turns N] [--resume RUN_ID]      run the agent, or continue a run
   verify RUN_ID --memo | --checklist     run the verification checks on a finished run
   branch RUN_ID                          continue a run from its checklist with verification on
-  review RUN_ID --approve | --reject --notes "..." | --answer R1 --notes "..."
+  review RUN_ID --approve --reviewer NAME | --reject --reviewer NAME --notes "..." | --answer R1 --notes "..."
+  review RUN_ID --confirm-privileged DOC_ID --reviewer NAME --notes "..."
+  review RUN_ID --reject-privileged DOC_ID --reviewer NAME --notes "..."
+  review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer NAME
+  review RUN_ID --review-provider-retention DOC_ID --reviewer NAME --notes "..."
   reset [--clear-runs]                   reset the inbox to the case's documents
   describe                               what the agent gets (JSON; used by the console)
 USAGE
