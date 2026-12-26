@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
@@ -79,20 +80,38 @@ def _json_object(data: bytes, label: str) -> dict:
 
 def _https_url(value: str, label: str) -> str:
     parsed = urlsplit(value)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.fragment
+    ):
         raise IdentityError(f"{label} must be an HTTPS URL without embedded credentials")
     return value
 
 
+class _HTTPSOnlyRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _https_url(newurl, "OIDC redirect target")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _secure_open(request: Request):
+    return build_opener(_HTTPSOnlyRedirectHandler()).open(
+        request, timeout=HTTP_TIMEOUT_SECONDS
+    )
+
+
 def _get_json(url: str, label: str) -> dict:
     _https_url(url, label)
-    request = urllib.request.Request(
+    request = Request(
         url,
         headers={"Accept": "application/json", "User-Agent": "VeriSight-OIDC/1.0"},
         method="GET",
     )
     try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _secure_open(request) as response:
             if response.status != 200:
                 raise IdentityError(f"OIDC {label} request returned HTTP {response.status}")
             data = response.read(MAX_RESPONSE_BYTES + 1)
@@ -104,13 +123,13 @@ def _get_json(url: str, label: str) -> dict:
 
 
 def discover(issuer: str) -> dict:
-    issuer = issuer.rstrip("/")
+    issuer = issuer.strip()
     _https_url(issuer, "OIDC_ISSUER_URL")
     metadata = _get_json(
-        issuer + "/.well-known/openid-configuration",
+        issuer.rstrip("/") + "/.well-known/openid-configuration",
         "discovery",
     )
-    if metadata.get("issuer", "").rstrip("/") != issuer:
+    if metadata.get("issuer") != issuer:
         raise IdentityError("OIDC discovery issuer does not match OIDC_ISSUER_URL")
     required = ("authorization_endpoint", "token_endpoint", "jwks_uri")
     for field in required:
@@ -294,17 +313,23 @@ class _CallbackHandler(BaseHTTPRequestHandler):
         if parsed.path != self.expected_path:
             self.send_error(404)
             return
-        state = (query.get("state") or [""])[0]
-        if not secrets.compare_digest(state, self.expected_state):
+        state_values = query.get("state") or []
+        state = state_values[0] if len(state_values) == 1 else ""
+        if len(state_values) != 1 or not secrets.compare_digest(state, self.expected_state):
             type(self).callback_result = {"error": "state_mismatch"}
             body = b"Login failed. State mismatch. You may close this window."
+            self.send_response(400)
+        elif len(query.get("error") or []) > 1:
+            type(self).callback_result = {"error": "authorization_denied"}
+            body = b"Login was not completed. You may close this window."
             self.send_response(400)
         elif query.get("error"):
             type(self).callback_result = {"error": "authorization_denied"}
             body = b"Login was not completed. You may close this window."
             self.send_response(400)
         else:
-            code = (query.get("code") or [""])[0]
+            code_values = query.get("code") or []
+            code = code_values[0] if len(code_values) == 1 else ""
             if not code:
                 type(self).callback_result = {"error": "missing_code"}
                 body = b"Login failed. Authorization code is missing."
@@ -349,7 +374,7 @@ def _post_form(url: str, fields: dict, client_id: str, client_secret: str | None
         headers["Authorization"] = f"Basic {credentials}"
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _secure_open(request) as response:
             data = response.read(MAX_RESPONSE_BYTES + 1)
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise IdentityError(f"OIDC token exchange failed: {type(error).__name__}") from error
@@ -368,7 +393,7 @@ def reviewer_auth_required() -> bool:
 
 def authenticate_interactive(required_roles: set[str] | None = None) -> VerifiedIdentity:
     """Run an OIDC Authorization Code + PKCE login and return verified roles."""
-    issuer = os.environ.get("OIDC_ISSUER_URL", "").strip().rstrip("/")
+    issuer = os.environ.get("OIDC_ISSUER_URL", "").strip()
     client_id = os.environ.get("OIDC_CLIENT_ID", "").strip()
     redirect_uri = os.environ.get("OIDC_REDIRECT_URI", "http://127.0.0.1:8765/callback").strip()
     scope = os.environ.get("OIDC_SCOPE", "openid profile email").strip()
