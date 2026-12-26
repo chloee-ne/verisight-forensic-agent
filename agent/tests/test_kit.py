@@ -12,7 +12,7 @@ from unittest import mock
 from agent_kit import case_record, document_text, tools
 from agent_kit.case_record import CaseError, CaseRecord
 from agent_kit.progress import load_progress, new_run, resume, save_progress
-from agent_kit.tools import check_signatures
+from agent_kit.tools import analyze_document, check_signatures
 from agent_kit.tools.analyze_document import analyze
 from tests import support
 from tests.fake_model import Refused
@@ -96,6 +96,22 @@ class KitTest(unittest.TestCase):
         ids = ["DOC-REPORT", "DOC-MINUTES", "DOC-MEMO", "DOC-REF"]
         self.assertEqual(ids, [d["document_id"] for d in self.read(ids)["documents"]])
         self.assertEqual(4, state["max"])
+
+    def test_failed_document_analysis_is_not_marked_as_read(self) -> None:
+        result = {
+            "documents": [
+                {"document_id": "DOC-REPORT", "evidence": [], "note": "ok"},
+                {"document_id": "DOC-MEMO", "evidence": [], "note": "error: provider unavailable"},
+            ]
+        }
+        with mock.patch.object(analyze_document, "analyze", return_value=result):
+            self.tool(
+                "analyze_document",
+                {"document_ids": ["DOC-REPORT", "DOC-MEMO"], "request": "test"},
+            )
+        case = CaseRecord(self.root, self.run_id)
+        self.assertEqual(["DOC-REPORT"], case.data["read_ids"])
+        self.assertNotIn("DOC-MEMO", case.data["read_ids"])
 
     def test_one_failing_document_does_not_sink_the_others(self) -> None:
         original = self.fake.responder
@@ -339,6 +355,7 @@ class KitTest(unittest.TestCase):
             {"document_id": "DOC-MEMO", "page": 1, "boxes": boxes},
             check["reference"],
         )
+        self.assertEqual("pending", check["reference_review"]["decision"])
     def test_invalid_signature_verdict_defaults_to_unclear(self) -> None:
         run_id = new_run(
             self.root, instructions="i", objective="o", verification=True
