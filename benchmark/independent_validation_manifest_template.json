@@ -1,0 +1,69 @@
+{
+  "study_id": "REPLACE_WITH_RANDOM_STUDY_ID",
+  "protocol_version": "1.0",
+  "status": "pre_registered_not_run",
+  "approval": {
+    "study_sponsor": null,
+    "independent_evaluator": null,
+    "security_privacy_approval_reference": null,
+    "approval_date": null
+  },
+  "system_under_test": {
+    "commit_sha": "a6586f79b5c4eb6764d6b97ab1785a83058c0a8d",
+    "release_archive_sha256": null,
+    "model_provider": null,
+    "api_endpoint": null,
+    "model_id_and_version": null,
+    "sam_model_and_version": null,
+    "python_version": null,
+    "os": null,
+    "pdf_renderer_and_version": null,
+    "prompts_tool_schemas_and_settings_sha256": null,
+    "verification_enabled": true
+  },
+  "dataset": {
+    "authority_to_use_documented": false,
+    "synthetic_or_deidentified_only": true,
+    "development_matter_count": null,
+    "holdout_matter_count": null,
+    "document_count": null,
+    "page_count": null,
+    "claim_citation_unit_count": null,
+    "languages": [],
+    "document_type_strata": [],
+    "exclusions_and_sampling_bias": null,
+    "dataset_sha256": null,
+    "ground_truth_access_control_owner": null
+  },
+  "annotation": {
+    "independent_annotator_count": 2,
+    "adjudicator_count": 1,
+    "blind_to_model_output": true,
+    "annotation_template": "benchmark/independent_validation_annotation_template_v2.csv",
+    "annotation_instructions_sha256": null
+  },
+  "pre_registered_acceptance_criteria": {
+    "restricted_content_exposure_tolerance": 0,
+    "fabricated_critical_citation_tolerance": 0,
+    "page_coverage_threshold": 1.0,
+    "critical_field_exact_match_threshold": 1.0,
+    "citation_precision_candidate_threshold": 0.99,
+    "claim_support_macro_f1_candidate_threshold": 0.90,
+    "contradiction_recall_candidate_threshold": 0.90,
+    "exculpatory_recall_candidate_threshold": 0.90,
+    "financial_recomputation_threshold": 1.0,
+    "sponsor_approved_before_holdout_run": false,
+    "approved_alternative_thresholds_and_rationale": null
+  },
+  "results": {
+    "run_date": null,
+    "evaluator_version": null,
+    "metrics_file": null,
+    "adjudication_file": null,
+    "confidence_intervals": null,
+    "severe_failures": null,
+    "deviations": null,
+    "independent_signoff": null,
+    "go_no_go": "NOT_RUN"
+  }
+}
