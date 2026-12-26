@@ -64,20 +64,38 @@ class AgensiSkillPackageTests(unittest.TestCase):
         )
         self.assertEqual(0, result.returncode, result.stderr)
         data = json.loads(result.stdout)
-        self.assertEqual("4940000.00", data["outputs"]["amount_above_cap"])
+        self.assertEqual("4940000.00", data["outputs"]["amount_above_cap_arithmetic"])
         self.assertEqual("2.18", data["outputs"]["claim_to_cap_multiple"])
+        self.assertEqual(
+            "arithmetic_only_not_independently_verified", data["status"]
+        )
+        self.assertIn("not a determination of legal exposure", data["interpretation_limits"][0].lower())
 
     def test_claim_below_cap_has_no_amount_above_cap(self) -> None:
         result = self.run_calculator("--cap", "100", "--claim", "75")
         self.assertEqual(0, result.returncode, result.stderr)
         data = json.loads(result.stdout)
-        self.assertEqual("-25.00", data["outputs"]["claim_minus_cap"])
-        self.assertEqual("0.00", data["outputs"]["amount_above_cap"])
+        self.assertEqual("-25.00", data["outputs"]["claim_minus_cap_arithmetic"])
+        self.assertEqual("0.00", data["outputs"]["amount_above_cap_arithmetic"])
 
     def test_zero_cap_is_handled_without_division_error(self) -> None:
         result = self.run_calculator("--cap", "0", "--claim", "25")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIsNone(json.loads(result.stdout)["outputs"]["claim_to_cap_multiple"])
+
+    def test_more_than_two_decimal_places_is_rejected(self) -> None:
+        result = self.run_calculator("--cap", "1.001", "--claim", "20")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("at most two decimal places", result.stderr)
+
+    def test_malformed_grouping_and_out_of_range_amount_are_rejected(self) -> None:
+        malformed = self.run_calculator("--cap", "1,000", "--claim", "20")
+        self.assertNotEqual(0, malformed.returncode)
+        oversized = self.run_calculator(
+            "--cap", "1000000000000000000.00", "--claim", "20"
+        )
+        self.assertNotEqual(0, oversized.returncode)
+        self.assertIn("supported amount range", oversized.stderr)
 
     def test_negative_amount_is_rejected(self) -> None:
         result = self.run_calculator("--cap", "-1", "--claim", "20")
