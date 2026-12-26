@@ -1,34 +1,48 @@
 # Verification layer
 
-On for runs started with `VERIFICATION=on` in `.env`. Every check is one file in `verification/` with one entry point, `run_verification(ctx, work) -> {"passed": bool, "feedback": ...}`. The tools in `agent_kit/tools/` call them at fixed points, so the agent cannot skip them. You build two; the rest is pre-built.
+Verification is enabled for runs with `VERIFICATION=on` in `.env`. The checks live in `verification/` and are called by the tools in `agent_kit/tools/` at fixed points in the workflow.
 
-| When | File | Check | Built by | On failure |
-|---|---|---|---|---|
-| `set_checklist` | `verification/verify_checklist.py` | Does the checklist cover the case's ground truth? Muse Spark marks each ground-truth item covered or not; code turns that into a score | You | Refused with feedback only (never the ground truth). After 3 tries the checklist is accepted, and the score and feedback are kept for the attorney. |
-| `request_evidence` | `verification/verify_evidence_request.py` | The item is on the checklist and not already proven, and every visible, non-confidential document has been read | Pre-built | Refused with the reason |
-| `submit_memo` | `verification/verify_memo.py` | Every item has a finding and is proven or escalated; a finding marked proven has a recorded fact and cites it; every citation matches a recorded fact; nothing confidential is cited; a signature item marked proven has a consistent signature check on a document it cites; no evidence request is still open | You | Refused with the problems |
-| `submit_memo` | `verification/verify_claims.py` | Each finding is supported by its quotes (one Muse Spark call per memo, after `verify_memo.py` passes) | Pre-built | Refused with the claims |
-| 3 refused memos | | | Pre-built | Escalated to a person |
-| The memo passes | | Pause for attorney sign-off | Pre-built | Rejected: the notes go back to the agent |
+## Checks
 
-Also pre-built with verification on: `flag_privileged`, `request_evidence`, and `check_signatures`, which compares a signature with a reference page the agent names (a placeholder for now that reports every signature as consistent; anything else becomes a flag for the attorney); a flagged document cannot be read again. Always: at most 3 facts per checklist item and 3 citations per finding.
+| When | File | What it checks | Failure behavior |
+|---|---|---|---|
+| `set_checklist` | `verification/verify_checklist.py` | Compares the agent checklist with the case's facilitator-only ground truth. Muse Spark assesses coverage; code calculates the score. | Returns feedback without exposing the ground-truth checklist. After the configured retry limit, the draft may be accepted with the score retained for human review. |
+| `request_evidence` | `verification/verify_evidence_request.py` | Checks that the request concerns an unresolved checklist item and that all visible, non-confidential documents have been reviewed. | Refuses the request with the reason. |
+| `submit_memo` | `verification/verify_memo.py` | Checks that every checklist item has a finding; proven findings cite recorded facts; citations match the recorded document, page, and quote; confidential documents are not cited; signature-dependent findings have a screening result on the cited page; and no evidence request remains open. | Refuses the memo with the identified problems. |
+| `submit_memo` | `verification/verify_claims.py` | Uses a model check to assess whether each finding is supported by its cited quotations. | Refuses unsupported claims. |
+| After repeated memo refusals | `agent_kit/tools/submit_memo.py` | Escalates a repeatedly refused memo when one affected checklist item can be identified unambiguously. | Escalates to a human; otherwise returns the unresolved refusal rather than guessing. |
+| After checks pass | `agent_kit/tools/submit_memo.py` | Files the memo as awaiting attorney sign-off. | The memo is not automatically approved. A human reviewer must approve or reject it. |
 
-The ground truth stays outside this folder; `load_reference(root)` at the top of `verify_checklist.py` (pre-built) reads it. Your feedback goes to the agent as written, so it must point to what is missing without quoting, paraphrasing, or counting the ground-truth items.
+## Signature screening: important distinction
 
-## What you build
+`check_signatures` is implemented as a multimodal visual screening tool using SAM 3.1 and Muse Spark. It attempts to locate and compare visible signature-like marks on two supplied pages. It is **not** a placeholder that automatically reports every signature as consistent.
 
-```python
-# verification/verify_checklist.py
-def run_verification(ctx, items: list) -> dict:
-    """{"passed": bool, "score": float, "feedback": str}"""
+A `consistent` verdict means only that the model reported visual similarity in the supplied images. It does **not** authenticate a signature, establish who signed, prove that a reference sample genuinely belongs to a person, or establish authority to sign. An `inconsistent`, `unclear`, or `unsigned` result prevents a signature-dependent finding from being marked proven by the memo rules. Even a `consistent` result is only one screening input and must be independently reviewed by a qualified human before any real-world reliance.
 
-# verification/verify_memo.py
-def run_verification(ctx, memo: dict) -> dict:
-    """{"passed": bool, "feedback": [problem, ...]}"""
+The reference page's provenance and signer attribution must be independently verified. Do not describe this tool as handwriting authentication, forgery detection, identity verification, or a certified forensic examination.
+
+## Other controls
+
+- `flag_privileged` marks confidential or privileged documents; flagged documents cannot be cited and their previously recorded facts are withdrawn.
+- At most three facts are recorded per checklist item and at most three citations are accepted per memo finding.
+- The ground truth is stored outside the agent's working case folder. The agent should not be given direct access to facilitator-only reference data.
+
+## Running tests
+
+From the repository root:
+
+```bash
+VERIFICATION=on python -m unittest discover -s tests -v
 ```
 
-Each file's docstring has the full spec. Until a check is built, a run with verification on stops at it, and `./helper test --verification` shows what is missing.
+From the `agent/` directory:
 
-## On work already done
+```bash
+VERIFICATION=on python -m unittest discover -s tests -v
+```
 
-`./helper verify RUN_ID --memo` and `./helper verify RUN_ID --checklist` run the same checks on a finished run (the agent is not involved; the run is not changed). `./helper branch RUN_ID` starts a new run with verification on from the run's checklist step; resume it to continue.
+These are offline automated tests using the repository's fake model. They do not validate live model accuracy, legal conclusions, signature authenticity, or suitability for professional forensic use.
+
+## Reviewing completed work
+
+`./helper verify RUN_ID --memo` and `./helper verify RUN_ID --checklist` run checks on a completed run without changing that run. `./helper branch RUN_ID` starts a new run from the prior checklist with verification enabled.
