@@ -336,6 +336,7 @@ class CaseRecord:
                 "status": "failed",
                 "error_type": type(error).__name__,
                 "provider_file_id_recorded": False,
+                "provider_file_id": None,
                 "provider_deletion_attempted": False,
                 "provider_retention_review_required": True,
             }
@@ -349,8 +350,14 @@ class CaseRecord:
                 and f.get("review") != "rejected"
             )
             existing["local_cache_purge"] = local_purge
-            existing["provider_file_id_recorded"] = local_purge.get(
-                "provider_file_id_recorded", existing.get("provider_file_id_recorded", False)
+            existing["provider_file_id_recorded"] = bool(
+                local_purge.get(
+                    "provider_file_id_recorded",
+                    existing.get("provider_file_id_recorded", False),
+                )
+            )
+            existing["provider_file_id"] = local_purge.get(
+                "provider_file_id", existing.get("provider_file_id")
             )
             external_processing_may_have_occurred = bool(
                 document_id in self.data.get("read_ids", [])
@@ -362,7 +369,8 @@ class CaseRecord:
             existing["provider_retention_review_required"] = True
             if existing.get("provider_retention_review") != "reviewed":
                 existing["provider_retention_review"] = "pending"
-            existing["provider_deletion_status"] = "not_attempted_manual_review_required"
+            if existing.get("provider_deletion_status") != "deleted_from_files_api":
+                existing["provider_deletion_status"] = "not_attempted_manual_review_required"
             self.data["read_ids"] = [
                 read_id for read_id in self.data.get("read_ids", [])
                 if read_id != document_id
@@ -393,6 +401,7 @@ class CaseRecord:
             "review": "pending",
             "local_cache_purge": local_purge,
             "provider_file_id_recorded": provider_file_id_recorded,
+            "provider_file_id": local_purge.get("provider_file_id"),
             "external_processing_may_have_occurred": external_processing_may_have_occurred,
             "provider_retention_review_required": True,
             "provider_retention_review": "pending",
@@ -490,10 +499,77 @@ class CaseRecord:
             ),
         }
 
+    def record_provider_file_deletion(
+        self,
+        document_id: str,
+        file_id: str,
+        status: str,
+        reviewer: str,
+        error_type: str | None = None,
+    ) -> dict:
+        """Audit a deletion request/result for a recorded Meta Files API upload."""
+        document_id = str(document_id or "").strip()
+        file_id = str(file_id or "").strip()
+        reviewer = str(reviewer or "").strip()
+        if not document_id or not file_id:
+            raise CaseError("document ID and provider file ID are required")
+        if not reviewer:
+            raise CaseError("reviewer name or ID is required")
+        if status not in ("delete_requested", "deleted_from_files_api", "delete_failed"):
+            raise CaseError("invalid provider file deletion status")
+
+        flag = next(
+            (
+                entry
+                for entry in reversed(self.data.get("flags", []))
+                if entry.get("kind") == "privileged"
+                and entry.get("document_id") == document_id
+                and entry.get("review") != "rejected"
+            ),
+            None,
+        )
+        if flag is None:
+            raise CaseError(f"no active privilege flag exists for {document_id}")
+        known_id = flag.get("provider_file_id")
+        if known_id and known_id != file_id:
+            raise CaseError("provider file ID does not match the ID recorded for this document")
+        if not flag.get("provider_file_id_recorded") and not known_id:
+            raise CaseError("no provider Files API upload ID is recorded for this document")
+
+        flag["provider_file_id"] = file_id
+        flag["provider_file_id_recorded"] = True
+        flag["provider_deletion_status"] = status
+        deletion_record = {
+            "file_id": file_id,
+            "status": status,
+            "reviewer": reviewer,
+            "at": now(),
+        }
+        if error_type:
+            deletion_record["error_type"] = str(error_type)
+        flag["provider_file_deletion"] = deletion_record
+        self._save(
+            "provider_file_deletion_" + status,
+            reviewer,
+            {
+                "document_id": document_id,
+                "provider_file_id": file_id,
+                "status": status,
+                "error_type": error_type,
+            },
+        )
+        return {
+            "document_id": document_id,
+            "provider_file_id": file_id,
+            "provider_deletion_status": status,
+            "reviewer": reviewer,
+            "error_type": error_type,
+        }
+
     def review_provider_retention(
         self, document_id: str, notes: str, reviewer: str
     ) -> dict:
-        """Record a human review of provider-side retention; this does not delete remote data."""
+        """Record human retention review after any known Files API upload was deleted."""
         document_id = str(document_id or "").strip()
         notes = str(notes or "").strip()
         reviewer = str(reviewer or "").strip()
@@ -521,29 +597,46 @@ class CaseRecord:
                 f"no prior external processing is recorded for {document_id}; "
                 "do not record a provider-retention review without a basis"
             )
+        if flag.get("provider_file_id_recorded") and (
+            flag.get("provider_deletion_status") != "deleted_from_files_api"
+        ):
+            raise CaseError(
+                f"a Meta Files API upload is recorded for {document_id}; delete it first "
+                "with ./helper review RUN_ID --delete-provider-file DOC_ID --reviewer NAME. "
+                "Deletion from Files API does not establish deletion of provider logs, "
+                "inference records, backups, or other processed data."
+            )
 
         flag["provider_retention_review"] = "reviewed"
         flag["provider_retention_reviewer"] = reviewer
         flag["provider_retention_notes"] = notes
         flag["provider_retention_reviewed_at"] = now()
-        # This field is deliberately unchanged: this method records review, not deletion.
-        flag["provider_deletion_status"] = "not_attempted_manual_review_required"
         self._save(
             "provider_retention_reviewed",
             reviewer,
             {
                 "document_id": document_id,
                 "notes": notes,
-                "remote_deletion_attempted": False,
-                "provider_deletion_status": flag["provider_deletion_status"],
+                "provider_deletion_status": flag.get(
+                    "provider_deletion_status", "not_attempted_manual_review_required"
+                ),
+                "remote_file_deleted_from_files_api": (
+                    flag.get("provider_deletion_status") == "deleted_from_files_api"
+                ),
+                "complete_provider_erasure_proven": False,
             },
         )
         return {
             "document_id": document_id,
             "provider_retention_review": "reviewed",
             "reviewer": reviewer,
-            "remote_deletion_attempted": False,
-            "provider_deletion_status": flag["provider_deletion_status"],
+            "remote_file_deleted_from_files_api": (
+                flag.get("provider_deletion_status") == "deleted_from_files_api"
+            ),
+            "complete_provider_erasure_proven": False,
+            "provider_deletion_status": flag.get(
+                "provider_deletion_status", "not_attempted_manual_review_required"
+            ),
         }
 
     def add_signature_check(self, result: dict) -> dict:
@@ -757,6 +850,20 @@ class CaseRecord:
             if flag.get("provider_retention_review_required")
             and flag.get("provider_retention_review") != "reviewed"
         ]
+        pending_provider_deletions = [
+            flag.get("document_id")
+            for flag in active_privilege_flags
+            if flag.get("provider_file_id_recorded")
+            and flag.get("provider_deletion_status") != "deleted_from_files_api"
+        ]
+        if approve and pending_provider_deletions:
+            raise CaseError(
+                "memo cannot be approved until known Meta Files API uploads are deleted for: "
+                + ", ".join(sorted(set(pending_provider_deletions)))
+                + "; use ./helper review RUN_ID --delete-provider-file DOC_ID "
+                "--reviewer NAME, then complete provider retention review. This only "
+                "confirms deletion from the Files API, not complete provider erasure."
+            )
         if approve and pending_provider_reviews:
             raise CaseError(
                 "memo cannot be approved until provider-side retention is manually reviewed for: "
