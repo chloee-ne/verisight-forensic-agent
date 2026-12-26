@@ -128,6 +128,7 @@ def _privileged_ids(case: dict) -> set[str]:
         for flag in _as_list(_as_dict(case).get("flags"))
         if isinstance(flag, dict)
         and flag.get("kind") == "privileged"
+        and flag.get("review") != "rejected"
         and isinstance((document_id := flag.get("document_id")), str)
     }
 
