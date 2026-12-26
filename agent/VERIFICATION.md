@@ -22,12 +22,25 @@ A `consistent` verdict means only that the model reported visual similarity in t
 The reference page's provenance and signer attribution must be independently verified. The verification layer records this as a separate human decision; a model cannot set its own reference to confirmed. To record the decision after checking the original source record and a genuine specimen outside the model's visual comparison, run from the `agent/` directory:
 
 ```bash
-./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --notes "Describe the independent provenance check"
+./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --reviewer "Reviewer Name" --notes "Describe the independent provenance check"
 ```
 
-Use `--decision rejected` with explanatory notes if provenance cannot be established. A rejected or pending reference does not support a proven signature finding. A later review can only confirm a specimen after the reviewer has actually verified its provenance; do not use the command as a rubber stamp.
+Use `--decision rejected` with explanatory notes if provenance cannot be established. A rejected or pending reference does not support a proven signature finding. A later review can only confirm a specimen after the reviewer has actually verified its provenance; do not use the command as a rubber stamp. The `--reviewer` value is an operator-entered audit label, not an authenticated identity; production use requires authenticated accounts, role-based access, and protected audit storage.
 
 Even after a reference is human-confirmed, the model's result remains a visual consistency observation, not handwriting authentication. This workflow does not establish the target signer's identity, authority, intent, or document authenticity. Do not describe this tool as handwriting authentication, forgery detection, identity verification, or a certified forensic examination.
+
+## Privilege and data retention
+
+A privilege flag withdraws its recorded facts and attempts to purge local derived transcription, analysis, and rendered-page caches. The original inbox file and prior run/audit conversation excerpts are retained. The provider file registry is preserved for manual review; the agent does not call an unverified remote deletion endpoint. Therefore, a local flag is **not** proof of provider-side deletion or complete erasure. The flag records whether local cache purging completed; if it failed, the document remains excluded but manual local cleanup is required.
+
+Before a pending privilege flag can be approved, a human must explicitly confirm or reject it:
+
+```bash
+./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
+./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Why the designation was rejected"
+```
+
+Rejecting the designation does not restore withdrawn facts. The document must be re-analyzed and new facts recorded. The `--reviewer` value is an operator-entered label, not authenticated identity; production deployments need authenticated reviewer identities and access controls.
 
 ## Other controls
 
