@@ -108,6 +108,14 @@ class KitTest(unittest.TestCase):
         self.assertTrue(any(b.get("type") == "input_image" for b in blocks))
         self.assertFalse(any(b.get("type") == "input_file" for b in blocks))
 
+        analysis_call = [
+            payload
+            for kind, payload in self.fake.calls
+            if kind == "respond" and "VERIFIED PAGE TEXT" in json.dumps(payload)
+        ][-1]
+        analysis_blocks = analysis_call["input"][0]["content"]
+        self.assertFalse(any(b.get("type") == "input_file" for b in analysis_blocks))
+
     def test_reading_marks_quotes_verified_against_saved_text(self) -> None:
         record = self.read(["DOC-MINUTES"], "who said it was ready")["documents"][0][
             "evidence"
