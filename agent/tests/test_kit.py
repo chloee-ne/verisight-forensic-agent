@@ -420,6 +420,7 @@ class KitTest(unittest.TestCase):
         case.review_memo(True, "approved after privilege review", "reviewer-1")
 
         # The second run already recorded a fact; its own flag must withdraw it too.
+        other_case.mark_read(["DOC-REPORT"])
         other_case.flag_privileged("DOC-REPORT", "classification disputed")
         rejected = other_case.review_privileged(
             "DOC-REPORT",
