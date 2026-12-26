@@ -98,7 +98,9 @@ def main() -> None:
     if not (ROOT / "workspace/runs" / args.run_id / "progress.json").is_file():
         sys.exit(f"no such run: {args.run_id}")
     try:
-        settings.require_external_data_processing_authorized()
+        settings.require_external_data_processing_authorized(
+            ROOT, purpose="verification"
+        )
         with contextlib.redirect_stdout(sys.stderr):  # stdout carries only the result
             ctx = context(make_client(), ROOT, args.run_id)
             result = (verify_memo if args.memo else verify_checklist)(ctx)
