@@ -7,6 +7,7 @@
     ./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --reviewer "Reviewer Name" --notes "Verified against source register and original signed specimen"
     ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
     ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege designation not supported; re-analysis required"
+    ./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Reviewer Name"
 
 A signature-reference confirmation is a human action. Confirm only after independently checking the reference document's provenance and signer attribution.
 Then resume the same run: ./helper run --resume RUN_ID
@@ -37,6 +38,7 @@ def main() -> None:
     group.add_argument("--review-signature-reference", metavar="REFERENCE_DOCUMENT_ID")
     group.add_argument("--confirm-privileged", metavar="DOCUMENT_ID")
     group.add_argument("--reject-privileged", metavar="DOCUMENT_ID")
+    group.add_argument("--retry-privileged-cleanup", metavar="DOCUMENT_ID")
     parser.add_argument("--page", type=int, help="Reference page for --review-signature-reference")
     parser.add_argument("--signer", help="Signer attributed to the reference specimen")
     parser.add_argument("--reviewer", help="Human reviewer name or unique reviewer ID")
@@ -65,6 +67,19 @@ def main() -> None:
             result = case.review_privileged(
                 document_id, decision, args.notes, args.reviewer
             )
+        elif args.retry_privileged_cleanup:
+            if not args.reviewer:
+                parser.error("cache-purge retry requires --reviewer")
+            if not case.flagged(args.retry_privileged_cleanup):
+                parser.error(
+                    f"{args.retry_privileged_cleanup} has no active privilege flag; "
+                    "use --confirm-privileged or --reject-privileged for review"
+                )
+            result = case.flag_privileged(
+                args.retry_privileged_cleanup,
+                "operator-requested local cache purge retry",
+                args.reviewer,
+            )
         elif args.review_signature_reference:
             if args.page is None or not args.signer or not args.decision or not args.reviewer:
                 parser.error(
@@ -90,7 +105,12 @@ def main() -> None:
             result = case.review_memo(args.approve, args.notes, args.reviewer or "human")
     except CaseError as error:
         parser.error(str(error))
-    if args.review_signature_reference or args.confirm_privileged or args.reject_privileged:
+    if (
+        args.review_signature_reference
+        or args.confirm_privileged
+        or args.reject_privileged
+        or args.retry_privileged_cleanup
+    ):
         print(json.dumps(result, indent=2))
     else:
         print(
