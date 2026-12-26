@@ -1,0 +1,223 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  VeriSight audit metadata storage: versioned S3 bucket with Object Lock
+  COMPLIANCE retention and a customer-managed KMS key.
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: Globally unique S3 general-purpose bucket name for audit metadata only.
+    MinLength: 3
+    MaxLength: 63
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
+    ConstraintDescription: Use a globally unique lowercase S3 bucket name.
+  RetentionDays:
+    Type: Number
+    Description: >-
+      Legal/records-approved retention period. COMPLIANCE retention cannot be
+      shortened or bypassed for an object version before its retain-until date.
+    MinValue: 1
+    MaxValue: 36500
+  AuditWriterRoleArn:
+    Type: String
+    Description: Existing IAM role assumed by the VeriSight application runtime.
+    AllowedPattern: "^arn:[^:]+:iam::[0-9]{12}:role/.+$"
+  KeyAdministratorRoleArn:
+    Type: String
+    Description: Separate IAM role responsible for KMS key administration and recovery.
+    AllowedPattern: "^arn:[^:]+:iam::[0-9]{12}:role/.+$"
+
+Resources:
+  AuditKmsKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: VeriSight remote audit metadata encryption key
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAccountIamPolicies
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+          - Sid: SeparateKeyAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Ref KeyAdministratorRoleArn
+            Action:
+              - kms:Describe*
+              - kms:Get*
+              - kms:List*
+              - kms:PutKeyPolicy
+              - kms:EnableKeyRotation
+              - kms:DisableKeyRotation
+            Resource: "*"
+          - Sid: AuditWriterUseOnlyThroughS3
+            Effect: Allow
+            Principal:
+              AWS: !Ref AuditWriterRoleArn
+            Action:
+              - kms:Decrypt
+              - kms:GenerateDataKey
+              - kms:DescribeKey
+            Resource: "*"
+            Condition:
+              StringEquals:
+                kms:ViaService: !Sub "s3.${AWS::Region}.${AWS::URLSuffix}"
+              StringLike:
+                "kms:EncryptionContext:aws:s3:arn": !Sub "arn:${AWS::Partition}:s3:::${BucketName}/*"
+          - Sid: DenyKeyDisableAndScheduledDeletion
+            Effect: Deny
+            Principal: "*"
+            Action:
+              - kms:DisableKey
+              - kms:ScheduleKeyDeletion
+            Resource: "*"
+
+  AuditKmsAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub "alias/verisight-audit-${AWS::StackName}"
+      TargetKeyId: !Ref AuditKmsKey
+
+  AuditBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      ObjectLockEnabled: true
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: COMPLIANCE
+            Days: !Ref RetentionDays
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt AuditKmsKey.Arn
+            BucketKeyEnabled: false
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: Application
+          Value: VeriSight
+        - Key: DataClass
+          Value: AuditMetadataOnly
+        - Key: ImmutableRetention
+          Value: S3ObjectLockCompliance
+
+  AuditBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AuditBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt AuditBucket.Arn
+              - !Sub "${AuditBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+          - Sid: DenyObjectAndVersionDeletion
+            Effect: Deny
+            Principal: "*"
+            Action:
+              - s3:DeleteObject
+              - s3:DeleteObjectVersion
+            Resource: !Sub "${AuditBucket.Arn}/*"
+
+          - Sid: DenyBucketDeletion
+            Effect: Deny
+            Principal: "*"
+            Action: s3:DeleteBucket
+            Resource: !GetAtt AuditBucket.Arn
+
+          - Sid: RequireCustomerManagedKmsEncryption
+            Effect: Deny
+            Principal: "*"
+            Action: s3:PutObject
+            Resource: !Sub "${AuditBucket.Arn}/*"
+            Condition:
+              StringNotEquals:
+                s3:x-amz-server-side-encryption: aws:kms
+                s3:x-amz-server-side-encryption-aws-kms-key-id: !GetAtt AuditKmsKey.Arn
+
+          - Sid: AllowAuditWriterBucketPreflightAndVersionInventory
+            Effect: Allow
+            Principal:
+              AWS: !Ref AuditWriterRoleArn
+            Action:
+              - s3:GetBucketVersioning
+              - s3:GetBucketObjectLockConfiguration
+              - s3:ListBucketVersions
+            Resource: !GetAtt AuditBucket.Arn
+
+          - Sid: AllowAuditWriterImmutableEventObjects
+            Effect: Allow
+            Principal:
+              AWS: !Ref AuditWriterRoleArn
+            Action:
+              - s3:PutObject
+              - s3:PutObjectRetention
+              - s3:GetObject
+              - s3:GetObjectVersion
+              - s3:GetObjectRetention
+            Resource: !Sub "${AuditBucket.Arn}/verisight/audit/cases/*"
+
+          - Sid: DenyAuditWriterBucketAdministration
+            Effect: Deny
+            Principal:
+              AWS: !Ref AuditWriterRoleArn
+            Action:
+              - s3:PutBucketPolicy
+              - s3:DeleteBucketPolicy
+              - s3:PutBucketVersioning
+              - s3:PutBucketObjectLockConfiguration
+              - s3:PutLifecycleConfiguration
+              - s3:PutEncryptionConfiguration
+              - s3:PutBucketPublicAccessBlock
+              - s3:PutBucketOwnershipControls
+              - s3:PutReplicationConfiguration
+            Resource: !GetAtt AuditBucket.Arn
+
+Outputs:
+  AuditBucketName:
+    Description: Set AUDIT_S3_BUCKET to this value.
+    Value: !Ref AuditBucket
+  AuditBucketRegion:
+    Description: Set AUDIT_S3_REGION to this value.
+    Value: !Ref AWS::Region
+  AuditBucketOwnerAccount:
+    Description: Set AUDIT_S3_EXPECTED_BUCKET_OWNER to this value.
+    Value: !Ref AWS::AccountId
+  AuditKmsKeyArn:
+    Description: Set AUDIT_S3_KMS_KEY_ARN to this value.
+    Value: !GetAtt AuditKmsKey.Arn
+  AuditPrefix:
+    Description: Set AUDIT_S3_PREFIX to this value.
+    Value: verisight/audit
+  ObjectLockMode:
+    Value: COMPLIANCE
+  ObjectLockRetentionDays:
+    Value: !Ref RetentionDays
