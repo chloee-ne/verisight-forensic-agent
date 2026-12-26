@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
@@ -104,7 +105,7 @@ def _secure_open(request: Request):
 
 def _get_json(url: str, label: str) -> dict:
     _https_url(url, label)
-    request = urllib.request.Request(
+    request = Request(
         url,
         headers={"Accept": "application/json", "User-Agent": "VeriSight-OIDC/1.0"},
         method="GET",
@@ -373,7 +374,7 @@ def _post_form(url: str, fields: dict, client_id: str, client_secret: str | None
         headers["Authorization"] = f"Basic {credentials}"
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _secure_open(request) as response:
             data = response.read(MAX_RESPONSE_BYTES + 1)
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise IdentityError(f"OIDC token exchange failed: {type(error).__name__}") from error
