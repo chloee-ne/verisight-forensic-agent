@@ -352,29 +352,58 @@ class CaseRecord:
             existing["provider_file_id_recorded"] = local_purge.get(
                 "provider_file_id_recorded", existing.get("provider_file_id_recorded", False)
             )
+            external_processing_may_have_occurred = bool(
+                document_id in self.data.get("read_ids", [])
+                or existing["provider_file_id_recorded"]
+                or local_purge.get("transcription_cache_files_removed", 0)
+            )
+            # Require a human retention disposition even when this run has no
+            # upload record: earlier runs or non-file model requests may exist.
+            existing["provider_retention_review_required"] = True
+            if existing.get("provider_retention_review") != "reviewed":
+                existing["provider_retention_review"] = "pending"
             existing["provider_deletion_status"] = "not_attempted_manual_review_required"
+            self.data["read_ids"] = [
+                read_id for read_id in self.data.get("read_ids", [])
+                if read_id != document_id
+            ]
             self._save(
                 "privileged_cache_purge_reconciled",
                 actor,
                 {
                     "document_id": document_id,
                     "local_cache_purge_status": local_purge["status"],
+                    "provider_retention_review": existing["provider_retention_review"],
                     "provider_deletion_status": existing["provider_deletion_status"],
                 },
             )
             return existing
 
+        was_read = document_id in self.data.get("read_ids", [])
+        provider_file_id_recorded = bool(local_purge.get("provider_file_id_recorded"))
+        external_processing_may_have_occurred = bool(
+            was_read
+            or provider_file_id_recorded
+            or local_purge.get("transcription_cache_files_removed", 0)
+        )
         flag = {
             "kind": "privileged",
             "document_id": document_id,
             "reason": str(reason),
             "review": "pending",
             "local_cache_purge": local_purge,
-            "provider_file_id_recorded": local_purge.get("provider_file_id_recorded", False),
+            "provider_file_id_recorded": provider_file_id_recorded,
+            "external_processing_may_have_occurred": external_processing_may_have_occurred,
+            "provider_retention_review_required": True,
+            "provider_retention_review": "pending",
             "provider_deletion_status": "not_attempted_manual_review_required",
             "at": now(),
         }
         self.data["flags"].append(flag)
+        self.data["read_ids"] = [
+            read_id for read_id in self.data.get("read_ids", [])
+            if read_id != document_id
+        ]
         withdrawn = [
             f["id"] for f in self.data["facts"] if f["document_id"] == document_id
         ]
@@ -392,6 +421,8 @@ class CaseRecord:
                 "document_id": document_id,
                 "withdrawn_facts": withdrawn,
                 "local_cache_purge": local_purge,
+                "external_processing_may_have_occurred": external_processing_may_have_occurred,
+                "provider_retention_review": flag["provider_retention_review"],
                 "provider_deletion_status": flag["provider_deletion_status"],
             },
         )
@@ -457,6 +488,62 @@ class CaseRecord:
             "provider_deletion_status": flag.get(
                 "provider_deletion_status", "legacy_status_unknown_manual_review_required"
             ),
+        }
+
+    def review_provider_retention(
+        self, document_id: str, notes: str, reviewer: str
+    ) -> dict:
+        """Record a human review of provider-side retention; this does not delete remote data."""
+        document_id = str(document_id or "").strip()
+        notes = str(notes or "").strip()
+        reviewer = str(reviewer or "").strip()
+        if not document_id:
+            raise CaseError("document ID is required")
+        if not reviewer:
+            raise CaseError("reviewer name or ID is required")
+        if not notes:
+            raise CaseError("provider retention review requires explanatory notes")
+
+        flag = next(
+            (
+                entry
+                for entry in reversed(self.data.get("flags", []))
+                if entry.get("kind") == "privileged"
+                and entry.get("document_id") == document_id
+                and entry.get("review") != "rejected"
+            ),
+            None,
+        )
+        if flag is None:
+            raise CaseError(f"no active privilege flag exists for {document_id}")
+        if not flag.get("provider_retention_review_required", False):
+            raise CaseError(
+                f"no prior external processing is recorded for {document_id}; "
+                "do not record a provider-retention review without a basis"
+            )
+
+        flag["provider_retention_review"] = "reviewed"
+        flag["provider_retention_reviewer"] = reviewer
+        flag["provider_retention_notes"] = notes
+        flag["provider_retention_reviewed_at"] = now()
+        # This field is deliberately unchanged: this method records review, not deletion.
+        flag["provider_deletion_status"] = "not_attempted_manual_review_required"
+        self._save(
+            "provider_retention_reviewed",
+            reviewer,
+            {
+                "document_id": document_id,
+                "notes": notes,
+                "remote_deletion_attempted": False,
+                "provider_deletion_status": flag["provider_deletion_status"],
+            },
+        )
+        return {
+            "document_id": document_id,
+            "provider_retention_review": "reviewed",
+            "reviewer": reviewer,
+            "remote_deletion_attempted": False,
+            "provider_deletion_status": flag["provider_deletion_status"],
         }
 
     def add_signature_check(self, result: dict) -> dict:
@@ -663,6 +750,20 @@ class CaseRecord:
                 + ", ".join(sorted(set(incomplete_local_purges)))
                 + "; resolve local file permissions and retry with ./helper review RUN_ID "
                 "--retry-privileged-cleanup DOC_ID --reviewer NAME"
+            )
+        pending_provider_reviews = [
+            flag.get("document_id")
+            for flag in active_privilege_flags
+            if flag.get("provider_retention_review_required")
+            and flag.get("provider_retention_review") != "reviewed"
+        ]
+        if approve and pending_provider_reviews:
+            raise CaseError(
+                "memo cannot be approved until provider-side retention is manually reviewed for: "
+                + ", ".join(sorted(set(pending_provider_reviews)))
+                + "; use ./helper review RUN_ID --review-provider-retention DOC_ID "
+                "--reviewer NAME --notes \"retention disposition\". This records a review, "
+                "not remote deletion."
             )
 
         memo["review"] = {
