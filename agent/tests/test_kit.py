@@ -391,6 +391,17 @@ class KitTest(unittest.TestCase):
             "Open Severity 1 defects: 21",
             "Open defect count.",
         )
+        # Prepare a separate run's fact before the first run purges the shared document cache.
+        other_case = CaseRecord(self.root, "privilege-rejection")
+        other_case.set_checklist([support.checklist_item("not_ready")])
+        other_case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "Fact later withdrawn.",
+        )
+
         case.flag_privileged("DOC-REPORT", "privilege review required")
         case.file_memo({"findings": []}, "awaiting_signoff")
 
@@ -408,8 +419,7 @@ class KitTest(unittest.TestCase):
         self.assertTrue(case.flagged("DOC-REPORT"))
         case.review_memo(True, "approved after privilege review", "reviewer-1")
 
-        # Rejection is a separate, fresh case so it cannot inherit the approval above.
-        other_case = CaseRecord(self.root, "privilege-rejection")
+        # The second run already recorded a fact; its own flag must withdraw it too.
         # Reuse the already-analyzed source; it is in this same test workspace.
         other_case.record_fact(
             "not_ready",
@@ -418,6 +428,7 @@ class KitTest(unittest.TestCase):
             "Open Severity 1 defects: 21",
             "Fact later withdrawn.",
         )
+        other_case.flag_privileged("DOC-REPORT", "classification disputed")
         other_case.flag_privileged("DOC-REPORT", "classification disputed")
         rejected = other_case.review_privileged(
             "DOC-REPORT",
