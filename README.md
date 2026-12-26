@@ -204,7 +204,7 @@ VERIFICATION=on python -m unittest discover -s tests -v
 
 A GitHub Actions workflow in `.github/workflows/tests.yml` runs both suites on pushes to `main` and pull requests targeting `main`. The workflow uses Python 3.11.
 
-The PR #7 GitHub Actions run for commit `8010703a4d0d9ba2c07d09179c28865a789af197` on December 26, 2026 completed successfully:
+The latest pre-fix PR #7 GitHub Actions run for commit `65f97ed45d9bfe7fcd56cb2306a9423e145cec94` on December 26, 2026 completed successfully ([workflow run #51918870737](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51918870737)). The run validates the offline suites at that commit; new code changes require a fresh run.
 
 | Test suite | Total | Passed | Skipped | Failed |
 |---|---:|---:|---:|---:|
