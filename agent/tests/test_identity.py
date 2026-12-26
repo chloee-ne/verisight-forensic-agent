@@ -114,7 +114,7 @@ class OIDCTokenVerificationTests(unittest.TestCase):
 
     def test_expired_token_fails(self):
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        claims = dict(self.claims, exp=int(time.time()) - 30)
+        claims = dict(self.claims, iat=int(time.time()) - 1200, exp=int(time.time()) - 300)
         token, jwks = make_rsa_token(key, claims)
         with self.assertRaisesRegex(IdentityError, "expired"):
             self.verify(token, jwks)
