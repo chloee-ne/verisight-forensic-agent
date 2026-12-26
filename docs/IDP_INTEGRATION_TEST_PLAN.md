@@ -86,7 +86,7 @@ Record every result in docs/templates/IDP_TEST_RESULTS.csv. A test passes only w
 
 ### MFA acceptance
 
-The identity provider must enforce MFA for every member of the VeriSight application group, including administrators and emergency accounts. Test both a user with an enrolled factor and an account without an enrolled/allowed factor. Preserve IdP sign-in logs showing the actual authentication requirement and result. If the organization requires a specific assurance level, add application-side acr/amr allow-list enforcement and negative tests before production; do not infer MFA from a successful login alone.
+The identity provider must enforce MFA for every member of the VeriSight application group, including administrators and emergency accounts. Test both a user with an enrolled factor and an account without an enrolled/allowed factor. Preserve IdP sign-in logs showing the actual authentication requirement and result. If the organization requires a specific assurance level, set the application-side acr/amr allow-list to the exact IdP-signed values and pass the negative tests before production; do not infer MFA from a successful login alone.
 
 ### Revocation acceptance
 
