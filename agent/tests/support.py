@@ -171,6 +171,10 @@ def make_root() -> tuple[Path, tempfile.TemporaryDirectory]:
     (root / "case").mkdir()
     os.environ["CASE_DIR"] = str(root / "case")
     os.environ["EXTERNAL_DATA_PROCESSING_AUTHORIZED"] = "on"
+    # Fake-model tests run in isolated temporary directories and explicitly bypass
+    # the production approval layer; production defaults to requiring a signature.
+    os.environ["CASE_APPROVAL_REQUIRED"] = "off"
+    os.environ["CASE_ID"] = "isolated-test-case"
     (root / "case/objective.md").write_text(
         "Did the vendor know the system was not ready, and say it was?"
     )
