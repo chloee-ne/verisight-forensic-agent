@@ -17,7 +17,7 @@ Every event is uploaded with:
 - Object Lock mode `COMPLIANCE`.
 - A retain-until date calculated from the S3 object creation time and the configured retention duration.
 - SSE-KMS using the configured full customer-managed KMS key ARN.
-- S3 conditional create (`If-None-Match: *`) so an existing event key cannot silently receive a new current version.
+- S3 conditional create (`If-None-Match: *`) so an existing event key cannot silently receive a new current version; the bucket policy rejects audit-prefix PUTs that omit this header.
 - A deterministic sequence key and event-hash metadata for reconciliation.
 
 The application checks the expected owner and actual AWS region, bucket Versioning, Object Lock and a default COMPLIANCE retention period exactly matching the configured number of days. On opening a case it inventories object versions and delete markers, then verifies every expected remote version's content, hash metadata, COMPLIANCE mode, retention date and KMS key. Remote verification fails closed if an unexpected version, duplicate sequence, delete marker, missing object or mismatched content is found.
