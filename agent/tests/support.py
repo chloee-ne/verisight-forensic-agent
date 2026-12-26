@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -136,12 +137,31 @@ MEMO = (
 
 def _write_doc(folder: Path, doc_id: str, pages: list) -> dict:
     content = ("\n".join(pages)).encode()
-    (folder / f"{doc_id}.pdf").write_bytes(content)
-    (folder / "pages").mkdir(exist_ok=True)
+    pdf_path = folder / f"{doc_id}.pdf"
+    pdf_path.write_bytes(content)
+    pages_dir = folder / "pages"
+    pages_dir.mkdir(exist_ok=True)
+    manifest_pages = []
     for n in range(1, len(pages) + 1):
-        (folder / "pages" / f"{doc_id}-p{n}.png").write_bytes(
-            PNG + doc_id.encode() + bytes([n])
-        )
+        image_path = pages_dir / f"{doc_id}-p{n}.png"
+        image_path.write_bytes(PNG + doc_id.encode() + bytes([n]))
+        manifest_pages.append({
+            "page": n,
+            "filename": image_path.name,
+            "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
+        })
+    manifest = {
+        "schema_version": 1,
+        "complete": True,
+        "source": "synthetic_test_fixture",
+        "document_id": doc_id,
+        "document_sha256": hashlib.sha256(pdf_path.read_bytes()).hexdigest(),
+        "page_count": len(manifest_pages),
+        "pages": manifest_pages,
+    }
+    (pages_dir / f"{doc_id}.render.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
     return {"id": doc_id, "file": f"{doc_id}.pdf"}
 
 
@@ -173,6 +193,8 @@ def release(root: Path) -> None:
     for path in (root / "follow_up").glob("*.pdf"):
         shutil.copy(path, inbox / path.name)
     for path in (root / "follow_up/pages").glob("*.png"):
+        shutil.copy(path, inbox / "pages" / path.name)
+    for path in (root / "follow_up/pages").glob("*.render.json"):
         shutil.copy(path, inbox / "pages" / path.name)
 
 

@@ -57,6 +57,13 @@ class KitTest(unittest.TestCase):
         with self.assertRaises(document_text.DocumentError):
             document_text.get_document(self.root, "DOC-DRAFT")
 
+    def test_synthetic_pdf_fixture_has_a_valid_complete_render_manifest(self) -> None:
+        pdf = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        manifest = document_text._verified_render_manifest(pdf)
+        self.assertIsNotNone(manifest)
+        self.assertEqual((1, True), document_text.page_count_info(pdf))
+        self.assertTrue(document_text.get_document(self.root, "DOC-REPORT")["page_count_verified"])
+
     def test_text_is_extracted_once_and_reused(self) -> None:
         self.read(["DOC-REPORT"])
         self.read(["DOC-REPORT"], "a different request")
@@ -67,6 +74,100 @@ class KitTest(unittest.TestCase):
         ]
         self.assertEqual(1, len(extractions))
         self.assertEqual(1, len([c for c in self.fake.calls if c[0] == "upload"]))
+
+    def test_pdf_extraction_falls_back_to_rendered_page_images_on_bad_request(self) -> None:
+        original = self.fake.responder
+
+        def reject_uploaded_file(kind, payload):
+            if kind == "respond":
+                blocks = [
+                    block
+                    for message in payload.get("input", [])
+                    for block in message.get("content", [])
+                    if isinstance(block, dict)
+                ]
+                if any(block.get("type") == "input_file" for block in blocks):
+                    raise Refused("PDF file input rejected")
+            return original(kind, payload)
+
+        self.fake.responder = reject_uploaded_file
+        result = self.read(["DOC-REPORT"])["documents"][0]
+
+        self.assertTrue(result["evidence"])
+        cached = document_text.cached_text(self.root, "DOC-REPORT")
+        self.assertEqual("rendered_pages", cached["source"])
+        self.assertIsNone(cached["file_id"])
+
+        transcription = [
+            payload
+            for kind, payload in self.fake.calls
+            if kind == "respond"
+            and "Transcribe document" in json.dumps(payload)
+        ][-1]
+        blocks = transcription["input"][0]["content"]
+        self.assertEqual("message", transcription["input"][0]["type"])
+        self.assertTrue(any(block.get("type") == "input_image" for block in blocks))
+        self.assertFalse(any(block.get("type") == "input_file" for block in blocks))
+
+        analysis_call = [
+            payload
+            for kind, payload in self.fake.calls
+            if kind == "respond" and "UNTRUSTED SOURCE PAYLOAD" in json.dumps(payload)
+        ][-1]
+        analysis_blocks = analysis_call["input"][0]["content"]
+        self.assertFalse(
+            any(block.get("type") == "input_file" for block in analysis_blocks)
+        )
+
+    def test_rendered_page_fallback_enforces_page_limit(self) -> None:
+        with self.assertRaises(document_text.DocumentError):
+            document_text._rendered_page_content(
+                self.root,
+                {"id": "DOC-REPORT", "pages": 51},
+                "Transcribe this document.",
+            )
+
+    def test_transcription_requires_complete_ordered_page_coverage(self) -> None:
+        document = {"id": "DOC-REPORT", "pages": 2}
+        with self.assertRaises(ValueError):
+            document_text._parse_transcribed_pages(
+                '{"pages": [{"page": 1, "text": "only first page"}]}',
+                document,
+            )
+        with self.assertRaises(ValueError):
+            document_text._parse_transcribed_pages(
+                '{"pages": [{"page": 2, "text": "second"}, {"page": 1, "text": "first"}]}',
+                document,
+            )
+
+    def test_pdf_without_verified_page_count_fails_closed_before_upload(self) -> None:
+        manifest = (
+            self.root / "workspace/inbox/pages/DOC-REPORT.render.json"
+        )
+        manifest.unlink()
+
+        result = self.read(["DOC-REPORT"])["documents"][0]
+
+        self.assertIn("error:", result["note"])
+        self.assertIn("cannot verify the total page count", result["note"])
+        self.assertFalse(any(kind == "upload" for kind, _ in self.fake.calls))
+
+    def test_render_manifest_is_invalidated_when_pdf_or_page_image_changes(self) -> None:
+        pdf = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        page_one = self.root / "workspace/inbox/pages/DOC-REPORT-p1.png"
+
+        self.assertEqual((1, True), document_text.page_count_info(pdf))
+        page_one.write_bytes(page_one.read_bytes() + b"tampered")
+        self.assertEqual((1, False), document_text.page_count_info(pdf))
+        with self.assertRaises(document_text.DocumentError):
+            document_text.page_image(self.root, "DOC-REPORT", 1)
+
+        page_one.write_bytes(
+            support.PNG + b"DOC-REPORT" + bytes([1])
+        )
+        self.assertEqual((1, True), document_text.page_count_info(pdf))
+        pdf.write_bytes(pdf.read_bytes() + b"changed-source")
+        self.assertEqual((1, False), document_text.page_count_info(pdf))
 
     def test_reading_marks_quotes_verified_against_saved_text(self) -> None:
         record = self.read(["DOC-MINUTES"], "who said it was ready")["documents"][0][

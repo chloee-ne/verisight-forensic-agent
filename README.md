@@ -35,7 +35,7 @@ VeriSight is designed to support human-led investigations, not replace professio
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.11+
 - Git
 - Bash-compatible terminal (Git Bash on Windows, or Terminal on macOS/Linux)
 - Meta Model API key
@@ -185,6 +185,22 @@ and evidence-request / memo status.
 - The memo was not submitted, and two evidence requests are recorded.
 
 This is an illustrative prototype output, not a certified forensic opinion or a legal conclusion. Findings require independent human review.
+
+## Citation-Traceability Benchmark
+
+An offline deterministic citation benchmark lives in `agent/benchmark/`. It checks whether a citation points to an existing, non-privileged document page and whether the quoted text appears on that page. It measures traceability only; it does not establish semantic support, authenticity, OCR correctness, or legal/forensic accuracy.
+
+Run from the `agent/` directory:
+
+```bash
+.venv/Scripts/python.exe -m benchmark.evaluate benchmark/sample_case.json
+.venv/Scripts/python.exe -m benchmark.evaluate_claim_support benchmark/claim_support_sample.json
+.venv/Scripts/python.exe -m unittest tests.test_benchmark tests.test_claim_support_benchmark -v
+```
+
+On macOS/Linux, replace `.venv/Scripts/python.exe` with `.venv/bin/python`. The bundled examples are synthetic. The claim-support evaluator measures agreement with supplied reference labels only; it is not an evaluation of live-model performance. Never combine benchmark outputs into a single forensic-accuracy score.
+
+See [the benchmark guide](agent/benchmark/README.md) for the input schema, metrics, annotation protocol, and limitations.
 
 ## Testing & Validation
 
