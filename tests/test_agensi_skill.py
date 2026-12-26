@@ -1,72 +1,88 @@
-"""Regression checks for the marketplace-oriented Agensi Skill package."""
-
 from __future__ import annotations
 
-import importlib.util
-import re
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+
+from scripts.build_verisight_skill_zip import EXPECTED_FILES, build_skill_zip
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_DIR = ROOT / "integrations" / "agensi"
-SKILL_FILE = SKILL_DIR / "SKILL.md"
 CALCULATOR = SKILL_DIR / "scripts" / "calculate_exposure.py"
 
 
-class AgensiSkillPackageTest(unittest.TestCase):
-    def test_skill_has_valid_minimal_front_matter(self) -> None:
-        content = SKILL_FILE.read_text(encoding="utf-8")
+class AgensiSkillPackageTests(unittest.TestCase):
+    def test_required_frontmatter_preserves_skill_name(self) -> None:
+        content = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         self.assertTrue(content.startswith("---\n"))
-        parts = content.split("---", 2)
-        self.assertEqual(3, len(parts))
-        front_matter = parts[1]
+        frontmatter = content.split("---\n", 2)[1]
+        self.assertIn("name: verisight-case-evidence-review", frontmatter)
+        self.assertIn("description:", frontmatter)
 
-        name = re.search(r"^name:\s*([a-z0-9-]+)\s*$", front_matter, re.MULTILINE)
-        description = re.search(
-            r"^description:\s*(.+)$", front_matter, re.MULTILINE
-        )
-        self.assertIsNotNone(name)
-        self.assertIsNotNone(description)
-        self.assertEqual("verisight-case-evidence-review", name.group(1))
-        self.assertGreater(len(description.group(1).strip()), 30)
+    def test_standard_package_files_exist(self) -> None:
+        for relative in EXPECTED_FILES:
+            with self.subTest(path=relative):
+                self.assertTrue((SKILL_DIR / relative).is_file())
+        self.assertTrue((SKILL_DIR / "README.md").is_file())
 
-    def test_all_referenced_package_files_exist(self) -> None:
-        required = [
-            SKILL_FILE,
-            SKILL_DIR / "README.md",
-            SKILL_DIR / "references" / "evidence-methodology.md",
-            SKILL_DIR / "templates" / "evidence-ledger.md",
-            SKILL_DIR / "templates" / "investigation-checklist.md",
-            SKILL_DIR / "templates" / "investigation-memo.md",
-            CALCULATOR,
-        ]
-        for path in required:
-            with self.subTest(path=str(path.relative_to(ROOT))):
-                self.assertTrue(path.is_file(), f"Missing package file: {path}")
-
-    def test_skill_states_its_non_legal_advice_boundaries(self) -> None:
-        content = SKILL_FILE.read_text(encoding="utf-8").lower()
-        self.assertIn("not for legal advice", content)
-        self.assertIn("do not decide liability", content)
+    def test_skill_has_human_review_and_safety_boundaries(self) -> None:
+        content = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").lower()
+        self.assertIn("not a legal opinion", content)
         self.assertIn("human", content)
         self.assertIn("signature", content)
+        self.assertIn("privileged", content)
 
-    def test_exposure_calculator_arithmetic_and_negative_inputs(self) -> None:
-        spec = importlib.util.spec_from_file_location(
-            "agensi_exposure_calculator", CALCULATOR
+    def test_zip_is_flat_and_contains_only_the_eight_package_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "verisight-skill.zip"
+            self.assertEqual(output, build_skill_zip(ROOT, output))
+            with zipfile.ZipFile(output) as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertEqual(set(EXPECTED_FILES), set(archive.namelist()))
+                self.assertIn(
+                    "name: verisight-case-evidence-review",
+                    archive.read("SKILL.md").decode("utf-8"),
+                )
+                self.assertNotIn("README.md", archive.namelist())
+
+    def run_calculator(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(CALCULATOR), *args],
+            capture_output=True,
+            check=False,
+            text=True,
         )
-        self.assertIsNotNone(spec)
-        self.assertIsNotNone(spec.loader)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
 
-        self.assertEqual(75.0, module.calculate(100.0, 75.0))
-        self.assertEqual(40.0, module.calculate(40.0, 75.0))
-        self.assertEqual(0.0, module.calculate(0.0, 75.0))
-        with self.assertRaises(ValueError):
-            module.calculate(-1.0, 75.0)
-        with self.assertRaises(ValueError):
-            module.calculate(100.0, -1.0)
+    def test_claim_above_cap_returns_delta_and_multiple(self) -> None:
+        result = self.run_calculator(
+            "--cap", "4187500", "--claim", "9127500", "--currency", "USD"
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual("4940000.00", data["outputs"]["amount_above_cap"])
+        self.assertEqual("2.18", data["outputs"]["claim_to_cap_multiple"])
+
+    def test_claim_below_cap_has_no_amount_above_cap(self) -> None:
+        result = self.run_calculator("--cap", "100", "--claim", "75")
+        self.assertEqual(0, result.returncode, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual("-25.00", data["outputs"]["claim_minus_cap"])
+        self.assertEqual("0.00", data["outputs"]["amount_above_cap"])
+
+    def test_zero_cap_is_handled_without_division_error(self) -> None:
+        result = self.run_calculator("--cap", "0", "--claim", "25")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIsNone(json.loads(result.stdout)["outputs"]["claim_to_cap_multiple"])
+
+    def test_negative_amount_is_rejected(self) -> None:
+        result = self.run_calculator("--cap", "-1", "--claim", "20")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("cannot be negative", result.stderr)
 
 
 if __name__ == "__main__":

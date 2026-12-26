@@ -217,11 +217,32 @@ Automated tests do not validate live model accuracy, legal conclusions, signatur
 
 ## Agensi Skill Integration
 
-An experimental marketplace-oriented Skill adaptation is maintained under [`integrations/agensi/`](integrations/agensi/). It contains `SKILL.md`, evidence-review guidance, memo/checklist templates, and a small dependency-free arithmetic helper.
+The canonical marketplace-oriented Skill source is maintained under
+[`integrations/agensi/`](integrations/agensi/). It is intentionally separate
+from the full VeriSight Python application. Its distributable package contains
+a root-level `SKILL.md`, three evidence/investigation references, three
+Markdown templates, and a standalone Python-standard-library exposure
+calculator.
 
-This adaptation is **not feature-equivalent to the full VeriSight Python application**. It does not automatically provide the application's Meta Muse Spark / SAM 3.1 multimodal pipeline, case-management state, or complete verification system. Compatibility and execution behavior must be tested in each target agent platform before marketplace publication.
+The Skill guides an authorized AI agent through document inventory, issue
+checklists, evidence ledgers, chronology and contradiction analysis, missing
+evidence requests, financial arithmetic, and draft memo preparation. It does
+not include the full agent loop, persistent case-management system, document
+transcription pipeline, Meta API client, or application verification engine.
+The buyer's agent must have authorized document-reading and MCP/tool access.
 
-The Skill is for organizing authorized materials and drafting work for human review. It is not legal advice, a signature-authentication service, or a substitute for a qualified professional. Do not provide privileged, confidential, personal, or regulated information to third-party services without authorization and appropriate safeguards.
+Build and test it from the repository root:
+
+```bash
+python scripts/build_verisight_skill_zip.py
+python -m unittest tests.test_agensi_skill -v
+```
+
+The default ZIP is `dist/verisight-skill.zip`. The builder includes only the
+eight package files and places `SKILL.md` at the archive root. See the
+[release-readiness checklist](docs/AGENSI_SKILL_RELEASE_CHECKLIST.md) before
+marketplace submission or any use with client material. The Skill is not legal
+advice or a certified forensic product; qualified human review is required.
 
 ## Important Limitations
 

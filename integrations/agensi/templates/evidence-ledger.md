@@ -1,29 +1,40 @@
-# Evidence Ledger
+# Evidence ledger
 
-Matter / Case ID: [CASE-ID]  
-Prepared on: [DATE]  
-Prepared by: [REVIEWER]  
-Scope: [REVIEW QUESTION]
+**Matter / project:** [Matter name or ID]  
+**Prepared for:** [Authorized reviewer]  
+**Prepared on:** [YYYY-MM-DD]  
+**Scope / date range:** [Scope]  
+**Handling classification:** [Public / Confidential / Restricted / Privilege review pending]
 
-| Evidence ID | Source ID | Page / locator | Quotation or faithful summary | Proposition | Direction | Extraction quality | Limitations / follow-up |
+> Keep privileged or restricted material out of this general ledger unless a qualified reviewer authorizes its inclusion. Maintain any restricted index separately.
+
+## Source inventory
+
+| Document ID | File name / title | Type | Author / sender | Recipient(s) | Document date | Reporting / event period | Version / status | Pages | Relevance / handling |
+|---|---|---|---|---|---|---|---|---:|---|
+| [ID] | [Title] | [Email / contract / report] | [Name] | [Name(s)] | [Date] | [Period] | [Final / draft / unknown] | [#] | [Relevant / restricted / unreadable + reason] |
+
+## Evidence entries
+
+| Evidence ID | Checklist item | Document ID | Page / section | Exact quotation or field | Source date | Event / reporting date | Source character | What it directly establishes | Interpretation (separate) | Limitation / counterevidence | Reviewer status |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-001 | [Item] | [ID] | [Page] | > [Exact wording] | [Date] | [Date/period] | [Primary / assertion / summary / inference] | [Neutral proposition] | [Carefully qualified interpretation] | [What remains unknown] | [Unreviewed / accepted / disputed] |
+
+## Contradiction and qualification register
+
+| Issue ID | Checklist item | Source A / citation | Source B / citation | Exact difference | Possible explanation (not a finding) | Evidence needed to resolve | Status |
 |---|---|---|---|---|---|---|---|
-| E-001 | DOC-001 | p. [ ] | [ ] | [ ] | Supports / Undermines / Contextual / Unclear | High / Medium / Low / Unavailable | [ ] |
+| C-001 | [Item] | [ID, p.#] | [ID, p.#] | [Difference] | [Potential scope/date/version difference] | [Specific source] | [Open / resolved / escalated] |
 
-## Proposition matrix
+## Evidence requests
 
-| Proposition ID | Neutral proposition | Supporting evidence | Contrary evidence | Missing information | Alternative explanations |
-|---|---|---|---|---|---|
-| P-001 | [ ] | [E-...] | [E-...] | [ ] | [ ] |
-
-## Source register
-
-| Source ID | Filename / title | Type | Author / sender | Document date | Pages | Extraction limitations |
-|---|---|---|---|---|---:|---|
-| DOC-001 | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| Request ID | Checklist item | Exact record requested | Date range / custodian | Why it matters | Person responsible | Status / response |
+|---|---|---|---|---|---|---|
+| R-001 | [Item] | [Specific primary record] | [Range / custodian] | [Gap it resolves] | [Name] | [Pending / released / unavailable] |
 
 ## Review notes
 
-- Unverified statements:
-- Conflicting versions:
-- Missing or illegible pages:
-- Items requiring expert or counsel review:
+- **Documents not reviewed:** [List and reason]
+- **Privileged/restricted exclusions:** [Restricted reference only; do not reproduce protected content]
+- **Known transcription/OCR limits:** [Details]
+- **Outstanding reviewer decisions:** [List]
