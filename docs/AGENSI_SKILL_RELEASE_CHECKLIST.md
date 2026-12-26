@@ -1,55 +1,56 @@
 # VeriSight Agensi Skill — release-readiness notes
 
 **Audit date:** 2026-12-26  
-**Canonical source package:** `integrations/agensi/`  
-**Marketplace ZIP:** `dist/verisight-skill.zip`
+**Canonical source package:** integrations/agensi/  
+**Marketplace ZIP:** dist/verisight-skill.zip
 
 ## What this deliverable is
 
-This is a portable, instruction-led evidence-review Skill with text references,
-Markdown templates, and one dependency-free arithmetic script. It is separate
-from the full VeriSight Python application.
+This is a portable, instruction-led evidence-review Skill with text references, Markdown templates, and one dependency-free arithmetic script. It is separate from the full VeriSight Python application.
 
-The Skill package does **not** contain the agent loop, case-management database,
-document transcription pipeline, Meta API client, verification engine, web UI,
-or the full application's persistent run state. It is not a one-for-one
-replacement for the VeriSight application and must not be marketed as a complete
-forensic platform or autonomous case-management system.
+The Skill package does **not** contain the agent loop, case-management database, document transcription pipeline, Meta API client, verification engine, web UI, or the full application's persistent run state. It is not a one-for-one replacement for the VeriSight application and must not be marketed as a complete forensic platform or autonomous case-management system.
 
-## Agensi packaging requirements checked against public documentation
+## Current Agensi package requirements
 
-Checked on 2026-12-26:
+Checked against the public documentation on 2026-12-26:
 
-- A ZIP submission needs a `SKILL.md` with non-empty `name` and `description` frontmatter.
-- References and templates are text files; the ZIP places `SKILL.md` at its root.
-- PDF/image files inside a Skill package are not served as readable document content; do not rely on embedded evidence files.
-- Scripts execute independently in temporary environments and cannot read sibling files from the ZIP.
-- Do not bundle virtual environments, dependency folders, or credentials.
-- Marketplace tools are configured through the platform's tool flow; scripts in this package do not call MCP tools directly.
-- Local tests do not guarantee marketplace approval; Agensi performs its own checks/review.
+- Submit a ZIP containing a valid SKILL.md with required frontmatter; each Skill needs a name and description.
+- The package source currently contains one Skill with references, templates, and a standalone arithmetic utility.
+- Agensi serves text content to agents; images and PDFs inside the ZIP are not readable as evidence by the agent.
+- Scripts are written unchanged to temporary files and run independently. They cannot read sibling package files at runtime.
+- Bundled dependency directories and executables are not allowed. The current standalone calculator uses only the Python standard library.
+- Current website upload limits include 50 MB per ZIP and up to 1,000 files; uploads from an agent are limited to 100 files / 5 MB / text only.
+- Test the Skill with a connected agent before submission. Agensi's automated checks and manual approval are separate from repository tests.
 
-Official documentation:
-- https://www.agensi.io/docs/packaging
-- https://www.agensi.io/docs/what-you-can-sell
-- https://www.agensi.io/docs/tools-in-skills
-- https://www.agensi.io/docs/security
-- https://www.agensi.io/docs/how-agents-load-skills
+Official packaging documentation: https://www.agensi.io/docs/packaging
+
+## Current marketplace terms that affect release
+
+Terms reviewed on 2026-12-26. Re-check the live terms immediately before listing; the platform may change them.
+
+- Creator eligibility requires an account and an enabled payout method. Paid listings cannot publish until Stripe Connect or Zoneless/USDC payout setup is complete.
+- A submitted ZIP receives an 8-point security scan and a manual listing review. Agensi describes the automated scan as best-effort; it is not a security certification or a guarantee that a Skill is vulnerability-free.
+- The creator represents that they are the original author or have all rights needed to distribute the Skill, that third-party intellectual property is not infringed, and that the package contains no malicious code.
+- Listings and package text may not direct buyers off Agensi to a website, repository, package/download page, trial/free version, checkout page, or paid alternative. All live listings are distributed through the Agensi agent connection.
+- Creator share is 70% of the net sale price excluding VAT/sales tax; Agensi retains 30%. Refunds under the platform guarantee, chargebacks, or fraud can reverse the creator's share.
+- Creators retain ownership, but listing grants Agensi a non-exclusive worldwide license to display, distribute, and deliver the Skill through its platform and agent connection.
+- Buyers receive a permanent, personal, non-transferable right to use an acquired Skill through their agent; they may not copy, export, redistribute, resell, sublicense, or share it.
+- The Terms state that one-time purchases do not include a right to future updates. Model, external-tool, and third-party service changes can affect future operation.
+- The seller must ensure the description accurately reflects what the files actually do. Paid claims and feature promises also interact with Agensi's money-back guarantee.
+
+Official Terms of Service: https://www.agensi.io/terms  
+Official packaging rules: https://www.agensi.io/docs/packaging
 
 ## Privacy and data handling
 
-Agensi's public privacy materials describe retention and third-party processing
-for different data paths. The connected AI agent/provider may also apply its
-own data terms. Exact retention depends on the service and data type.
+Agensi's public privacy materials describe retention and third-party processing for different data paths. The connected AI agent/provider may also apply its own data terms. Exact retention depends on the service and data type.
 
-Do not upload client case documents, attorney-client communications, attorney
-work product, personal data, or commercially confidential records to Agensi or
-another external tool unless the user/client has authority to disclose them
-and all required contractual, legal, privacy, and security approvals are in
-place. Prefer a controlled environment for restricted matters.
+Do not upload client case documents, attorney-client communications, attorney work product, personal data, or commercially confidential records to Agensi or another external tool unless the user/client has authority to disclose them and all required contractual, legal, privacy, and security approvals are in place. Prefer a controlled environment for restricted matters.
 
 Official materials:
 - https://www.agensi.io/docs/privacy
 - https://www.agensi.io/privacy
+- https://www.agensi.io/docs/security
 
 ## Product positioning
 
@@ -64,59 +65,63 @@ Do not imply that this package:
 - Reads PDFs/images embedded inside its own ZIP.
 - Includes the full VeriSight Python application or its Meta API pipeline.
 
-The Skill requires the buyer's agent to have authorized access to case
-documents and suitable document-reading tools. Its calculator performs
-arithmetic only.
+The Skill requires the buyer's agent to have authorized access to case documents and suitable document-reading tools. Its calculator performs arithmetic only.
 
 ## Release status
 
 | Item | Status | Action before paid listing |
 |---|---|---|
-| `SKILL.md` metadata | Draft complete | Upload a test ZIP and confirm platform parsing |
-| Three references and three templates | Draft complete | Test retrieval in the target agent |
+| SKILL.md metadata | Draft complete | Upload a test ZIP and confirm current platform parsing |
+| References and templates | Draft complete | Test retrieval in at least two supported agent environments |
 | Standalone exposure calculator | Implemented; automated tests provided | Test in each supported runtime |
-| Reproducible ZIP builder and tests | Implemented in repository root | Run root tests and rebuild for each release |
-| No bundled dependencies or binaries | Enforced by package manifest | Keep scan clean on each release |
-| Agensi availability of Meta Muse Spark 1.3 / SAM 3.1 | Not verified | Check live tool catalogue or ask support |
-| Buyer document-reading capability | Agent-dependent | Test PDFs and scans in the target agent |
-| Privacy / privilege workflow | Guidance included | Obtain legal/security review before real client data |
-| Repository LICENSE | Not added | Rights holder must choose licensing/distribution terms |
-| Legacy nested source tree `agent/agent/` | Not removed | Audit imports and history before deletion |
-| Independent human-adjudicated evaluation | Not completed | Build representative test set and annotation protocol |
-| Marketplace name availability and current listing terms | Not verified | Check before submission |
-| Pricing and demand | Not validated | Conduct buyer interviews or a pilot |
+| Reproducible ZIP builder and tests | Implemented in repository root | Run root tests and rebuild a clean ZIP for each release |
+| No bundled dependencies or binaries | Enforced by package manifest | Keep the package scan clean |
+| Agensi marketplace tools and model availability | Not verified for the intended listing | Confirm in live tool catalogue and test the exact tool permissions |
+| Buyer document-reading capability | Agent-dependent | Test PDFs, scans, tables, and long files in the target agent |
+| Privacy / privilege workflow | Guidance and application gates exist | Obtain legal/security review before any real client data |
+| Repository license | No open-source license granted | Rights holder must decide ownership, license, and commercial distribution terms |
+| Legacy nested source tree agent/agent/ | Not removed | Audit imports and history before deleting |
+| Independent human-adjudicated evaluation | Not completed | Complete INDEPENDENT_VALIDATION_PROTOCOL.md |
+| Marketplace name availability and current listing terms | Not verified for a submission | Check name availability and re-read terms at submission |
+| Pricing, buyer demand and support burden | Not validated | Conduct buyer interviews and a controlled pilot |
 
 ## Technical test scope
 
 The package test suite verifies:
 - Required Skill frontmatter and expected source files.
-- Flat ZIP manifest with `SKILL.md` at archive root.
+- Flat ZIP manifest with SKILL.md at archive root.
 - ZIP integrity and omission of repository-only README.
 - Exposure arithmetic, including above-cap, below-cap, zero-cap, and negative-input cases.
 
-GitHub Actions run [#51928020194](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51928020194) completed successfully on commit `04fb9ccb4d955cabcab6d5f2f7df82bb2853f617`: root suite 85 total / 74 passed / 11 skipped, and agent suite 91 total / 80 passed / 11 skipped.
-
-These tests validate package structure, arithmetic, and existing software behavior only. They do not independently validate investigation quality, source authenticity, legal conclusions, or live model performance.
+The offline package tests validate structure and deterministic arithmetic only. They do not independently validate investigation quality, source authenticity, legal conclusions, live model performance, marketplace compatibility, or security.
 
 ## Legal and commercial decisions still required
 
-No repository or package licence has been selected. Do not add an open-source
-licence or claim exclusive ownership until the rights holder reviews authorship,
-contributor history, third-party material, and intended commercial terms. A
-public repository without a licence does not itself grant reuse permission.
+No repository or package licence has been selected. Do not add an open-source licence or claim exclusive ownership until the rights holder reviews authorship, contributor history, third-party material, model/tool terms, and intended commercial terms. A public repository without a licence does not itself grant reuse permission.
 
-Before paid publication, review the marketplace's current terms, creator
-requirements, buyer licence, revenue/payout rules, refunds/chargebacks, and
-rights granted in the uploaded Skill. Confirm the available tools and any
-required agent permissions.
+Before paid publication:
+1. Confirm ownership and the right to grant Agensi the platform license described in its Terms.
+2. Confirm each bundled component, reference, template, logo, image, script, and third-party asset can be redistributed.
+3. Confirm there is no client, hackathon, employer, or partner restriction on publication or monetization.
+4. Decide whether the buyer's non-transferable use license is compatible with the intended commercial product.
+5. Confirm pricing, update/support obligations, refund/chargeback exposure, payout eligibility, and tax handling.
+6. Verify current agent compatibility and marketplace listing-name availability.
+7. Complete the platform's upload, security scan, and manual review. Do not treat the platform's scan as an independent security audit.
 
 ## Suggested acceptance tests before launch
 
 1. Upload the ZIP to a test Skill listing and confirm frontmatter parsing.
 2. Load the Skill in at least two supported agent clients and confirm references/templates can be retrieved.
-3. Test a synthetic matter with primary records, missing evidence, conflicting dates, a restricted item, and an unclear signature page.
+3. Run a synthetic matter with primary records, missing evidence, conflicting dates, a restricted item, and an unclear signature page.
 4. Confirm restricted items are not cited and missing records are not treated as proof of non-occurrence.
 5. Confirm traceable quotations are not confused with semantic claim support.
 6. Confirm calculations are reproducible and not presented as proof of payment or entitlement.
 7. Have qualified reviewers independently adjudicate a representative test set.
 8. Obtain privacy/security approval before using real client material with an external provider.
+
+## Sources reviewed
+
+- Agensi Terms of Service (effective March 2, 2026; last updated December 17, 2026): https://www.agensi.io/terms
+- Agensi Package your skill: https://www.agensi.io/docs/packaging
+- Agensi privacy: https://www.agensi.io/privacy
+- Agensi security: https://www.agensi.io/docs/security

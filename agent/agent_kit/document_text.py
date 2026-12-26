@@ -285,6 +285,7 @@ def purge_local_document_caches(root: Path, document: dict) -> dict:
         "analysis_cache_files_removed": len(analysis_files),
         "rendered_page_files_removed": len(rendered_images) + int(manifest_existed),
         "provider_file_id_recorded": bool(provider_file_id),
+        "provider_file_id": provider_file_id if isinstance(provider_file_id, str) else None,
         "provider_deletion_attempted": False,
         "provider_retention_review_required": True,
     }
@@ -326,6 +327,48 @@ def _file_id(client: OpenAI, root: Path, document: dict) -> str:
     return file_id
 
 
+def provider_file_id(root: Path, document_id: str) -> str | None:
+    """Return the exact Meta Files API ID recorded for this source PDF, if any."""
+    document = get_document(root, document_id)
+    registry_path = cache(root) / "files.json"
+    if not registry_path.is_file():
+        return None
+    try:
+        with _REGISTRY_LOCK:
+            registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise DocumentError("provider file registry is unreadable; refusing to guess a file ID") from error
+    if not isinstance(registry, dict):
+        raise DocumentError("provider file registry is invalid; refusing to guess a file ID")
+    value = registry.get(document["sha256"])
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def clear_provider_file_id(
+    root: Path, document_id: str, expected_file_id: str
+) -> bool:
+    """Remove a SHA-256 mapping only when it still points to the deleted provider file."""
+    document = get_document(root, document_id)
+    registry_path = cache(root) / "files.json"
+    if not registry_path.is_file():
+        return False
+
+    with _REGISTRY_LOCK:
+        try:
+            registry = json.loads(registry_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise DocumentError("provider file registry is unreadable; cannot clear deleted ID") from error
+        if not isinstance(registry, dict):
+            raise DocumentError("provider file registry is invalid; cannot clear deleted ID")
+        if registry.get(document["sha256"]) != expected_file_id:
+            return False
+        registry.pop(document["sha256"], None)
+        temporary = registry_path.with_suffix(registry_path.suffix + ".tmp")
+        temporary.write_text(json.dumps(registry, indent=2), encoding="utf-8")
+        temporary.replace(registry_path)
+    return True
+
+
 TRANSCRIPTION_PROMPT_VERSION = "3"
 MAX_RENDERED_FALLBACK_PAGES = 50
 TRANSCRIBE_PROMPT = (
@@ -345,43 +388,105 @@ def _image_data_url(image: Path) -> str:
     return f"data:image/png;base64,{encoded}"
 
 
-def _rendered_page_content(root: Path, document: dict, prompt: str) -> list:
-    """Build a visual fallback request from all rendered PDF pages in page order."""
-    page_count = int(document["pages"])
+def page_batches(
+    total_pages: int, batch_size: int = MAX_RENDERED_FALLBACK_PAGES
+) -> list[tuple[int, int]]:
+    """Return inclusive, contiguous page ranges, never exceeding the per-request limit."""
+    if isinstance(total_pages, bool) or not isinstance(total_pages, int) or total_pages < 1:
+        raise DocumentError("total_pages must be a positive integer")
+    if (
+        isinstance(batch_size, bool)
+        or not isinstance(batch_size, int)
+        or not 1 <= batch_size <= MAX_RENDERED_FALLBACK_PAGES
+    ):
+        raise DocumentError(
+            f"batch_size must be between 1 and {MAX_RENDERED_FALLBACK_PAGES}"
+        )
+    return [
+        (start, min(start + batch_size - 1, total_pages))
+        for start in range(1, total_pages + 1, batch_size)
+    ]
+
+
+def _rendered_page_content(
+    root: Path,
+    document: dict,
+    prompt: str,
+    start_page: int = 1,
+    end_page: int | None = None,
+) -> list:
+    """Build one bounded visual request while preserving original page numbers."""
+    total_pages = int(document["pages"])
+    end_page = min(
+        total_pages,
+        start_page + MAX_RENDERED_FALLBACK_PAGES - 1,
+    ) if end_page is None else end_page
+
+    if total_pages < 1:
+        raise DocumentError(f"{document['id']} has no readable pages")
+    if (
+        isinstance(start_page, bool)
+        or not isinstance(start_page, int)
+        or isinstance(end_page, bool)
+        or not isinstance(end_page, int)
+        or start_page < 1
+        or end_page < start_page
+        or end_page > total_pages
+    ):
+        raise DocumentError(
+            f"invalid fallback page range {start_page}-{end_page} "
+            f"for {document['id']} ({total_pages} pages)"
+        )
+    if end_page - start_page + 1 > MAX_RENDERED_FALLBACK_PAGES:
+        raise DocumentError(
+            f"fallback range {start_page}-{end_page} exceeds "
+            f"{MAX_RENDERED_FALLBACK_PAGES} pages per request"
+        )
+
     if document.get("modality") == "pdf":
         source = root / "workspace/inbox" / document["file"]
         manifest = _verified_render_manifest(source)
-        if manifest is None or len(manifest["pages"]) != page_count:
+        if manifest is None or len(manifest["pages"]) != total_pages:
             raise DocumentError(
                 f"{document['id']} has no valid complete-render manifest; "
                 "re-render the PDF before using visual fallback"
             )
-    if page_count < 1:
-        raise DocumentError(f"{document['id']} has no readable pages")
-    if page_count > MAX_RENDERED_FALLBACK_PAGES:
-        raise DocumentError(
-            f"{document['id']} has {page_count} pages; rendered-page fallback "
-            f"supports at most {MAX_RENDERED_FALLBACK_PAGES} page images per request"
-        )
+        pages_dir = root / "workspace/inbox/pages"
+        page_paths = [
+            pages_dir / f"{document['id']}-p{page}.png"
+            for page in range(start_page, end_page + 1)
+        ]
+    else:
+        if total_pages != 1 or start_page != 1 or end_page != 1:
+            raise DocumentError("non-PDF image fallback supports exactly page 1")
+        image_path = root / "workspace/inbox/pages" / f"{document['id']}-p1.png"
+        if not image_path.is_file():
+            raise DocumentError(f"no page image for {document['id']} page 1")
+        page_paths = [image_path]
 
     content = [{
         "type": "input_text",
         "text": (
             prompt
-            + "\nThe attached images are all pages of the document in ascending page-number "
-            "order. Transcribe every page and preserve the original page number."
+            + f"\nThis batch contains original document pages {start_page} through {end_page}. "
+            "The attached images are in ascending page-number order. Transcribe every "
+            "attached page and preserve its original page number exactly; do not renumber "
+            "the batch starting at 1."
         ),
     }]
-    for page in range(1, page_count + 1):
-        image = page_image(root, document["id"], page)
+    for image_path in page_paths:
         content.append({
             "type": "input_image",
-            "image_url": _image_data_url(image),
+            "image_url": _image_data_url(image_path),
         })
     return content
 
 
-def _parse_transcribed_pages(output: str, document: dict) -> list:
+def _parse_transcribed_pages(
+    output: str,
+    document: dict,
+    expected_pages: list[int] | None = None,
+) -> list:
     try:
         parsed = json.loads(output)
         raw_pages = parsed["pages"]
@@ -394,15 +499,68 @@ def _parse_transcribed_pages(output: str, document: dict) -> list:
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         raise ValueError(f"invalid transcription response: {error}") from error
 
-    expected = list(range(1, int(document["pages"]) + 1))
+    expected = (
+        expected_pages
+        if expected_pages is not None
+        else list(range(1, int(document["pages"]) + 1))
+    )
     actual = [entry["page"] for entry in pages]
     if actual != expected:
         raise ValueError(f"expected page sequence {expected}, got {actual}")
     return pages
 
 
+def _transcribe_rendered_pages(
+    client: OpenAI, root: Path, document: dict, prompt: str
+) -> list[dict]:
+    """Transcribe a complete PDF in bounded batches; never return partial coverage."""
+    total_pages = int(document["pages"])
+    combined: list[dict] = []
+
+    for start_page, end_page in page_batches(total_pages):
+        expected_pages = list(range(start_page, end_page + 1))
+        batch_prompt = (
+            prompt
+            + f"\nProcess only original pages {start_page}-{end_page} in this request. "
+            "Return one JSON page entry for every attached image, using the original "
+            "document page numbers."
+        )
+        last_error = ""
+        for _attempt in range(MAX_ATTEMPTS):
+            attempt_prompt = batch_prompt
+            if last_error:
+                attempt_prompt += f"\nYour previous output was invalid: {last_error}"
+            output = ask(
+                client,
+                _rendered_page_content(
+                    root, document, attempt_prompt, start_page, end_page
+                ),
+            )
+            try:
+                batch_pages = _parse_transcribed_pages(
+                    output, document, expected_pages=expected_pages
+                )
+                break
+            except ValueError as problem:
+                last_error = str(problem)
+        else:
+            raise DocumentError(
+                f"could not extract complete page batch {start_page}-{end_page} "
+                f"from {document['id']}: {last_error}"
+            )
+        combined.extend(batch_pages)
+
+    expected_all = list(range(1, total_pages + 1))
+    actual_all = [entry["page"] for entry in combined]
+    if actual_all != expected_all:
+        raise DocumentError(
+            f"batched transcription for {document['id']} has incomplete or unordered coverage"
+        )
+    return combined
+
+
 def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
-    """Extract once; fall back to rendered images only when a PDF file input is rejected."""
+    """Extract once; use complete, bounded page batches when visual fallback is required."""
     existing = cached_text(root, document_id)
     if existing is not None:
         return existing
@@ -420,6 +578,17 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
     source = "files_api"
     file_id: str | None
 
+    # The provider's PDF visual path is limited to the first 50 page images.
+    # Larger PDFs therefore use our complete, SHA-256-verified render manifest
+    # and sequential <=50-page requests to preserve full-page visual coverage.
+    if (
+        document["modality"] == "pdf"
+        and int(document["pages"]) > MAX_RENDERED_FALLBACK_PAGES
+    ):
+        source = "rendered_pages"
+        pages = _transcribe_rendered_pages(client, root, document, prompt)
+        return _save_text(root, document, pages, source, None)
+
     try:
         file_id = _file_id(client, root, document)
     except openai.BadRequestError:
@@ -428,41 +597,36 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
         file_id = None
         source = "rendered_pages"
 
+    if file_id is None:
+        pages = _transcribe_rendered_pages(client, root, document, prompt)
+        return _save_text(root, document, pages, source, None)
+
     last_error = ""
     for _attempt in range(MAX_ATTEMPTS):
         attempt_prompt = prompt
         if last_error:
             attempt_prompt += f"\nYour previous output was invalid: {last_error}"
 
-        if file_id is None:
+        try:
             output = ask(
                 client,
-                _rendered_page_content(root, document, attempt_prompt),
+                [
+                    {"type": "input_text", "text": attempt_prompt},
+                    {"type": "input_file", "file_id": file_id},
+                ],
             )
-        else:
+        except openai.BadRequestError as error:
+            if document["modality"] != "pdf":
+                raise
+            source = "rendered_pages"
             try:
-                output = ask(
-                    client,
-                    [
-                        {"type": "input_text", "text": attempt_prompt},
-                        {"type": "input_file", "file_id": file_id},
-                    ],
-                )
-            except openai.BadRequestError as error:
-                if document["modality"] != "pdf":
-                    raise
-                source = "rendered_pages"
-                file_id = None
-                try:
-                    output = ask(
-                        client,
-                        _rendered_page_content(root, document, attempt_prompt),
-                    )
-                except (DocumentError, openai.APIError, OSError) as fallback_error:
-                    raise DocumentError(
-                        f"Files API rejected PDF input for {document_id}; "
-                        f"rendered-page fallback failed: {fallback_error}"
-                    ) from fallback_error
+                pages = _transcribe_rendered_pages(client, root, document, prompt)
+                return _save_text(root, document, pages, source, None)
+            except (DocumentError, openai.APIError, OSError) as fallback_error:
+                raise DocumentError(
+                    f"Files API rejected PDF input for {document_id}; "
+                    f"rendered-page batch fallback failed: {fallback_error}"
+                ) from fallback_error
 
         try:
             pages = _parse_transcribed_pages(output, document)
@@ -491,7 +655,8 @@ def _save_text(
         "file_id": file_id,
         "pages": pages,
     }
-    (cache(root) / "text" / f"v{TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json").write_text(
-        json.dumps(record, indent=1)
-    )
+    destination = cache(root) / "text" / f"v{TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+    temporary = destination.with_suffix(destination.suffix + ".tmp")
+    temporary.write_text(json.dumps(record, indent=1), encoding="utf-8")
+    temporary.replace(destination)
     return record

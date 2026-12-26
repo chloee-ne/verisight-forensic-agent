@@ -3,7 +3,9 @@ the start and must keep passing."""
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import threading
 import time
 import unittest
@@ -25,6 +27,37 @@ def call(name: str, args: dict | None = None, call_id: str = "c1") -> dict:
         "arguments": json.dumps(args or {}),
         "call_id": call_id,
     }
+
+
+def _large_pdf_fixture(root, total_pages: int):
+    """Create a synthetic, fully manifested PDF fixture for batch-boundary tests."""
+    source = root / "workspace/inbox/DOC-REPORT.pdf"
+    destination = root / "workspace/inbox/DOC-LARGE.pdf"
+    destination.write_bytes(source.read_bytes() + b"large-batch-fixture")
+    pages_dir = root / "workspace/inbox/pages"
+    pages_dir.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for page in range(1, total_pages + 1):
+        filename = f"DOC-LARGE-p{page}.png"
+        image_path = pages_dir / filename
+        image_path.write_bytes(support.PNG + f"synthetic-page-{page}".encode("ascii"))
+        entries.append({
+            "page": page,
+            "filename": filename,
+            "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
+        })
+    manifest = {
+        "schema_version": 1,
+        "complete": True,
+        "document_id": "DOC-LARGE",
+        "document_sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+        "page_count": total_pages,
+        "pages": entries,
+    }
+    (pages_dir / "DOC-LARGE.render.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
+    return document_text.get_document(root, "DOC-LARGE")
 
 
 class KitTest(unittest.TestCase):
@@ -102,6 +135,74 @@ class KitTest(unittest.TestCase):
         with self.assertRaises(document_text.DocumentError):
             document_text.get_document(self.root, "DOC-DRAFT")
 
+    def test_large_pdf_uses_complete_sequential_batches_and_original_page_numbers(self) -> None:
+        document = _large_pdf_fixture(self.root, 51)
+        self.assertTrue(document["page_count_verified"])
+        prompts = []
+
+        def transcribe(_client, content):
+            prompt = content[0]["text"]
+            prompts.append(prompt)
+            match = re.search(
+                r"original document pages (\d+) through (\d+)", prompt
+            )
+            self.assertIsNotNone(match)
+            start, end = int(match.group(1)), int(match.group(2))
+            return json.dumps({
+                "pages": [
+                    {"page": page, "text": f"synthetic text on page {page}"}
+                    for page in range(start, end + 1)
+                ]
+            })
+
+        with mock.patch.object(document_text, "_file_id", side_effect=AssertionError(
+            "PDFs above 50 pages must use full-page rendered batches, not provider PDF parsing"
+        )), mock.patch.object(document_text, "ask", side_effect=transcribe) as ask:
+            result = document_text.extract_text(self.client, self.root, "DOC-LARGE")
+
+        self.assertEqual("rendered_pages", result["source"])
+        self.assertIsNone(result["file_id"])
+        self.assertEqual(list(range(1, 52)), [entry["page"] for entry in result["pages"]])
+        self.assertEqual(2, ask.call_count)
+        first_images = sum(
+            block["type"] == "input_image"
+            for block in ask.call_args_list[0].args[1]
+        )
+        second_images = sum(
+            block["type"] == "input_image"
+            for block in ask.call_args_list[1].args[1]
+        )
+        self.assertEqual((50, 1), (first_images, second_images))
+        self.assertIn("original document pages 1 through 50", prompts[0])
+        self.assertIn("original document pages 51 through 51", prompts[1])
+
+    def test_incomplete_later_pdf_batch_never_writes_partial_transcript_cache(self) -> None:
+        _large_pdf_fixture(self.root, 51)
+        calls = []
+
+        def transcribe(_client, content):
+            prompt = content[0]["text"]
+            match = re.search(
+                r"original document pages (\d+) through (\d+)", prompt
+            )
+            start, end = int(match.group(1)), int(match.group(2))
+            calls.append((start, end))
+            if start == 51:
+                return json.dumps({"pages": []})
+            return json.dumps({
+                "pages": [
+                    {"page": page, "text": f"synthetic text on page {page}"}
+                    for page in range(start, end + 1)
+                ]
+            })
+
+        with mock.patch.object(document_text, "ask", side_effect=transcribe):
+            with self.assertRaisesRegex(document_text.DocumentError, "complete page batch 51-51"):
+                document_text.extract_text(self.client, self.root, "DOC-LARGE")
+
+        self.assertEqual([(1, 50), (51, 51), (51, 51)], calls)
+        self.assertIsNone(document_text.cached_text(self.root, "DOC-LARGE"))
+
     def test_privileged_flag_purges_local_derivatives_but_records_remote_review_gap(self) -> None:
         self.read(["DOC-REPORT"], "read source for cache purge test")
         case = self.case()
@@ -166,6 +267,71 @@ class KitTest(unittest.TestCase):
             result["provider_deletion_status"],
         )
 
+    def test_provider_upload_must_be_deleted_before_retention_review(self) -> None:
+        self.read(["DOC-REPORT"], "upload fixture for provider deletion review")
+        case = self.case()
+        file_id = document_text.provider_file_id(self.root, "DOC-REPORT")
+        self.assertTrue(file_id)
+        case.file_memo({"findings": []}, "awaiting_signoff")
+        flag = case.flag_privileged("DOC-REPORT", "privilege review")
+        self.assertTrue(flag["provider_file_id_recorded"])
+        self.assertEqual(file_id, flag["provider_file_id"])
+        case.review_privileged(
+            "DOC-REPORT", "confirmed", "Privilege classification confirmed.",
+            "reviewer-delete",
+        )
+        with self.assertRaisesRegex(CaseError, "known Meta Files API uploads are deleted"):
+            case.review_memo(
+                True, "Approval attempt before upload deletion.", "reviewer-delete"
+            )
+
+        with self.assertRaisesRegex(CaseError, "delete it first"):
+            case.review_provider_retention(
+                "DOC-REPORT", "Reviewed retention terms.", "reviewer-delete"
+            )
+
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_requested", "reviewer-delete"
+        )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_failed", "reviewer-delete",
+            "APIError",
+        )
+        with self.assertRaisesRegex(CaseError, "delete it first"):
+            case.review_provider_retention(
+                "DOC-REPORT", "Reviewed retention terms.", "reviewer-delete"
+            )
+
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_requested", "reviewer-delete"
+        )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "deleted_from_files_api", "reviewer-delete"
+        )
+        self.assertTrue(
+            document_text.clear_provider_file_id(self.root, "DOC-REPORT", file_id)
+        )
+        self.assertEqual(
+            "deleted_from_files_api",
+            case.data["flags"][-1]["provider_deletion_status"],
+        )
+        self.assertIsNone(document_text.provider_file_id(self.root, "DOC-REPORT"))
+
+        reviewed = case.review_provider_retention(
+            "DOC-REPORT",
+            "The known Meta Files API upload was deleted. Other inference records, logs, "
+            "backups, and prior requests were not independently verified as erased.",
+            "reviewer-delete",
+        )
+        self.assertTrue(reviewed["remote_file_deleted_from_files_api"])
+        self.assertFalse(reviewed["complete_provider_erasure_proven"])
+        approved = case.review_memo(
+            True,
+            "Known Files API upload deletion and separate provider retention review completed.",
+            "reviewer-delete",
+        )
+        self.assertEqual("approved", approved["status"])
+
     def test_legacy_privileged_flag_reconciles_cache_purge_and_can_be_reviewed(self) -> None:
         self.read(["DOC-REPORT"])
         case = self.case()
@@ -191,13 +357,26 @@ class KitTest(unittest.TestCase):
             "not_attempted_manual_review_required",
             reviewed["provider_deletion_status"],
         )
+        file_id = flag.get("provider_file_id")
+        self.assertTrue(file_id)
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_requested", "reviewer-legacy"
+        )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "deleted_from_files_api", "reviewer-legacy"
+        )
+        self.assertTrue(
+            document_text.clear_provider_file_id(self.root, "DOC-REPORT", file_id)
+        )
         retention = case.review_provider_retention(
             "DOC-REPORT",
-            "Reviewed provider-side retention requirements; no remote deletion is claimed.",
+            "Synthetic test records deletion of the known Files API upload. Other "
+            "provider-side records were not verified as erased.",
             "reviewer-legacy",
         )
         self.assertEqual("reviewed", retention["provider_retention_review"])
-        self.assertFalse(retention["remote_deletion_attempted"])
+        self.assertTrue(retention["remote_file_deleted_from_files_api"])
+        self.assertFalse(retention["complete_provider_erasure_proven"])
 
     def test_privileged_flag_still_blocks_document_when_local_purge_fails(self) -> None:
         self.read(["DOC-REPORT"])
@@ -243,7 +422,7 @@ class KitTest(unittest.TestCase):
             "transcription_cache_files_removed": 0,
             "analysis_cache_files_removed": 0,
             "rendered_page_files_removed": 0,
-            "provider_file_id_recorded": True,
+            "provider_file_id_recorded": False,
             "provider_deletion_attempted": False,
             "provider_retention_review_required": True,
         }
@@ -260,14 +439,33 @@ class KitTest(unittest.TestCase):
             "reviewer-cleanup",
             case.data["audit"][-1]["actor"],
         )
+        file_id = retried.get("provider_file_id")
+        self.assertTrue(file_id)
+        with self.assertRaisesRegex(CaseError, "known Meta Files API uploads are deleted"):
+            case.review_memo(
+                True, "attempt before provider file deletion", "reviewer-cleanup"
+            )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_requested", "reviewer-cleanup"
+        )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "deleted_from_files_api", "reviewer-cleanup"
+        )
+        self.assertTrue(
+            document_text.clear_provider_file_id(self.root, "DOC-REPORT", file_id)
+        )
         with self.assertRaisesRegex(CaseError, "provider-side retention is manually reviewed"):
-            case.review_memo(True, "attempt before provider retention review", "reviewer-cleanup")
+            case.review_memo(
+                True, "attempt before provider retention review", "reviewer-cleanup"
+            )
         retention = case.review_provider_retention(
             "DOC-REPORT",
-            "Reviewed provider retention disposition; no remote deletion was attempted by VeriSight.",
+            "Known Files API upload deleted. Other provider-side records were not "
+            "independently verified as erased.",
             "reviewer-cleanup",
         )
-        self.assertFalse(retention["remote_deletion_attempted"])
+        self.assertTrue(retention["remote_file_deleted_from_files_api"])
+        self.assertFalse(retention["complete_provider_erasure_proven"])
         case.review_memo(True, "approved after local and provider retention review", "reviewer-cleanup")
         self.assertEqual("approved", case.data["memo"]["status"])
 
@@ -307,11 +505,25 @@ class KitTest(unittest.TestCase):
         self.assertEqual("confirmed", decision["decision"])
         self.assertEqual("reviewer-1", decision["reviewer"])
         self.assertTrue(case.flagged("DOC-REPORT"))
-        with self.assertRaisesRegex(CaseError, "provider-side retention is manually reviewed"):
-            case.review_memo(True, "attempt before provider retention review", "reviewer-1")
+        with self.assertRaisesRegex(CaseError, "known Meta Files API uploads are deleted"):
+            case.review_memo(
+                True, "attempt before provider upload deletion", "reviewer-1"
+            )
+        file_id = document_text.provider_file_id(self.root, "DOC-REPORT")
+        self.assertTrue(file_id)
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_requested", "reviewer-1"
+        )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "deleted_from_files_api", "reviewer-1"
+        )
+        self.assertTrue(
+            document_text.clear_provider_file_id(self.root, "DOC-REPORT", file_id)
+        )
         case.review_provider_retention(
             "DOC-REPORT",
-            "Reviewed provider retention; remote deletion is not confirmed.",
+            "Known Files API upload deleted. Other provider-side records were not "
+            "independently verified as erased.",
             "reviewer-1",
         )
         case.review_memo(True, "approved after privilege and retention review", "reviewer-1")
