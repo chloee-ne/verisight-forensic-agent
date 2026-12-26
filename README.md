@@ -63,7 +63,11 @@ Open `.env` and add your Meta Model API key. Verification is enabled by default;
 
 ```env
 MODEL_API_KEY=your_meta_model_api_key_here
-EXTERNAL_DATA_PROCESSING_AUTHORIZED=on
+EXTERNAL_DATA_PROCESSING_AUTHORIZED=off
+CASE_ID=replace-with-a-stable-matter-id
+CASE_APPROVAL_REQUIRED=on
+CASE_APPROVAL_PUBLIC_KEY_FILE=/secure/config/verisight-approver-public.pem
+CASE_APPROVAL_ISSUER=https://your-organization-identity-provider.example
 ```
 
 ### 3. Install Dependencies
@@ -76,7 +80,7 @@ Run the following command from the `agent/` directory:
 
 This command creates the Python virtual environment, installs the required dependencies, initializes the case workspace, and checks API connectivity.
 
-**Data boundary:** verification is enabled by default. `EXTERNAL_DATA_PROCESSING_AUTHORIZED` defaults to `off`; explicitly set it to `on` in `agent/.env` only after confirming authority and approval for external processing of the specific case materials. The `./helper setup` API-key check only checks model availability. Starting/resuming/branching a run or using remote verification sends case content to the configured provider and requires `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on`. Do not enable this until the organization has approved the provider, terms, data location, retention, and disclosure basis for the specific materials.
+**Data boundary:** verification defaults to on; both global external-processing authorization and a signed case-specific approval are required before case content is sent. Keep `EXTERNAL_DATA_PROCESSING_AUTHORIZED=off` until the organization approves the provider, terms, data location, retention, and disclosure basis, then create and obtain a trusted signature for the matter approval described in [CASE_APPROVAL.md](docs/CASE_APPROVAL.md). Only then may the global switch be set to `on`. The `./helper setup` key check only checks model availability.
 
 ## Case-level external processing approval
 
@@ -175,7 +179,7 @@ External processing of case contents defaults to disabled. The operator must exp
 EXTERNAL_DATA_PROCESSING_AUTHORIZED=on
 ```
 
-The API key availability check in `./helper setup` does not upload case documents. Starting/resuming/branching an investigation or running remote verification sends case content to the configured provider. Restart the process after changing configuration. See [VERIFICATION.md](VERIFICATION.md) for the implemented checks and the limits of signature screening.
+The API key availability check in `./helper setup` does not upload case documents. Starting/resuming/branching an investigation or running remote verification sends case content to the configured provider and therefore requires both the global switch and an unexpired signed approval that matches the current matter/document hashes. Restart the process after changing configuration. See [VERIFICATION.md](VERIFICATION.md) for the implemented checks and the limits of signature screening.
 
 ## Generate the Forensic Report
 
