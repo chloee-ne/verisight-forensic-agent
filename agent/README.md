@@ -11,9 +11,9 @@ cp .env.example .env      # add MODEL_API_KEY; CASE_DIR names the case
 ./helper setup            # creates .venv (OpenAI Python SDK), copies the case's documents into the inbox, checks the key
 ```
 
-The agent talks to the Meta Model API with the official OpenAI Python SDK (`base_url=https://api.meta.ai/v1`). `./helper` runs everything with `.venv/bin/python`.
+The agent talks to the Meta Model API with the official OpenAI Python SDK (`base_url=https://api.meta.ai/v1`). `./helper` selects `.venv/Scripts/python.exe` on Windows or `.venv/bin/python` on macOS/Linux.
 
-Documents are read through the Files API, up to 4 at a time in parallel. If the provider rejects a PDF upload or file input, the agent falls back to the document's rendered page images (up to 50 pages per fallback request). The fallback requires the page images to exist under `workspace/inbox/pages/`; `./helper setup` renders missing pages when Poppler's `pdftoppm` is installed.
+Documents are read through the Files API, up to 4 at a time in parallel. If the provider rejects a PDF upload or file input, the agent falls back to the document's rendered page images (up to 50 pages per fallback request). The fallback requires a complete SHA-256-bound render manifest under `workspace/inbox/pages/`. `./helper setup` creates it only after a successful, contiguous full render with Poppler's `pdftoppm`; incomplete or unverified page sets are rejected. A verified `pdfinfo` page count also allows the normal Files API path when local rendering is unavailable.
 
 ## Commands
 
