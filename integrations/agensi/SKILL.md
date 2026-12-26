@@ -16,6 +16,7 @@ Follow these rules throughout:
 3. **No invented access.** Use only documents actually supplied or accessible through tools connected to the current agent and authorized for this task. Discover the actual available tool names and schemas from the MCP/tool inventory. Never invent tool names, tool results, document IDs, page counts, recipients, or file contents.
 4. **Confidentiality first.** Before uploading, forwarding, searching externally, or invoking a third-party tool on case material, confirm the user's authority and the applicable confidentiality, privilege, privacy, and data-processing constraints. Do not send privileged, attorney work-product, personal, financial, or otherwise restricted material to an external service unless the user has explicitly confirmed that this is authorized and permitted. When in doubt, keep analysis local to the approved environment and escalate.
 5. **Human accountability.** Stop and request human input when essential evidence is unavailable, a privilege decision is needed, a signature/reference is uncertain, or a consequential conclusion requires professional judgment.
+6. **Retention honesty.** If restricted material may already have been processed externally, distinguish local cache cleanup from provider-side retention. Require a documented human retention disposition before final sign-off, and never claim external deletion without independently verified confirmation.
 
 ## Inputs to establish
 

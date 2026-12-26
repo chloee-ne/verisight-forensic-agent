@@ -36,6 +36,7 @@ A filename, document ID, logo, typed author name, or visual appearance alone doe
 - Do not quote or cite flagged privileged material in a general memo or external-facing deliverable unless a qualified reviewer explicitly authorizes that treatment.
 - Do not infer privilege solely from a person's job title; flag uncertain cases for review.
 - Do not send restricted content to third-party tools or model providers without confirmed authority and approval.
+- If restricted content may already have been sent, preserve an accurate disclosure/processing record, remove local derived copies where authorized, and obtain a separate human review of provider-side retention. Local cache cleanup is not remote deletion; do not claim erasure without verified provider evidence.
 - Keep the privilege decision and any reviewer instruction in a restricted note, not the general evidence ledger.
 
 ## 5. Communications

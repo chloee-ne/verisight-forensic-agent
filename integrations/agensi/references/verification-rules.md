@@ -56,6 +56,7 @@ Before drafting or submitting:
 - Every `proven` item has one or more citations that pass traceability and claim-support review.
 - Important counterevidence is addressed.
 - Privileged/restricted sources are excluded or handled under explicit reviewer authorization.
+- If restricted content may have been processed externally, a provider-retention disposition is separately documented; this is not a claim that provider-side data was deleted.
 - Financial values are accurately labelled and calculations are reproducible.
 - Signature statements do not overclaim identity or authenticity; any signature-dependent `proven` finding includes a separately documented human confirmation of the reference specimen's provenance and signer attribution.
 - Open evidence requests and missing primary records are listed.
