@@ -203,7 +203,7 @@ def run(ctx: Context, args: dict) -> dict:
     # The displayed values are labelled as arithmetic, never as recoverable damages
     # or a legal determination of liability.
     summary = {
-        "schema_version": 2,
+        "schema_version": 3,
         "run_id": ctx.run_id,
         "calculation_type": "arithmetic_only",
         "currency": "USD",
