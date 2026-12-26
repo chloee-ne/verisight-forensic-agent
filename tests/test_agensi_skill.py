@@ -71,7 +71,12 @@ class AgensiSkillPackageTests(unittest.TestCase):
         self.assertEqual(
             "arithmetic_only_not_independently_verified", data["status"]
         )
-        self.assertIn("not a determination of legal exposure", data["interpretation_limits"][0].lower())
+        self.assertTrue(
+            any(
+                "not a determination of legal exposure" in line.lower()
+                for line in data["interpretation_limits"]
+            )
+        )
 
     def test_claim_below_cap_has_no_amount_above_cap(self) -> None:
         result = self.run_calculator("--cap", "100", "--claim", "75")
