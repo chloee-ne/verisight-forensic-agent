@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/skill-package.yml"
       - "integrations/agensi/**"
       - "scripts/build_verisight_skill_zip.py"
       - "tests/test_agensi_skill.py"
