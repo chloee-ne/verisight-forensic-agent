@@ -509,11 +509,10 @@ class AuditJournal:
         self.lock_path = self.directory / f"{run_id}.lock"
         self.hmac_required = _enabled(os.environ.get("AUDIT_LOG_HMAC_REQUIRED", "off"))
         self.remote_required = _enabled(os.environ.get("AUDIT_REMOTE_REQUIRED", "off"))
-        self.remote_sink = (
-            S3ObjectLockSink.from_environment(run_id)
-            if self.remote_required
-            else None
-        )
+        if self.remote_required and not self.hmac_required:
+            raise AuditIntegrityError(
+                "AUDIT_REMOTE_REQUIRED is on; AUDIT_LOG_HMAC_REQUIRED must also be on"
+            )
         raw_key = os.environ.get("VERISIGHT_AUDIT_HMAC_KEY", "")
         self.key = raw_key.encode("utf-8") if raw_key else None
         if self.key is not None and len(self.key) < 32:
@@ -525,6 +524,11 @@ class AuditJournal:
                 "AUDIT_LOG_HMAC_REQUIRED is on; inject VERISIGHT_AUDIT_HMAC_KEY "
                 "from an external secret manager before opening a case"
             )
+        self.remote_sink = (
+            S3ObjectLockSink.from_environment(run_id)
+            if self.remote_required
+            else None
+        )
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             os.chmod(self.directory, 0o700)
