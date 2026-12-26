@@ -249,11 +249,31 @@ class S3ObjectLockAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(AuditIntegrityError, "inventory does not match"):
             self.sink.verify_entries([])
 
+    def test_remote_audit_requires_hmac_even_with_valid_secret(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            with patch.dict(
+                os.environ,
+                {
+                    "AUDIT_REMOTE_REQUIRED": "on",
+                    "AUDIT_LOG_HMAC_REQUIRED": "off",
+                    "VERISIGHT_AUDIT_HMAC_KEY": "H" * 48,
+                },
+                clear=True,
+            ):
+                with self.assertRaisesRegex(
+                    AuditIntegrityError, "AUDIT_LOG_HMAC_REQUIRED must also be on"
+                ):
+                    AuditJournal(Path(root), "matter-remote-without-hmac")
+
     def test_remote_required_configuration_fails_closed_when_incomplete(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             with patch.dict(
                 os.environ,
-                {"AUDIT_REMOTE_REQUIRED": "on"},
+                {
+                    "AUDIT_REMOTE_REQUIRED": "on",
+                    "AUDIT_LOG_HMAC_REQUIRED": "on",
+                    "VERISIGHT_AUDIT_HMAC_KEY": "H" * 48,
+                },
                 clear=True,
             ):
                 with self.assertRaisesRegex(AuditIntegrityError, "AUDIT_S3_BUCKET"):
