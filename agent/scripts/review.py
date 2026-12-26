@@ -8,6 +8,7 @@
     ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
     ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege designation not supported; re-analysis required"
     ./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Reviewer Name"
+    ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Provider retention disposition reviewed"
 
 A signature-reference confirmation is a human action. Confirm only after independently checking the reference document's provenance and signer attribution.
 Then resume the same run: ./helper run --resume RUN_ID
@@ -39,6 +40,7 @@ def main() -> None:
     group.add_argument("--confirm-privileged", metavar="DOCUMENT_ID")
     group.add_argument("--reject-privileged", metavar="DOCUMENT_ID")
     group.add_argument("--retry-privileged-cleanup", metavar="DOCUMENT_ID")
+    group.add_argument("--review-provider-retention", metavar="DOCUMENT_ID")
     parser.add_argument("--page", type=int, help="Reference page for --review-signature-reference")
     parser.add_argument("--signer", help="Signer attributed to the reference specimen")
     parser.add_argument("--reviewer", help="Human reviewer name or unique reviewer ID")
@@ -80,6 +82,12 @@ def main() -> None:
                 "operator-requested local cache purge retry",
                 args.reviewer,
             )
+        elif args.review_provider_retention:
+            if not args.reviewer or not args.notes:
+                parser.error("--review-provider-retention requires --reviewer and explanatory --notes")
+            result = case.review_provider_retention(
+                args.review_provider_retention, args.notes, args.reviewer
+            )
         elif args.review_signature_reference:
             if args.page is None or not args.signer or not args.decision or not args.reviewer:
                 parser.error(
@@ -110,6 +118,7 @@ def main() -> None:
         or args.confirm_privileged
         or args.reject_privileged
         or args.retry_privileged_cleanup
+        or args.review_provider_retention
     ):
         print(json.dumps(result, indent=2))
     else:
