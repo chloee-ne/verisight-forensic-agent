@@ -88,7 +88,7 @@ class CaseRecord:
         flags |= getattr(os, "O_NOFOLLOW", 0)
         try:
             fd = os.open(tmp, flags, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8", newline="\\n") as stream:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
                 json.dump(
                     self.data,
                     stream,
@@ -96,7 +96,7 @@ class CaseRecord:
                     ensure_ascii=False,
                     allow_nan=False,
                 )
-                stream.write("\\n")
+                stream.write("\n")
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(tmp, self.path)
