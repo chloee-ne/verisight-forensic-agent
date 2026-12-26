@@ -19,6 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from agent_kit import case_approval  # noqa: E402
+from agent_kit.identity import (  # noqa: E402
+    IdentityError,
+    authenticate_interactive,
+    reviewer_auth_required,
+)
 
 
 def _read_request(path: Path) -> dict:
@@ -53,10 +58,10 @@ def main() -> None:
     sign = commands.add_parser("sign", help="sign an approval request with the organization's private key")
     sign.add_argument("--request", type=Path, default=None)
     sign.add_argument("--private-key", type=Path, required=True)
-    sign.add_argument("--approver-sub", required=True, help="stable subject from the organization's identity system")
-    sign.add_argument("--approver-name", required=True)
-    sign.add_argument("--approver-role", required=True)
-    sign.add_argument("--approver-issuer", required=True)
+    sign.add_argument("--approver-sub", help="development-only subject when OIDC is explicitly disabled")
+    sign.add_argument("--approver-name", help="development-only name when OIDC is explicitly disabled")
+    sign.add_argument("--approver-role", help="development-only role when OIDC is explicitly disabled")
+    sign.add_argument("--approver-issuer", help="development-only issuer when OIDC is explicitly disabled")
     sign.add_argument("--valid-days", type=int, default=7)
 
     commands.add_parser("verify", help="verify the current signed approval")
@@ -81,13 +86,46 @@ def main() -> None:
             password = getpass.getpass("Approval private-key passphrase: ").encode("utf-8")
             private_key = case_approval.load_private_key(args.private_key, password=password)
             expiry = (datetime.now(timezone.utc) + timedelta(days=args.valid_days)).isoformat()
+            if reviewer_auth_required():
+                approver = authenticate_interactive(
+                    {"case-admin", "privacy-officer", "legal-counsel"}
+                )
+                configured_issuer = __import__("os").environ.get(
+                    "CASE_APPROVAL_ISSUER", ""
+                ).strip()
+                if approver.issuer != configured_issuer:
+                    raise case_approval.CaseApprovalError(
+                        "authenticated OIDC issuer does not match CASE_APPROVAL_ISSUER"
+                    )
+                approver_role = next(
+                    role for role in ("case-admin", "privacy-officer", "legal-counsel")
+                    if role in approver.roles
+                )
+                approver_fields = {
+                    "approver_sub": approver.subject,
+                    "approver_name": approver.display_name,
+                    "approver_role": approver_role,
+                    "approver_issuer": approver.issuer,
+                }
+            else:
+                if not all((
+                    args.approver_sub, args.approver_name,
+                    args.approver_role, args.approver_issuer,
+                )):
+                    parser.error(
+                        "development signing with REVIEWER_AUTH_REQUIRED=off requires "
+                        "--approver-sub, --approver-name, --approver-role, and --approver-issuer"
+                    )
+                approver_fields = {
+                    "approver_sub": args.approver_sub,
+                    "approver_name": args.approver_name,
+                    "approver_role": args.approver_role,
+                    "approver_issuer": args.approver_issuer,
+                }
             envelope = case_approval.sign_approval_request(
                 value,
                 private_key,
-                approver_sub=args.approver_sub,
-                approver_name=args.approver_name,
-                approver_role=args.approver_role,
-                approver_issuer=args.approver_issuer,
+                **approver_fields,
                 expires_at=expiry,
             )
             destination = case_approval.write_signed_approval(ROOT, envelope)
@@ -108,7 +146,7 @@ def main() -> None:
                 "public_key_file": public_path,
                 "warning": "Store the encrypted private key in an organization-controlled vault. Never commit it.",
             }, indent=2))
-    except case_approval.CaseApprovalError as error:
+    except (case_approval.CaseApprovalError, IdentityError) as error:
         parser.error(str(error))
 
 
