@@ -20,7 +20,7 @@ Every event is uploaded with:
 - S3 conditional create (`If-None-Match: *`) so an existing event key cannot silently receive a new current version.
 - A deterministic sequence key and event-hash metadata for reconciliation.
 
-The application checks that the bucket has Versioning enabled, Object Lock enabled and a default COMPLIANCE retention period exactly matching the configured number of days. On opening a case it inventories object versions and delete markers, then verifies every expected remote version's content, hash metadata, COMPLIANCE mode, retention date and KMS key. Remote verification fails closed if an unexpected version, duplicate sequence, delete marker, missing object or mismatched content is found.
+The application checks the expected owner and actual AWS region, bucket Versioning, Object Lock and a default COMPLIANCE retention period exactly matching the configured number of days. On opening a case it inventories object versions and delete markers, then verifies every expected remote version's content, hash metadata, COMPLIANCE mode, retention date and KMS key. Remote verification fails closed if an unexpected version, duplicate sequence, delete marker, missing object or mismatched content is found.
 
 Remote acknowledgement happens before the local JSONL journal is appended and before the case snapshot is replaced. If S3 is unavailable or rejects the write, the case write stops. If a process crashes after S3 accepts the immutable object but before the local files are updated, the next run detects the remote/local inventory mismatch and requires controlled recovery; it does not invent or discard an event.
 
@@ -32,7 +32,7 @@ Use [infra/aws/audit-bucket.yaml](../infra/aws/audit-bucket.yaml). This creates:
 - A customer-managed KMS key with automatic key rotation.
 - Public-access blocks and bucket-owner-enforced object ownership.
 - Default SSE-KMS encryption.
-- A bucket policy requiring TLS and the configured KMS key, denying object/version deletion and preventing the application writer role from changing bucket security configuration.
+- A bucket policy requiring TLS and the configured KMS key, denying object/version deletion to the application writer role and preventing it from changing bucket security configuration.
 - A separate KMS administrator role and an application writer role.
 
 **Retention is intentionally a required deployment parameter without a template default.** The organization must decide the retention period with legal, records-management, privacy and client-contract owners before deployment. S3 Object Lock COMPLIANCE retention is consequential: a protected object version cannot be deleted or have its retention shortened by an account root user before the retain-until date. Object Lock also requires versioning; once enabled, Object Lock cannot be disabled or versioning suspended. Review the intended bucket lifetime, account ownership, key custody, legal holds and backup/recovery strategy before creating it.
@@ -81,13 +81,13 @@ aws iam put-role-policy \
   --policy-document file://audit-writer-policy.json
 ```
 
-The application policy intentionally grants only bucket configuration/version inventory reads, event-object reads/writes, Object Lock retention on newly written objects, and KMS use through S3. It does not grant object deletion, retention bypass, bucket policy changes, lifecycle changes, versioning changes, KMS key rotation or KMS key deletion.
+The application policy intentionally grants only bucket-location/configuration/version-inventory reads, event-object reads/writes, Object Lock retention on newly written objects, and KMS use through S3. It does not grant object deletion, retention bypass, bucket policy changes, lifecycle changes, versioning changes, KMS key rotation or KMS key deletion.
 
-The S3 bucket policy also explicitly denies object and version deletion. The KMS key policy blocks key disablement and scheduled deletion until a security administrator intentionally changes the key policy through a controlled change. Keep cloud administration and change events monitored by a separate security function.
+The S3 bucket policy explicitly denies object and version deletion to the application writer role; the writer's identity policy also omits those permissions. S3 COMPLIANCE retention prevents deletion of each protected version by any principal, including the account root user, before its retain-until date. After expiry, an authorized records administrator may dispose of data only under the approved retention/privacy policy. The KMS key policy blocks key disablement and scheduled deletion until a security administrator intentionally changes the key policy through a controlled change. Keep cloud administration and change events monitored by a separate security function.
 
 ## 4. Configure VeriSight
 
-Set these variables in the runtime environment or a protected secret/configuration manager. Do not commit real values or cloud credentials.
+Set these variables in the runtime environment or a protected secret/configuration manager. Do not commit real values or cloud credentials. Remote audit mode also requires HMAC to be enabled; the application fails closed if `AUDIT_REMOTE_REQUIRED=on` and `AUDIT_LOG_HMAC_REQUIRED=off`.
 
 ```dotenv
 AUDIT_LOG_HMAC_REQUIRED=on
@@ -103,7 +103,7 @@ AUDIT_S3_RETENTION_DAYS=<RetentionDays-used-at-stack-deployment>
 
 AWS credentials are not accepted from application-specific static key variables. Boto3 uses the standard AWS credential provider chain: prefer an attached EC2/ECS/EKS/Lambda IAM role in production, or an approved IAM Identity Center/assume-role profile for local operations. Set `AWS_PROFILE` only in an approved local development environment. Never commit access keys, session tokens or the HMAC secret.
 
-The runtime checks the bucket owner, region-compatible KMS ARN, Versioning, Object Lock and exact default COMPLIANCE retention when a case is opened. A wrong account, missing permission, wrong KMS key, missing HMAC secret, unavailable S3 endpoint or changed bucket retention configuration blocks the case write.
+The runtime checks the bucket owner, actual bucket region, region-compatible KMS ARN, Versioning, Object Lock and exact default COMPLIANCE retention when a case is opened. A wrong account, missing permission, wrong KMS key, missing HMAC secret, unavailable S3 endpoint or changed bucket retention configuration blocks the case write.
 
 ## 5. Verify an existing case
 
