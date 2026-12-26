@@ -24,7 +24,7 @@ import uuid
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
-from .settings import model, verification_enabled
+from .settings import model, require_external_data_processing_authorized, verification_enabled
 
 if TYPE_CHECKING:
     from openai import OpenAI
@@ -192,6 +192,7 @@ def branch(client: OpenAI, root: Path, run_id: str) -> str:
     from . import tools
 
     root = Path(root)
+    require_external_data_processing_authorized(root, purpose="branch")
     messages = load_progress(root, run_id)["messages"]
     index = next(
         (

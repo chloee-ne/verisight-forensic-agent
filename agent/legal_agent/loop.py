@@ -36,9 +36,13 @@ def tool_output(call_id: str, result: dict) -> dict:
 def drive(
     client: OpenAI, root: Path, run_id: str, messages: list, turn: int, last_turn: int
 ) -> dict:
-    settings.require_external_data_processing_authorized()
     status = "running"
     while status == "running":
+        # Revalidate before every remote turn. A newly added or changed document
+        # invalidates the signed case approval and stops further disclosure.
+        settings.require_external_data_processing_authorized(
+            root, purpose="investigation"
+        )
         turn += 1
         if turn == last_turn:
             messages.append(
@@ -76,7 +80,9 @@ def drive(
 
 
 def run_agent(*, root: Path, client: OpenAI, turns: int = 30) -> dict:
-    settings.require_external_data_processing_authorized()
+    settings.require_external_data_processing_authorized(
+        root, purpose="investigation"
+    )
     objective = (settings.case_dir(root) / "objective.md").read_text()
     run_id = new_run(root, instructions=instructions(), objective=objective)
     return drive(client, root, run_id, [user(objective)], 0, turns)
@@ -87,7 +93,9 @@ def resume_run(*, root: Path, run_id: str, client: OpenAI, turns: int = 15) -> d
     step = resume(root, run_id)
     if step["message"] is None:
         return {"run_id": run_id, "status": step["status"], "note": step["note"]}
-    settings.require_external_data_processing_authorized()
+    settings.require_external_data_processing_authorized(
+        root, purpose="resume"
+    )
     progress = load_progress(root, run_id)
     messages = progress["messages"] + [user(step["message"])]
     return drive(

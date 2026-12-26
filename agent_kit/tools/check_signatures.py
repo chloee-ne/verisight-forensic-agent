@@ -14,6 +14,7 @@ from openai import OpenAI
 from openai.types.responses import Response
 
 from .. import document_text
+from .. import settings
 from ..settings import model, sam_model
 
 if TYPE_CHECKING:
@@ -109,6 +110,11 @@ def run(ctx: Context, args: dict) -> dict:
         int(args.get("reference_page") or 1),
     )
     signer = str(args.get("signer", ""))
+    settings.require_external_data_processing_authorized(
+        ctx.root,
+        purpose="signature_screening",
+        document_ids=[document_id, reference_id],
+    )
     if (reference_id, reference_page) == (document_id, page):
         return {
             "error": "the reference must be a different page; its provenance and signer attribution must be independently verified by a human"

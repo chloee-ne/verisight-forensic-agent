@@ -68,7 +68,24 @@ case "$COMMAND" in
     "$PYTHON" -m legal_agent "$@"
     ;;
   review)
+    load_env
     "$PYTHON" scripts/review.py "$@"
+    ;;
+  approval-request)
+    load_env
+    "$PYTHON" scripts/case_approval.py request "$@"
+    ;;
+  approval-sign)
+    load_env
+    "$PYTHON" scripts/case_approval.py sign "$@"
+    ;;
+  approval-verify)
+    load_env
+    "$PYTHON" scripts/case_approval.py verify
+    ;;
+  approval-keygen)
+    load_env
+    "$PYTHON" scripts/case_approval.py keygen "$@" 
     ;;
   describe)
     load_env
@@ -105,6 +122,10 @@ Usage: ./helper COMMAND
   review RUN_ID --reject-privileged DOC_ID --reviewer NAME --notes "..."
   review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer NAME
   review RUN_ID --review-provider-retention DOC_ID --reviewer NAME --notes "..."
+  approval-request [--purpose PURPOSE]  create an unsigned case-bound approval request
+  approval-sign --private-key PATH --approver-sub SUB --approver-name NAME --approver-role ROLE --approver-issuer ISSUER
+  approval-verify                       verify the signed approval against current case/document hashes
+  approval-keygen --private-key PATH --public-key PATH
   reset [--clear-runs]                   reset the inbox to the case's documents
   describe                               what the agent gets (JSON; used by the console)
 USAGE
