@@ -110,7 +110,7 @@ def ask(client: OpenAI, content: list) -> str:
     """One JSON-mode model call. Returns the output text."""
     response = client.responses.create(
         model=model(),
-        input=[{"role": "user", "content": content}],
+        input=[{"type": "message", "role": "user", "content": content}],
         text={"format": {"type": "json_object"}},
     )
     return cast(Response, response).output_text
