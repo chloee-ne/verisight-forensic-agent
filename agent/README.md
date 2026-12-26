@@ -11,9 +11,13 @@ cp .env.example .env      # add MODEL_API_KEY; CASE_DIR names the case
 ./helper setup            # creates .venv (OpenAI Python SDK), copies the case's documents into the inbox, checks the key
 ```
 
+**Important data boundary:** the API key check during `./helper setup` only checks model availability; it does not transmit the case files. Running, resuming, branching, or externally verifying a case sends case content to the configured model provider and is blocked unless `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on`. Do not enable this for privileged, confidential, personal, or client material until the responsible organization has approved the provider, terms, region, retention, and disclosure basis.
+
 The agent talks to the Meta Model API with the official OpenAI Python SDK (`base_url=https://api.meta.ai/v1`). `./helper` selects `.venv/Scripts/python.exe` on Windows or `.venv/bin/python` on macOS/Linux.
 
-Documents are read through the Files API, up to 4 at a time in parallel. If the provider rejects a PDF upload or file input, the agent falls back to the document's rendered page images (up to 50 pages per fallback request). The fallback requires a complete SHA-256-bound render manifest under `workspace/inbox/pages/`. `./helper setup` creates it only after a successful, contiguous full render with Poppler's `pdftoppm`; incomplete or unverified page sets are rejected. A verified `pdfinfo` page count also allows the normal Files API path when local rendering is unavailable.
+Documents are read through the Files API, up to 4 at a time in parallel. If the provider rejects a PDF upload or file input, the agent falls back to the document's rendered page images (up to 50 pages per fallback request). The `--reviewer` values recorded by the CLI are operator-entered audit labels, not authenticated identities; production requires login, role-based access, and protected audit storage.
+
+The fallback requires a complete SHA-256-bound render manifest under `workspace/inbox/pages/`. `./helper setup` creates it only after a successful, contiguous full render with Poppler's `pdftoppm`; incomplete or unverified page sets are rejected. A verified `pdfinfo` page count also allows the normal Files API path when local rendering is unavailable.
 
 ## Commands
 
@@ -23,7 +27,11 @@ CASE_DIR=../cases/other ./helper setup # work on a different case
 ./helper test [--verification]         # offline tests; never call the live API
 ./helper run --turns 30                # run the agent
 ./helper run --resume RUN_ID --turns 15
-./helper review RUN_ID --approve | --reject --notes "..." | --answer R1 --notes "..."
+./helper review RUN_ID --approve --reviewer "Name" | --reject --reviewer "Name" --notes "..." | --answer R1 --notes "..."
+./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Name" --notes "..."
+./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Name" --notes "..."
+./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Name"
+./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Name" --notes "Retention disposition reviewed"
 ./helper verify RUN_ID --memo | --checklist   # run the verification checks on a finished run
 ./helper branch RUN_ID                 # continue a run from its checklist with verification on
 ./helper reset [--clear-runs]

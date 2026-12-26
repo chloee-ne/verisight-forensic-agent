@@ -22,16 +22,43 @@ A `consistent` verdict means only that the model reported visual similarity in t
 The reference page's provenance and signer attribution must be independently verified. The verification layer records this as a separate human decision; a model cannot set its own reference to confirmed. To record the decision after checking the original source record and a genuine specimen outside the model's visual comparison, run from the `agent/` directory:
 
 ```bash
-./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --notes "Describe the independent provenance check"
+./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --reviewer "Reviewer Name" --notes "Describe the independent provenance check"
 ```
 
-Use `--decision rejected` with explanatory notes if provenance cannot be established. A rejected or pending reference does not support a proven signature finding. A later review can only confirm a specimen after the reviewer has actually verified its provenance; do not use the command as a rubber stamp.
+Use `--decision rejected` with explanatory notes if provenance cannot be established. A rejected or pending reference does not support a proven signature finding. A later review can only confirm a specimen after the reviewer has actually verified its provenance; do not use the command as a rubber stamp. The `--reviewer` value is an operator-entered audit label, not an authenticated identity; production use requires authenticated accounts, role-based access, and protected audit storage.
 
 Even after a reference is human-confirmed, the model's result remains a visual consistency observation, not handwriting authentication. This workflow does not establish the target signer's identity, authority, intent, or document authenticity. Do not describe this tool as handwriting authentication, forgery detection, identity verification, or a certified forensic examination.
 
+## Privilege and data retention
+
+A privilege flag withdraws its recorded facts and attempts to purge local derived transcription, analysis, and rendered-page caches. The original inbox file and prior run/audit conversation excerpts are retained. The provider file registry is preserved for manual review; the agent does not call an unverified remote deletion endpoint. Therefore, a local flag is **not** proof of provider-side deletion or complete erasure. The flag records whether local cache purging completed; if it failed, the document remains excluded but manual local cleanup is required.
+
+Before a pending privilege flag can be approved, a human must explicitly confirm or reject it:
+
+```bash
+./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
+./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Why the designation was rejected"
+```
+
+Rejecting the designation does not restore withdrawn facts. The document must be re-analyzed and new facts recorded. The `--reviewer` value is an operator-entered label, not authenticated identity; production deployments need authenticated reviewer identities and access controls.
+
+Before approving a memo, also record a separate provider-retention disposition when a privilege flag exists. This is an operator's review of what may have been sent and the applicable retention/deletion process; it does not delete data or prove erasure:
+```bash
+./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Describe the provider retention/disposition reviewed; do not claim deletion unless independently verified."
+```
+Memo approval remains blocked until this review is recorded. The recorded status is `reviewed`, not `deleted`; VeriSight does not call a provider deletion API.
+
 ## Other controls
 
-- `flag_privileged` marks confidential or privileged documents; flagged documents cannot be cited and their previously recorded facts are withdrawn.
+- `flag_privileged` marks confidential or privileged documents; flagged documents cannot be cited, their previously recorded facts are withdrawn, and local derived text/analysis/render caches are purged.
+- **A local privilege flag is not remote deletion.** The original inbox source, earlier run/audit conversation excerpts, and provider-side uploads may remain. The provider file registry is retained for an operator's retention review; the agent does not attempt provider-side deletion. Human review is mandatory before memo approval:
+  ```bash
+  ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
+  ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Why the designation was rejected"
+  ./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Reviewer Name"
+  ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Describe retention disposition reviewed; do not claim deletion without verification"
+  ```
+  Rejection removes the active privilege block but does not restore withdrawn facts; the document must be analyzed again and new facts recorded. Memo approval is also blocked until local cleanup succeeds and provider-side retention has a human-recorded disposition. The provider-retention command records that review only; it does not delete remote data or prove erasure.
 - At most three facts are recorded per checklist item and at most three citations are accepted per memo finding.
 - The ground truth is stored outside the agent's working case folder. The agent should not be given direct access to facilitator-only reference data.
 

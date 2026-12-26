@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from agent_kit import settings
+from legal_agent.loop import run_agent
+
+
+class ExternalProcessingAuthorizationTests(unittest.TestCase):
+    def test_external_processing_is_off_by_default(self) -> None:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("EXTERNAL_DATA_PROCESSING_AUTHORIZED", None)
+            self.assertFalse(settings.external_data_processing_authorized())
+
+    def test_run_refuses_before_reading_or_creating_case_state_without_authorization(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.dict(
+                os.environ,
+                {"CASE_DIR": str(root / "case"), "EXTERNAL_DATA_PROCESSING_AUTHORIZED": "off"},
+                clear=False,
+            ):
+                with self.assertRaisesRegex(PermissionError, "External case-data processing is disabled"):
+                    run_agent(root=root, client=SimpleNamespace())
+
+            self.assertFalse((root / "workspace" / "runs").exists())
+            self.assertFalse((root / "workspace" / "case_records").exists())
+
+    def test_verification_defaults_on_and_can_be_explicitly_disabled(self) -> None:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("VERIFICATION", None)
+            self.assertTrue(settings.verification_enabled())
+            os.environ["VERIFICATION"] = "off"
+            self.assertFalse(settings.verification_enabled())
+            os.environ["VERIFICATION"] = "on"
+            self.assertTrue(settings.verification_enabled())
+
+
+if __name__ == "__main__":
+    unittest.main()

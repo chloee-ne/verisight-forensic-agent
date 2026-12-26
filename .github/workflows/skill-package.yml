@@ -1,0 +1,63 @@
+name: Build Agensi Skill package
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "integrations/agensi/**"
+      - "scripts/build_verisight_skill_zip.py"
+      - "tests/test_agensi_skill.py"
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/agensi/**"
+      - "scripts/build_verisight_skill_zip.py"
+      - "tests/test_agensi_skill.py"
+
+permissions:
+  contents: read
+
+jobs:
+  build-skill:
+    name: Validate and package Agensi Skill
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Validate the Skill and calculator
+        run: |
+          python -m unittest tests.test_agensi_skill -v
+      - name: Build the Skill ZIP
+        run: |
+          python scripts/build_verisight_skill_zip.py --output dist/verisight-skill.zip
+      - name: Verify archive manifest
+        run: |
+          python - <<'PY'
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          sys.path.insert(0, ".")
+          from scripts.build_verisight_skill_zip import EXPECTED_FILES
+
+          archive_path = Path("dist/verisight-skill.zip")
+          with zipfile.ZipFile(archive_path) as archive:
+              assert archive.testzip() is None
+              members = set(archive.namelist())
+              assert members == set(EXPECTED_FILES), (members, EXPECTED_FILES)
+              assert "SKILL.md" in members
+              assert not any(name.startswith(("agent/", ".venv/", ".git/")) for name in members)
+          print(f"Verified {archive_path} ({archive_path.stat().st_size} bytes)")
+          PY
+      - name: Upload Skill ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: verisight-agensi-skill
+          path: dist/verisight-skill.zip
+          if-no-files-found: error
+          retention-days: 30

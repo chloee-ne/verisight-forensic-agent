@@ -21,7 +21,23 @@ def sam_model() -> str:
 def verification_enabled() -> bool:
     """VERIFICATION=on: new runs get the verification layer (agent/verification/): the
     checks run at fixed points, three more tools, escalation, and attorney sign-off."""
-    return os.environ.get("VERIFICATION", "off").strip().lower() in _TRUE
+    return os.environ.get("VERIFICATION", "on").strip().lower() in _TRUE
+
+
+def external_data_processing_authorized() -> bool:
+    """True only when an operator explicitly authorizes sending case content externally."""
+    return os.environ.get("EXTERNAL_DATA_PROCESSING_AUTHORIZED", "off").strip().lower() in _TRUE
+
+
+def require_external_data_processing_authorized() -> None:
+    """Stop before sending case content to a remote model unless explicitly authorized."""
+    if not external_data_processing_authorized():
+        raise PermissionError(
+            "External case-data processing is disabled. Review your authority, client "
+            "instructions, confidentiality/privilege status, provider terms, and data "
+            "processing approvals; then set EXTERNAL_DATA_PROCESSING_AUTHORIZED=on in "
+            "agent/.env only if disclosure to the configured external model provider is permitted."
+        )
 
 
 def case_dir(root: Path) -> Path:

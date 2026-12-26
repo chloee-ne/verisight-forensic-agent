@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+from agent_kit import settings
 from agent_kit.client import make_client, MissingKeyError
 
 from .loop import resume_run, run_agent
@@ -18,6 +19,10 @@ def main() -> None:
     parser.add_argument("--turns", type=int, default=30)
     parser.add_argument("--resume", default="")
     args = parser.parse_args()
+    try:
+        settings.require_external_data_processing_authorized()
+    except PermissionError as error:
+        parser.error(str(error))
     try:
         client = make_client()
     except MissingKeyError as error:
