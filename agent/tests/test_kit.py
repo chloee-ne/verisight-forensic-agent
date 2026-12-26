@@ -177,6 +177,29 @@ class KitTest(unittest.TestCase):
                 "c",
             )
 
+    def test_fact_ids_are_not_reused_after_privileged_withdrawal(self) -> None:
+        self.read(["DOC-MEMO", "DOC-REPORT"])
+        case = self.case()
+        first = case.record_fact(
+            "counterevidence",
+            "DOC-MEMO",
+            1,
+            "Attorney work product for the review team",
+            "temporary fact",
+        )
+        self.assertEqual("F1", first["id"])
+
+        case.flag_privileged("DOC-MEMO", "attorney work product")
+        second = case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "open defect count",
+        )
+        self.assertEqual("F2", second["id"])
+        self.assertEqual(["F2"], case.data["checklist"]["not_ready"]["facts"])
+
     def test_set_checklist_validates_and_keeps_items_with_facts(self) -> None:
         case = CaseRecord(self.root, self.run_id)
         with self.assertRaisesRegex(CaseError, "snake_case"):
