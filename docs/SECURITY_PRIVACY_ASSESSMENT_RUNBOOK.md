@@ -30,7 +30,7 @@ No Critical findings may remain open for production. High findings must be fixed
 | ID | Area | Required test | Present known state / concern | Evidence required |
 |---|---|---|---|---|
 | SEC-01 | OIDC identity | Real issuer/client, signature, state, nonce, issuer/audience, expiry, key rotation | Synthetic unit tests pass; real IdP not integrated | IDP test report |
-| SEC-02 | MFA assurance | Prove MFA is required for every allowed user and action | IdP policy not configured; app does not currently enforce an approved acr/amr claim | IdP policy, sign-in logs, code test if claim enforcement added |
+| SEC-02 | MFA assurance | Prove MFA is required for every allowed user and action | App supports configurable signed acr/amr allow-lists; real IdP policy and claim values not configured or tested | IdP policy, sign-in logs, code test if claim enforcement added |
 | SEC-03 | RBAC | Test every command against every role, including deny-by-default | Code maps groups to roles; live group claim and role design untested | Role matrix and negative tests |
 | SEC-04 | Revocation | Disable account/remove group, test new and already-started process behavior | CLI authenticates per action; instant revocation is not guaranteed | IdP audit plus observed propagation time |
 | SEC-05 | Separation of duties | Prevent preparer from approving own memo; enforce case assignment | Known gap: not enforced by local CLI | Approved policy and end-to-end tests |
