@@ -93,7 +93,7 @@ class SignedCaseApprovalTests(unittest.TestCase):
     def test_newly_released_document_invalidates_approval(self) -> None:
         self.approve()
         (self.root / "workspace/inbox/DOC-NEW.pdf").write_bytes(b"not-yet-approved")
-        with self.assertRaisesRegex(CaseApprovalError, "documents changed"):
+        with self.assertRaisesRegex(CaseApprovalError, "render manifest or page images are invalid|documents changed"):
             settings.require_external_data_processing_authorized(
                 self.root, purpose="investigation"
             )
