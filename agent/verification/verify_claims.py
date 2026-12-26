@@ -97,7 +97,7 @@ def run_verification(ctx, memo: dict) -> dict:
     )
 
     settings.require_external_data_processing_authorized(
-        ctx.root, purpose="verification"
+        getattr(ctx, "root", None), purpose="verification"
     )
     try:
         response = ctx.client.responses.create(
