@@ -35,7 +35,7 @@ VeriSight is designed to support human-led investigations, not replace professio
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.11+
 - Git
 - Bash-compatible terminal (Git Bash on Windows, or Terminal on macOS/Linux)
 - Meta Model API key
