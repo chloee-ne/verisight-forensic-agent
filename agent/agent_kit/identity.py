@@ -222,6 +222,11 @@ def verify_id_token(
         raise IdentityError("OIDC ID token is not yet valid")
     if exp <= issued_at:
         raise IdentityError("OIDC ID token expiry precedes issue time")
+    max_age = int(os.environ.get("OIDC_MAX_ID_TOKEN_AGE_SECONDS", "600"))
+    if max_age < 60 or max_age > 86400:
+        raise IdentityError("OIDC_MAX_ID_TOKEN_AGE_SECONDS must be between 60 and 86400")
+    if now - issued_at > max_age + CLOCK_SKEW_SECONDS:
+        raise IdentityError("OIDC ID token is older than the configured maximum age")
     return claims
 
 
@@ -279,21 +284,21 @@ class _CallbackHandler(BaseHTTPRequestHandler):
             return
         state = (query.get("state") or [""])[0]
         if not secrets.compare_digest(state, self.expected_state):
-            self.callback_result = {"error": "state_mismatch"}
+            type(self).callback_result = {"error": "state_mismatch"}
             body = b"Login failed. State mismatch. You may close this window."
             self.send_response(400)
         elif query.get("error"):
-            self.callback_result = {"error": "authorization_denied"}
+            type(self).callback_result = {"error": "authorization_denied"}
             body = b"Login was not completed. You may close this window."
             self.send_response(400)
         else:
             code = (query.get("code") or [""])[0]
             if not code:
-                self.callback_result = {"error": "missing_code"}
+                type(self).callback_result = {"error": "missing_code"}
                 body = b"Login failed. Authorization code is missing."
                 self.send_response(400)
             else:
-                self.callback_result = {"code": code}
+                type(self).callback_result = {"code": code}
                 body = b"VeriSight login callback received. You may close this window."
                 self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -342,6 +347,11 @@ def _post_form(url: str, fields: dict, client_id: str, client_secret: str | None
     if result.get("error"):
         raise IdentityError("OIDC token exchange was rejected by the identity provider")
     return result
+
+
+def reviewer_auth_required() -> bool:
+    """Reviewer authentication is required unless explicitly disabled for local development."""
+    return os.environ.get("REVIEWER_AUTH_REQUIRED", "on").strip().lower() not in ("off", "0", "false", "no")
 
 
 def authenticate_interactive(required_roles: set[str] | None = None) -> VerifiedIdentity:
