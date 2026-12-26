@@ -4,7 +4,9 @@
     ./helper review RUN_ID --approve [--notes "..."]
     ./helper review RUN_ID --reject --notes "what to fix"
     ./helper review RUN_ID --answer R1 --notes "reply to the evidence request"
-    ./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --notes "Verified against source register and original signed specimen"
+    ./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --reviewer "Reviewer Name" --notes "Verified against source register and original signed specimen"
+    ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
+    ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege designation not supported; re-analysis required"
 
 A signature-reference confirmation is a human action. Confirm only after independently checking the reference document's provenance and signer attribution.
 Then resume the same run: ./helper run --resume RUN_ID
@@ -33,8 +35,11 @@ def main() -> None:
     group.add_argument("--reject", action="store_true")
     group.add_argument("--answer", metavar="REQUEST_ID")
     group.add_argument("--review-signature-reference", metavar="REFERENCE_DOCUMENT_ID")
+    group.add_argument("--confirm-privileged", metavar="DOCUMENT_ID")
+    group.add_argument("--reject-privileged", metavar="DOCUMENT_ID")
     parser.add_argument("--page", type=int, help="Reference page for --review-signature-reference")
     parser.add_argument("--signer", help="Signer attributed to the reference specimen")
+    parser.add_argument("--reviewer", help="Human reviewer name or unique reviewer ID")
     parser.add_argument(
         "--decision",
         choices=("confirmed", "rejected"),
@@ -50,10 +55,21 @@ def main() -> None:
             result = case.answer_request(
                 args.answer, args.notes or "Answered by reviewer."
             )
+        elif args.confirm_privileged or args.reject_privileged:
+            if not args.reviewer:
+                parser.error("privilege review requires --reviewer")
+            decision = "confirmed" if args.confirm_privileged else "rejected"
+            document_id = args.confirm_privileged or args.reject_privileged
+            if decision == "rejected" and not args.notes:
+                parser.error("--reject-privileged requires explanatory --notes")
+            result = case.review_privileged(
+                document_id, decision, args.notes, args.reviewer
+            )
         elif args.review_signature_reference:
-            if args.page is None or not args.signer or not args.decision:
+            if args.page is None or not args.signer or not args.decision or not args.reviewer:
                 parser.error(
-                    "--review-signature-reference requires --page, --signer, and --decision"
+                    "--review-signature-reference requires --page, --signer, "
+                    "--decision, and --reviewer"
                 )
             result = case.review_signature_reference(
                 args.review_signature_reference,
@@ -61,16 +77,20 @@ def main() -> None:
                 args.signer,
                 args.decision,
                 args.notes,
+                args.reviewer,
             )
         else:
             if args.page is not None or args.signer or args.decision:
                 parser.error("--page, --signer, and --decision are only valid with --review-signature-reference")
+            if args.approve or args.reject:
+                if not args.reviewer:
+                    parser.error("memo approval/rejection requires --reviewer")
             if args.reject and not args.notes:
                 parser.error("--reject needs --notes saying what to fix")
-            result = case.review_memo(args.approve, args.notes)
+            result = case.review_memo(args.approve, args.notes, args.reviewer or "human")
     except CaseError as error:
         parser.error(str(error))
-    if args.review_signature_reference:
+    if args.review_signature_reference or args.confirm_privileged or args.reject_privileged:
         print(json.dumps(result, indent=2))
     else:
         print(
