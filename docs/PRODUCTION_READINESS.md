@@ -60,8 +60,8 @@ The technical baseline on main is commit a6586f79b5c4eb6764d6b97ab1785a83058c0a8
 
 The following newly explicit blockers must be tracked separately:
 - **MFA assurance:** the local OIDC code now supports configurable ACR/AMR allow-lists and fails closed if authenticated review is enabled without at least one configured assurance claim. Actual IdP claim values, MFA policy and sign-in-log proof remain unconfigured and untested.
-- **Separation of duties:** the local CLI does not yet prevent a preparer from approving their own memo or enforce case-specific reviewer assignment.
-- **Audit integrity:** the case record is a locally writable JSON file. It is not immutable or tamper-proof. Production needs separately administered append-only/WORM audit storage and tamper-detection evidence.
+- **Separation of duties:** the local CLI now prevents the same OIDC issuer/subject from acknowledging preparation and approving a verified memo. Real-IdP two-account testing, matter-specific reviewer assignment and organization-specific role-separation policy remain open.
+- **Audit integrity:** the case record now has a separately chained local JSONL journal, case-state digest binding and optional HMAC. Production still needs a managed HMAC key, separately administered remote append-only/WORM storage, external integrity anchors and independent tamper/recovery evidence. Local storage is not immutable or tamper-proof.
 - **Case isolation:** a production multi-tenant service boundary has not been established. The current product is a local CLI workflow.
 - **Provider and privacy evidence:** legal provider identity, DPA, data regions, subprocessor list, training use, retention and full deletion scope have not been documented for the exact endpoints/account tier.
 - **Independent validation:** the benchmark fixtures are synthetic examples and the study has not been run on a blind hold-out set with two independent annotators and an adjudicator.
