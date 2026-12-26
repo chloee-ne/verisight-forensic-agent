@@ -274,7 +274,58 @@ def verify_id_token(
         raise IdentityError("OIDC authentication time is in the future")
     if now - authenticated_at > max_age + CLOCK_SKEW_SECONDS:
         raise IdentityError("OIDC authentication is older than the configured maximum age")
+    _verify_assurance_claims(claims)
     return claims
+
+
+
+def _configured_claim_values(name: str) -> frozenset[str]:
+    """Read a comma-separated allow-list for an IdP-signed assurance claim."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return frozenset()
+    values = [part.strip() for part in raw.split(",")]
+    if any(not value for value in values):
+        raise IdentityError(f"{name} contains an empty value")
+    if len(values) != len(set(values)):
+        raise IdentityError(f"{name} contains duplicate values")
+    return frozenset(values)
+
+
+def validate_assurance_configuration() -> tuple[frozenset[str], frozenset[str]]:
+    """Require an explicit signed assurance-claim policy for authenticated review."""
+    required_acr = _configured_claim_values("OIDC_REQUIRED_ACR")
+    required_amr = _configured_claim_values("OIDC_REQUIRED_AMR")
+    if reviewer_auth_required() and not (required_acr or required_amr):
+        raise IdentityError(
+            "REVIEWER_AUTH_REQUIRED is on; configure OIDC_REQUIRED_ACR or "
+            "OIDC_REQUIRED_AMR using values issued by the organization's IdP"
+        )
+    return required_acr, required_amr
+
+
+def _verify_assurance_claims(claims: dict) -> None:
+    """Fail closed when configured IdP-signed assurance claims are missing or weak."""
+    required_acr = _configured_claim_values("OIDC_REQUIRED_ACR")
+    required_amr = _configured_claim_values("OIDC_REQUIRED_AMR")
+
+    if required_acr:
+        actual_acr = claims.get("acr")
+        if not isinstance(actual_acr, str) or actual_acr not in required_acr:
+            raise IdentityError(
+                "OIDC ID token acr does not match the configured assurance requirement"
+            )
+
+    if required_amr:
+        actual_amr = claims.get("amr")
+        if (
+            not isinstance(actual_amr, list)
+            or any(not isinstance(item, str) for item in actual_amr)
+            or not (set(actual_amr) & required_amr)
+        ):
+            raise IdentityError(
+                "OIDC ID token amr does not include a configured assurance method"
+            )
 
 
 def _role_mapping() -> dict[str, str]:
@@ -419,6 +470,7 @@ def authenticate_interactive(required_roles: set[str] | None = None) -> Verified
     client_id = os.environ.get("OIDC_CLIENT_ID", "").strip()
     redirect_uri = os.environ.get("OIDC_REDIRECT_URI", "http://127.0.0.1:8765/callback").strip()
     scope = os.environ.get("OIDC_SCOPE", "openid profile email").strip()
+    validate_assurance_configuration()
     if not issuer or not client_id:
         raise IdentityError("OIDC_ISSUER_URL and OIDC_CLIENT_ID must be configured")
     if "openid" not in scope.split():
