@@ -61,7 +61,8 @@ def _b64url_decode(value: str) -> bytes:
     if not isinstance(value, str):
         raise IdentityError("OIDC token contains an invalid base64url value")
     try:
-        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        padded = value + "=" * (-len(value) % 4)
+        return base64.b64decode(padded.encode("ascii"), altchars=b"-_", validate=True)
     except (ValueError, TypeError) as error:
         raise IdentityError("OIDC token contains invalid base64url encoding") from error
 
@@ -243,6 +244,8 @@ def _role_mapping() -> dict[str, str]:
         group, role = (part.strip() for part in entry.split(":", 1))
         if not group or role not in ALLOWED_ROLES:
             raise IdentityError(f"invalid OIDC role mapping entry: {entry!r}")
+        if group in mapping:
+            raise IdentityError(f"duplicate OIDC external group in role mapping: {group!r}")
         mapping[group] = role
     if len(mapping) != len(set(mapping)):
         raise IdentityError("OIDC_ROLE_MAPPING contains duplicate external groups")
@@ -397,7 +400,8 @@ def authenticate_interactive(required_roles: set[str] | None = None) -> Verified
         "code_challenge": challenge,
         "code_challenge_method": "S256",
     }
-    authorization_url = metadata["authorization_endpoint"] + "?" + urllib.parse.urlencode(parameters)
+    separator = "&" if "?" in metadata["authorization_endpoint"] else "?"
+    authorization_url = metadata["authorization_endpoint"] + separator + urllib.parse.urlencode(parameters)
     print("Open this identity-provider URL to sign in:\n" + authorization_url)
     webbrowser.open(authorization_url)
     deadline = time.monotonic() + LOGIN_TIMEOUT_SECONDS
