@@ -1,6 +1,6 @@
 # Case-scoped external processing approval
 
-**Status:** cryptographic approval control implemented; SSO-backed approver authentication is a separate integration milestone. The current dependency baseline requires `cryptography>=50.0.0,<51` to include the security fixes found by the 2026-12-26 dependency audit.
+**Status:** cryptographic approval control and OIDC-authenticated signing are implemented for the local CLI; the real organizational IdP still requires configuration and integration testing. The current dependency baseline requires `cryptography>=50.0.0,<51` to include the security fixes found by the 2026-12-26 dependency audit.
 
 VeriSight now requires two separate conditions before it sends case content to an external model:
 
