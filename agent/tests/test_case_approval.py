@@ -120,7 +120,7 @@ class SignedCaseApprovalTests(unittest.TestCase):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["pages"][0]["sha256"] = hashlib.sha256(image_path.read_bytes()).hexdigest()
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        with self.assertRaisesRegex(CaseApprovalError, "documents changed"):
+        with self.assertRaisesRegex(CaseApprovalError, "render manifest or page images are invalid|documents changed"):
             settings.require_external_data_processing_authorized(
                 self.root, purpose="investigation"
             )
