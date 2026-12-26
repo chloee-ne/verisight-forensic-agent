@@ -167,14 +167,27 @@ def _verify_jwt_signature(
 
     try:
         if algorithm == "RS256":
-            if jwk.get("kty") != "RSA" or jwk.get("use") not in (None, "sig"):
+            if (
+                jwk.get("kty") != "RSA"
+                or jwk.get("use") not in (None, "sig")
+                or jwk.get("alg") not in (None, algorithm)
+                or (jwk.get("key_ops") is not None and "verify" not in jwk["key_ops"])
+            ):
                 raise IdentityError("OIDC RSA signing key is invalid")
             modulus = int.from_bytes(_b64url_decode(jwk["n"]), "big")
             exponent = int.from_bytes(_b64url_decode(jwk["e"]), "big")
+            if modulus.bit_length() < 2048:
+                raise IdentityError("OIDC RSA signing key is smaller than 2048 bits")
             public_key = rsa.RSAPublicNumbers(exponent, modulus).public_key()
             public_key.verify(signature, signing_input, padding.PKCS1v15(), hashes.SHA256())
         else:
-            if jwk.get("kty") != "EC" or jwk.get("crv") != "P-256" or jwk.get("use") not in (None, "sig"):
+            if (
+                jwk.get("kty") != "EC"
+                or jwk.get("crv") != "P-256"
+                or jwk.get("use") not in (None, "sig")
+                or jwk.get("alg") not in (None, algorithm)
+                or (jwk.get("key_ops") is not None and "verify" not in jwk["key_ops"])
+            ):
                 raise IdentityError("OIDC EC signing key is invalid")
             x = int.from_bytes(_b64url_decode(jwk["x"]), "big")
             y = int.from_bytes(_b64url_decode(jwk["y"]), "big")
@@ -217,8 +230,13 @@ def verify_id_token(
     if claims.get("iss") != issuer:
         raise IdentityError("OIDC ID token issuer does not match the trusted issuer")
     aud = claims.get("aud")
-    audiences = [aud] if isinstance(aud, str) else aud
-    if not isinstance(audiences, list) or audience not in audiences:
+    if isinstance(aud, str):
+        audiences = [aud]
+    elif isinstance(aud, list) and all(isinstance(item, str) and item for item in aud):
+        audiences = aud
+    else:
+        raise IdentityError("OIDC ID token audience claim is malformed")
+    if audience not in audiences:
         raise IdentityError("OIDC ID token audience does not include this client")
     if len(audiences) > 1 and claims.get("azp") != audience:
         raise IdentityError("OIDC ID token authorized party is missing or incorrect")
@@ -354,7 +372,11 @@ def _loopback_redirect(value: str) -> tuple[str, str]:
     parsed = urlsplit(value)
     if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost"):
         raise IdentityError("OIDC_REDIRECT_URI must use HTTP on localhost/127.0.0.1 only")
-    if parsed.port is None or not (1024 <= parsed.port <= 65535):
+    try:
+        port = parsed.port
+    except ValueError as error:
+        raise IdentityError("OIDC_REDIRECT_URI contains an invalid local port") from error
+    if port is None or not (1024 <= port <= 65535):
         raise IdentityError("OIDC_REDIRECT_URI must specify a local port from 1024 to 65535")
     if parsed.query or parsed.fragment or parsed.username or parsed.password:
         raise IdentityError("OIDC_REDIRECT_URI must not contain credentials, query, or fragment")
