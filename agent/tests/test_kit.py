@@ -57,6 +57,13 @@ class KitTest(unittest.TestCase):
         with self.assertRaises(document_text.DocumentError):
             document_text.get_document(self.root, "DOC-DRAFT")
 
+    def test_synthetic_pdf_fixture_has_a_valid_complete_render_manifest(self) -> None:
+        pdf = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        manifest = document_text._verified_render_manifest(pdf)
+        self.assertIsNotNone(manifest)
+        self.assertEqual((1, True), document_text.page_count_info(pdf))
+        self.assertTrue(document_text.get_document(self.root, "DOC-REPORT")["page_count_verified"])
+
     def test_text_is_extracted_once_and_reused(self) -> None:
         self.read(["DOC-REPORT"])
         self.read(["DOC-REPORT"], "a different request")
