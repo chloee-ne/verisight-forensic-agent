@@ -28,6 +28,7 @@ jobs:
         env:
           VERIFICATION: "on"
           AUDIT_LOG_HMAC_REQUIRED: "off" # CI uses the local SHA-256 chain; production requires a managed HMAC key
+          AUDIT_REMOTE_REQUIRED: "off" # CI uses mocked S3; no AWS account or credentials are configured
         run: python -m unittest discover -s tests -v
 
   agent-tests:
@@ -51,4 +52,5 @@ jobs:
         env:
           VERIFICATION: "on"
           AUDIT_LOG_HMAC_REQUIRED: "off" # CI uses the local SHA-256 chain; production requires a managed HMAC key
+          AUDIT_REMOTE_REQUIRED: "off" # CI uses mocked S3; no AWS account or credentials are configured
         run: python -m unittest discover -s tests -v
