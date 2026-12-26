@@ -11,7 +11,9 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import stat
+from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
@@ -54,8 +56,434 @@ def _enabled(value: str) -> bool:
     return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
+
+
+class S3ObjectLockSink:
+    """Append-only remote audit sink backed by versioned S3 Object Lock COMPLIANCE.
+
+    Each event is a distinct immutable object version with a deterministic
+    sequence key. The sink never updates or deletes objects. Bucket versioning,
+    Object Lock, default COMPLIANCE retention, SSE-KMS, and expected bucket
+    ownership are verified before use.
+    """
+
+    def __init__(
+        self,
+        *,
+        run_id: str,
+        bucket: str,
+        region: str,
+        prefix: str,
+        expected_bucket_owner: str,
+        kms_key_arn: str,
+        retention_days: int,
+        client: Any = None,
+    ) -> None:
+        self.bucket = bucket.strip()
+        self.region = region.strip()
+        self.prefix = prefix.strip("/")
+        self.expected_bucket_owner = expected_bucket_owner.strip()
+        self.kms_key_arn = kms_key_arn.strip()
+        self.retention_days = retention_days
+        case_digest = hashlib.sha256(run_id.encode("utf-8")).hexdigest()
+        self.case_prefix = f"{self.prefix}/cases/{case_digest}/events/"
+
+        if not (3 <= len(self.bucket) <= 63) or "/" in self.bucket:
+            raise AuditIntegrityError("AUDIT_S3_BUCKET must be a valid general-purpose S3 bucket name")
+        if not self.region:
+            raise AuditIntegrityError("AUDIT_S3_REGION is required")
+        if not self.prefix or ".." in self.prefix.split("/") or "\\" in self.prefix:
+            raise AuditIntegrityError("AUDIT_S3_PREFIX must be a non-empty safe key prefix")
+        if not re.fullmatch(r"\d{12}", self.expected_bucket_owner):
+            raise AuditIntegrityError(
+                "AUDIT_S3_EXPECTED_BUCKET_OWNER must be the 12-digit AWS account ID"
+            )
+        kms_parts = self.kms_key_arn.split(":")
+        if (
+            len(kms_parts) < 6
+            or kms_parts[0] != "arn"
+            or kms_parts[2] != "kms"
+            or kms_parts[3] != self.region
+            or not re.fullmatch(r"\d{12}", kms_parts[4])
+            or not kms_parts[5].startswith("key/")
+        ):
+            raise AuditIntegrityError(
+                "AUDIT_S3_KMS_KEY_ARN must be a full KMS key ARN in AUDIT_S3_REGION"
+            )
+        if isinstance(retention_days, bool) or not (1 <= retention_days <= 36500):
+            raise AuditIntegrityError(
+                "AUDIT_S3_RETENTION_DAYS must be between 1 and 36500"
+            )
+
+        if client is None:
+            try:
+                import boto3
+            except ImportError as error:
+                raise AuditIntegrityError(
+                    "remote audit requires boto3; install the project's requirements"
+                ) from error
+            try:
+                client = boto3.client("s3", region_name=self.region)
+            except Exception as error:
+                raise AuditIntegrityError(
+                    f"could not initialize the AWS S3 client: {type(error).__name__}"
+                ) from error
+        self.client = client
+        self._last_seq: int | None = None
+        self._last_hash: str | None = None
+        self._verified = False
+        self._verify_bucket_configuration()
+
+    @classmethod
+    def from_environment(cls, run_id: str) -> "S3ObjectLockSink":
+        required = (
+            "AUDIT_S3_BUCKET",
+            "AUDIT_S3_REGION",
+            "AUDIT_S3_EXPECTED_BUCKET_OWNER",
+            "AUDIT_S3_KMS_KEY_ARN",
+            "AUDIT_S3_RETENTION_DAYS",
+        )
+        missing = [name for name in required if not os.environ.get(name, "").strip()]
+        if missing:
+            raise AuditIntegrityError(
+                "AUDIT_REMOTE_REQUIRED is on; configure: " + ", ".join(missing)
+            )
+        try:
+            retention_days = int(os.environ["AUDIT_S3_RETENTION_DAYS"].strip())
+        except ValueError as error:
+            raise AuditIntegrityError("AUDIT_S3_RETENTION_DAYS must be an integer") from error
+        return cls(
+            run_id=run_id,
+            bucket=os.environ["AUDIT_S3_BUCKET"],
+            region=os.environ["AUDIT_S3_REGION"],
+            prefix=os.environ.get("AUDIT_S3_PREFIX", "verisight/audit"),
+            expected_bucket_owner=os.environ["AUDIT_S3_EXPECTED_BUCKET_OWNER"],
+            kms_key_arn=os.environ["AUDIT_S3_KMS_KEY_ARN"],
+            retention_days=retention_days,
+        )
+
+    @staticmethod
+    def _error_code(error: Exception) -> str | None:
+        response = getattr(error, "response", None)
+        if isinstance(response, dict):
+            detail = response.get("Error")
+            if isinstance(detail, dict):
+                code = detail.get("Code")
+                return str(code) if code is not None else None
+        return None
+
+    @staticmethod
+    def _event_time(record: dict[str, Any]) -> datetime:
+        try:
+            value = str(record["event"]["at"])
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError) as error:
+            raise AuditIntegrityError("audit event timestamp is not valid ISO 8601") from error
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+
+    def _verify_bucket_configuration(self) -> None:
+        owner = self.expected_bucket_owner
+        try:
+            versioning = self.client.get_bucket_versioning(
+                Bucket=self.bucket,
+                ExpectedBucketOwner=owner,
+            )
+            if versioning.get("Status") != "Enabled":
+                raise AuditIntegrityError(
+                    "remote audit bucket must have S3 Versioning enabled"
+                )
+            lock = self.client.get_object_lock_configuration(
+                Bucket=self.bucket,
+                ExpectedBucketOwner=owner,
+            )
+        except AuditIntegrityError:
+            raise
+        except Exception as error:
+            raise AuditIntegrityError(
+                "could not verify S3 bucket versioning/Object Lock configuration: "
+                + type(error).__name__
+            ) from error
+
+        configuration = lock.get("ObjectLockConfiguration") or {}
+        if configuration.get("ObjectLockEnabled") != "Enabled":
+            raise AuditIntegrityError("remote audit bucket does not have S3 Object Lock enabled")
+        default = ((configuration.get("Rule") or {}).get("DefaultRetention") or {})
+        if (
+            default.get("Mode") != "COMPLIANCE"
+            or default.get("Days") != self.retention_days
+            or "Years" in default
+        ):
+            raise AuditIntegrityError(
+                "S3 bucket default retention must exactly match the configured "
+                "COMPLIANCE retention period in AUDIT_S3_RETENTION_DAYS"
+            )
+
+    def _key(self, sequence: int) -> str:
+        return f"{self.case_prefix}{sequence:020d}.json"
+
+    def _head(self, key: str, version_id: str | None = None) -> dict[str, Any]:
+        request: dict[str, Any] = {
+            "Bucket": self.bucket,
+            "Key": key,
+            "ExpectedBucketOwner": self.expected_bucket_owner,
+        }
+        if version_id is not None:
+            request["VersionId"] = version_id
+        return self.client.head_object(**request)
+
+    def _get_body(self, key: str, version_id: str) -> bytes:
+        response = self.client.get_object(
+            Bucket=self.bucket,
+            Key=key,
+            VersionId=version_id,
+            ExpectedBucketOwner=self.expected_bucket_owner,
+        )
+        body = response.get("Body")
+        if body is None or not hasattr(body, "read"):
+            raise AuditIntegrityError("S3 returned an invalid audit object body")
+        try:
+            return body.read()
+        finally:
+            close = getattr(body, "close", None)
+            if callable(close):
+                close()
+
+    def _verify_object(
+        self,
+        *,
+        key: str,
+        version_id: str,
+        expected_body: bytes,
+        record: dict[str, Any],
+    ) -> None:
+        try:
+            head = self._head(key, version_id)
+            if head.get("VersionId") != version_id:
+                raise AuditIntegrityError("S3 returned an unexpected audit object version")
+            if head.get("ObjectLockMode") != "COMPLIANCE":
+                raise AuditIntegrityError(
+                    f"S3 audit object {record.get('seq')} is not in COMPLIANCE mode"
+                )
+            retain_until = head.get("ObjectLockRetainUntilDate")
+            if not isinstance(retain_until, datetime):
+                raise AuditIntegrityError(
+                    f"S3 audit object {record.get('seq')} has no Object Lock retention date"
+                )
+            if retain_until.tzinfo is None:
+                retain_until = retain_until.replace(tzinfo=timezone.utc)
+            expected_until = self._event_time(record) + timedelta(days=self.retention_days)
+            if retain_until.astimezone(timezone.utc) < expected_until - timedelta(minutes=2):
+                raise AuditIntegrityError(
+                    f"S3 audit object {record.get('seq')} has a shorter-than-required retention period"
+                )
+            if head.get("ServerSideEncryption") != "aws:kms":
+                raise AuditIntegrityError(
+                    f"S3 audit object {record.get('seq')} is not encrypted with SSE-KMS"
+                )
+            if head.get("SSEKMSKeyId") != self.kms_key_arn:
+                raise AuditIntegrityError(
+                    f"S3 audit object {record.get('seq')} uses an unexpected KMS key"
+                )
+            metadata = head.get("Metadata") or {}
+            if (
+                metadata.get("sequence") != str(record.get("seq"))
+                or metadata.get("event-hash") != record.get("event_hash")
+                or metadata.get("previous-hash") != record.get("prev_hash")
+            ):
+                raise AuditIntegrityError(
+                    f"S3 audit object {record.get('seq')} metadata does not match the local chain"
+                )
+            body = self._get_body(key, version_id)
+            if body != expected_body:
+                raise AuditIntegrityError(
+                    f"S3 audit object {record.get('seq')} content does not match the local chain"
+                )
+        except AuditIntegrityError:
+            raise
+        except Exception as error:
+            raise AuditIntegrityError(
+                f"could not verify S3 audit object {record.get('seq')}: "
+                + type(error).__name__
+            ) from error
+
+    def _list_versions(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        versions: list[dict[str, Any]] = []
+        delete_markers: list[dict[str, Any]] = []
+        request: dict[str, Any] = {
+            "Bucket": self.bucket,
+            "Prefix": self.case_prefix,
+            "ExpectedBucketOwner": self.expected_bucket_owner,
+        }
+        previous_markers: tuple[str | None, str | None] | None = None
+        try:
+            while True:
+                page = self.client.list_object_versions(**request)
+                versions.extend(page.get("Versions") or [])
+                delete_markers.extend(page.get("DeleteMarkers") or [])
+                if not page.get("IsTruncated"):
+                    break
+                key_marker = page.get("NextKeyMarker")
+                version_marker = page.get("NextVersionIdMarker")
+                markers = (key_marker, version_marker)
+                if not key_marker or markers == previous_markers:
+                    raise AuditIntegrityError("S3 audit version listing pagination did not advance")
+                previous_markers = markers
+                request["KeyMarker"] = key_marker
+                if version_marker:
+                    request["VersionIdMarker"] = version_marker
+                else:
+                    request.pop("VersionIdMarker", None)
+        except AuditIntegrityError:
+            raise
+        except Exception as error:
+            raise AuditIntegrityError(
+                "could not list remote S3 audit versions: " + type(error).__name__
+            ) from error
+        return versions, delete_markers
+
+    def verify_entries(self, entries: list[dict[str, Any]]) -> None:
+        """Compare all immutable S3 versions against the complete local chain."""
+        versions, delete_markers = self._list_versions()
+        if delete_markers:
+            raise AuditIntegrityError(
+                "remote S3 audit prefix contains delete markers; investigate the bucket policy "
+                "and restore the authoritative version inventory"
+            )
+        expected = {
+            self._key(index): record
+            for index, record in enumerate(entries, start=1)
+        }
+        actual_by_key: dict[str, list[dict[str, Any]]] = {}
+        for version in versions:
+            key = version.get("Key")
+            if not isinstance(key, str) or key not in expected:
+                raise AuditIntegrityError(
+                    "remote S3 audit prefix contains an unexpected event or sequence"
+                )
+            actual_by_key.setdefault(key, []).append(version)
+        if set(actual_by_key) != set(expected):
+            raise AuditIntegrityError(
+                "remote S3 audit event inventory does not match the local journal"
+            )
+        for key, record in expected.items():
+            matching = actual_by_key.get(key) or []
+            if len(matching) != 1:
+                raise AuditIntegrityError(
+                    f"remote S3 audit event {record.get('seq')} has multiple object versions"
+                )
+            version_id = matching[0].get("VersionId")
+            if not isinstance(version_id, str) or not version_id:
+                raise AuditIntegrityError(
+                    f"remote S3 audit event {record.get('seq')} has no version ID"
+                )
+            self._verify_object(
+                key=key,
+                version_id=version_id,
+                expected_body=_canonical_bytes(record),
+                record=record,
+            )
+        self._last_seq = len(entries)
+        self._last_hash = entries[-1]["event_hash"] if entries else AuditJournal.ZERO_HASH
+        self._verified = True
+
+    def ensure_entries(self, entries: list[dict[str, Any]]) -> None:
+        """Avoid rescanning old objects on every event in this process."""
+        local_seq = len(entries)
+        local_hash = entries[-1]["event_hash"] if entries else AuditJournal.ZERO_HASH
+        if (
+            self._verified
+            and self._last_seq == local_seq
+            and self._last_hash == local_hash
+        ):
+            return
+        self.verify_entries(entries)
+
+    def _verify_existing(self, key: str, record: dict[str, Any]) -> str:
+        head = self._head(key)
+        version_id = head.get("VersionId")
+        if not isinstance(version_id, str) or not version_id:
+            raise AuditIntegrityError(
+                f"S3 audit event {record.get('seq')} exists without a version ID"
+            )
+        self._verify_object(
+            key=key,
+            version_id=version_id,
+            expected_body=_canonical_bytes(record),
+            record=record,
+        )
+        return version_id
+
+    def append(self, record: dict[str, Any]) -> None:
+        """Create exactly one immutable, encrypted COMPLIANCE object per event."""
+        sequence = record.get("seq")
+        if (
+            isinstance(sequence, bool)
+            or not isinstance(sequence, int)
+            or self._last_seq is None
+            or sequence != self._last_seq + 1
+        ):
+            raise AuditIntegrityError("remote S3 audit sequence is not contiguous")
+        if record.get("prev_hash") != self._last_hash:
+            raise AuditIntegrityError("remote S3 audit previous hash does not match its head")
+
+        key = self._key(sequence)
+        body = _canonical_bytes(record)
+        retain_until = self._event_time(record) + timedelta(days=self.retention_days)
+        request = {
+            "Bucket": self.bucket,
+            "Key": key,
+            "Body": body,
+            "ContentType": "application/json",
+            "Metadata": {
+                "sequence": str(sequence),
+                "event-hash": str(record["event_hash"]),
+                "previous-hash": str(record["prev_hash"]),
+            },
+            "IfNoneMatch": "*",
+            "ObjectLockMode": "COMPLIANCE",
+            "ObjectLockRetainUntilDate": retain_until,
+            "ServerSideEncryption": "aws:kms",
+            "SSEKMSKeyId": self.kms_key_arn,
+            "BucketKeyEnabled": False,
+            "ExpectedBucketOwner": self.expected_bucket_owner,
+        }
+        try:
+            response = self.client.put_object(**request)
+            version_id = response.get("VersionId")
+            if not isinstance(version_id, str) or not version_id:
+                raise AuditIntegrityError(
+                    "S3 did not return a version ID; verify that bucket versioning is enabled"
+                )
+            self._verify_object(
+                key=key,
+                version_id=version_id,
+                expected_body=body,
+                record=record,
+            )
+        except AuditIntegrityError:
+            raise
+        except Exception as error:
+            # Handles a lost response after a successful conditional PUT. The
+            # exact deterministic key may be reused only when its bytes and
+            # immutable storage properties match this event exactly.
+            try:
+                self._verify_existing(key, record)
+            except Exception as verify_error:
+                raise AuditIntegrityError(
+                    "remote S3 Object Lock write failed or could not be confirmed: "
+                    + type(error).__name__
+                    + "; verification: "
+                    + type(verify_error).__name__
+                ) from error
+
+        self._last_seq = sequence
+        self._last_hash = record["event_hash"]
+        self._verified = True
+
 class AuditJournal:
-    """Append and verify a per-case hash chain, optionally HMAC-authenticated."""
+    """Append and verify a per-case chain, optionally anchored in remote S3 WORM storage."""
 
     ZERO_HASH = "0" * 64
     _RECORD_FIELDS = {
@@ -72,6 +500,12 @@ class AuditJournal:
         self.path = self.directory / f"{run_id}.jsonl"
         self.lock_path = self.directory / f"{run_id}.lock"
         self.hmac_required = _enabled(os.environ.get("AUDIT_LOG_HMAC_REQUIRED", "off"))
+        self.remote_required = _enabled(os.environ.get("AUDIT_REMOTE_REQUIRED", "off"))
+        self.remote_sink = (
+            S3ObjectLockSink.from_environment(run_id)
+            if self.remote_required
+            else None
+        )
         raw_key = os.environ.get("VERISIGHT_AUDIT_HMAC_KEY", "")
         self.key = raw_key.encode("utf-8") if raw_key else None
         if self.key is not None and len(self.key) < 32:
@@ -221,7 +655,10 @@ class AuditJournal:
     def verify(self) -> list[dict[str, Any]]:
         """Return verified entries or raise AuditIntegrityError."""
         with self._locked():
-            return self._read_unlocked()
+            entries = self._read_unlocked()
+            if self.remote_sink is not None:
+                self.remote_sink.verify_entries(entries)
+            return entries
 
     def append(self, event: dict[str, str], state_hash: str | None) -> dict[str, Any]:
         """Append one event and fsync it before the case JSON is replaced."""
@@ -236,6 +673,8 @@ class AuditJournal:
 
         with self._locked():
             entries = self._read_unlocked()
+            if self.remote_sink is not None:
+                self.remote_sink.ensure_entries(entries)
             previous_hash = entries[-1]["event_hash"] if entries else self.ZERO_HASH
             payload = {
                 "seq": len(entries) + 1,
@@ -261,6 +700,11 @@ class AuditJournal:
                 ensure_ascii=False,
                 allow_nan=False,
             ) + "\n"
+            if self.remote_sink is not None:
+                # Remote WORM acknowledgement comes first. A remote failure prevents
+                # the local journal and case snapshot from being advanced.
+                self.remote_sink.append(record)
+
             flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT
             flags |= getattr(os, "O_NOFOLLOW", 0)
             try:
@@ -275,3 +719,33 @@ class AuditJournal:
                     f"audit journal append failed: {type(error).__name__}"
                 ) from error
             return record
+
+    def audit_status(self) -> dict[str, Any]:
+        """Return a verified local and (when configured) remote audit status."""
+        entries = self.verify()
+        result = {
+            "verified": True,
+            "event_count": len(entries),
+            "head_hash": entries[-1]["event_hash"] if entries else None,
+            "hmac_protected": self.key is not None,
+            "hmac_required": self.hmac_required,
+            "storage": "local_jsonl",
+            "remote_required": self.remote_required,
+            "external_worm_anchor": False,
+            "remote_verified_event_count": 0,
+        }
+        if self.remote_sink is not None:
+            result.update(
+                {
+                    "storage": "local_jsonl+aws_s3_object_lock",
+                    "external_worm_anchor": True,
+                    "remote_backend": "aws_s3_object_lock",
+                    "remote_bucket": self.remote_sink.bucket,
+                    "remote_prefix": self.remote_sink.prefix,
+                    "remote_retention_mode": "COMPLIANCE",
+                    "remote_retention_days": self.remote_sink.retention_days,
+                    "remote_verified_event_count": len(entries),
+                    "remote_kms_encrypted": True,
+                }
+            )
+        return result
