@@ -63,13 +63,11 @@ On the authorized approver's controlled machine:
 
     ./helper approval-sign \
       --private-key /secure/vault/verisight-approver-private.pem \
-      --approver-sub "stable-id-from-identity-system" \
-      --approver-name "Approver Display Name" \
-      --approver-role case-admin \
-      --approver-issuer "https://your-organization-identity-provider.example" \
       --valid-days 7
 
-The private-key passphrase is prompted interactively. The signer must be in CASE_APPROVAL_ALLOWED_ROLES; the issuer must match CASE_APPROVAL_ISSUER. The current approval is written to the case approval path.
+The private-key passphrase is prompted interactively. With REVIEWER_AUTH_REQUIRED=on (the default), the command launches an OIDC Authorization Code + PKCE login. The verified ID token supplies the subject, display name, issuer, and mapped role; the command requires case-admin, privacy-officer, or legal-counsel. CASE_APPROVAL_ISSUER must match OIDC_ISSUER_URL. The signed approval is written to the case approval path.
+
+Configure the OIDC client and role mapping as described in [REVIEWER_AUTH.md](REVIEWER_AUTH.md).
 
 Verify it:
 
@@ -79,11 +77,13 @@ Then set the separate global external-processing switch only after the organizat
 
     EXTERNAL_DATA_PROCESSING_AUTHORIZED=on
 
-## Important identity limitation
+## Identity and approval boundaries
 
-The Ed25519 signature proves that the approval payload was signed by the holder of the trusted private key. In this milestone, approver.sub, approver.display_name, and approver.role are signed assertions supplied to the signing command. The code does **not yet** log the approver into the identity provider or independently verify those attributes against OIDC/SAML. Protecting the private key and controlling who can invoke the signing workflow are therefore essential. The next identity milestone should issue these claims from a verified OIDC login and enforce role mapping from signed identity-provider claims.
+The signing CLI now performs OIDC Authorization Code + PKCE authentication when REVIEWER_AUTH_REQUIRED=on. The subject, display name, issuer, and role are derived from a cryptographically verified ID token and the configured group-to-role mapping; they are not typed into the signing command. The Ed25519 signature then binds those verified claims to the exact case and document snapshot.
 
-Do not treat this approval signature as a complete SSO, authenticated reviewer, case-level RBAC, or separation-of-duties solution.
+This provides authenticated identity for the local CLI workflow, but it is not a centrally hosted multi-user application. The organization must configure its real OIDC client, issuer, group claims, MFA policy, and key custody. Separation-of-duties enforcement, case assignment, revocation/session management, and tamper-evident audit storage remain separate deployment controls. See [REVIEWER_AUTH.md](REVIEWER_AUTH.md).
+
+In local development only, REVIEWER_AUTH_REQUIRED=off permits manually supplied identity labels. Never use that mode for production or real customer data.
 
 ## Development and tests
 
