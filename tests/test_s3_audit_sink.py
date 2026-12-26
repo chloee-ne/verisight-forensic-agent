@@ -42,6 +42,9 @@ class FakeS3Client:
         self.delete_markers: list[dict] = []
         self.raise_after_put = False
 
+    def get_bucket_location(self, **kwargs):
+        return {"LocationConstraint": REGION}
+
     def get_bucket_versioning(self, **kwargs):
         return {"Status": self.versioning}
 
@@ -157,6 +160,23 @@ class S3ObjectLockAuditTests(unittest.TestCase):
             "event_hash": f"{sequence:064x}",
             "hmac_sha256": "c" * 64,
         }
+
+    def test_bucket_region_must_match_configured_region(self) -> None:
+        class WrongRegionClient(FakeS3Client):
+            def get_bucket_location(self, **kwargs):
+                return {"LocationConstraint": "us-west-2"}
+
+        with self.assertRaisesRegex(AuditIntegrityError, "actual AWS region"):
+            S3ObjectLockSink(
+                run_id="x",
+                bucket=BUCKET,
+                region=REGION,
+                prefix="audit",
+                expected_bucket_owner=OWNER,
+                kms_key_arn=KMS_KEY,
+                retention_days=30,
+                client=WrongRegionClient(),
+            )
 
     def test_bucket_requires_versioning(self) -> None:
         client = FakeS3Client(versioning="Suspended")
