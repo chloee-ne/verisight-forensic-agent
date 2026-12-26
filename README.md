@@ -337,9 +337,10 @@ The current main branch is a technical release candidate, not production-approve
 - [Real OIDC / MFA / RBAC integration test plan](docs/IDP_INTEGRATION_TEST_PLAN.md)
 - [Provider due diligence and data-processing review](docs/PROVIDER_DUE_DILIGENCE.md)
 - [Security and privacy assessment runbook](docs/SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md)
+- [Maker-checker and tamper-evident audit controls](docs/MAKER_CHECKER_AND_AUDIT_CONTROLS.md)
 - [Independent validation execution plan](docs/INDEPENDENT_VALIDATION_EXECUTION_PLAN.md)
 - [IP and Agensi launch decision](docs/COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md)
 - [Release gate evidence register](docs/templates/RELEASE_GATE_EVIDENCE_REGISTER.csv)
 - [Release decision record template](docs/templates/RELEASE_DECISION_RECORD_TEMPLATE.md)
 
-Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off and CASE_APPROVAL_REQUIRED=on until the provider, client/controller, privilege and security approvals for the exact data path and matter are documented. Keep REVIEWER_AUTH_REQUIRED=on; MFA assurance and separation-of-duties limitations must be closed or formally prevent production approval. A green CI run is not an independent security, privacy or model-validation result.
+Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off and CASE_APPROVAL_REQUIRED=on until the provider, client/controller, privilege and security approvals for the exact data path and matter are documented. Keep REVIEWER_AUTH_REQUIRED=on and configure a managed audit HMAC key. Local maker-checker and hash-chain controls do not replace real-IdP integration, remote WORM storage, independent security review or matter-level reviewer governance. A green CI run is not an independent security, privacy or model-validation result.
