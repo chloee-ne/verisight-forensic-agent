@@ -31,15 +31,14 @@ CASE_DIR=../cases/other ./helper setup # work on a different case
 
 ## Repository map
 
-- `legal_agent/` — the agent you build: the agentic loop (`loop.py`), and `system_instructions.md`, how it works any case (sent as its system prompt every turn; edit it to change how the agent works).
-- `verification/` — the verification layer (`VERIFICATION=on`), every check in one place: one file per check, each with `run_verification(ctx, work)`: `verify_checklist.py` and `verify_memo.py` you build, `verify_claims.py` and `verify_evidence_request.py` are pre-built. See `VERIFICATION.md`; escalation and resume in `ESCALATION_RULES.md`.
-- `agent_kit/` — pre-built plumbing:
-  - `tools/` — one file per tool: what the model sees and what happens when it calls it; `tools.definitions()` and `tools.run()` are all the loop needs;
-  - `progress.py` — a run on disk (`new_run`, `save_progress`, `load_progress`), `resume` after a person acts, and `branch`;
-  - `case_record.py` — the simulated case-management system the agent acts on;
-  - `document_text.py` — each document's saved text, the source of truth every quote is checked against;
-  - `client.py` — the OpenAI client for the Meta Model API; `settings.py` — the `.env` settings.
-- `tests/` — offline tests and the offline Model API they use (`fake_model.py`).
-- `workspace/inbox/` — documents the agent can see. `workspace/runs/` — each run's saved progress. `workspace/case_records/` — case records. `workspace/cache/` — extracted text.
+- `legal_agent/` — the agent loop (`loop.py`) and `system_instructions.md`, sent as its system prompt every turn.
+- `verification/` — the verification layer (`VERIFICATION=on`), with checklist, memo, claim, and evidence-request checks. See [`VERIFICATION.md`](VERIFICATION.md), especially the limitations of multimodal signature screening.
+- `agent_kit/` — case records, evidence tools, document analysis, model client, and settings.
+- `tests/` — offline tests and the fake Model API used by them.
+- `workspace/inbox/` — documents visible to the agent. `workspace/runs/` — saved progress. `workspace/case_records/` — case records. `workspace/cache/` — extracted text.
 
 When the agent escalates for missing evidence, the run stops; once new documents are released into the inbox, resume the same run.
+
+## Agensi Skill adaptation
+
+The separate marketplace-oriented adaptation is in [`../integrations/agensi/`](../integrations/agensi/). It is experimental and is not feature-equivalent to this Python application. It must be tested in each target agent environment before publication.
