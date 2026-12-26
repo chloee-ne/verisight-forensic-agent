@@ -35,6 +35,8 @@ class AgensiSkillPackageTests(unittest.TestCase):
         self.assertIn("not a legal opinion", content)
         self.assertIn("human", content)
         self.assertIn("signature", content)
+        self.assertIn("provenance", content)
+        self.assertIn("qualified human", content)
         self.assertIn("privileged", content)
 
     def test_zip_is_flat_and_contains_only_the_eight_package_files(self) -> None:
