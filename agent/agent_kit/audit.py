@@ -273,7 +273,14 @@ class S3ObjectLockSink:
                 )
             if retain_until.tzinfo is None:
                 retain_until = retain_until.replace(tzinfo=timezone.utc)
-            expected_until = self._event_time(record) + timedelta(days=self.retention_days)
+            last_modified = head.get("LastModified")
+            if not isinstance(last_modified, datetime):
+                raise AuditIntegrityError(
+                    f"S3 audit object {record.get('seq')} has no server-side LastModified timestamp"
+                )
+            if last_modified.tzinfo is None:
+                last_modified = last_modified.replace(tzinfo=timezone.utc)
+            expected_until = last_modified.astimezone(timezone.utc) + timedelta(days=self.retention_days)
             if retain_until.astimezone(timezone.utc) < expected_until - timedelta(minutes=2):
                 raise AuditIntegrityError(
                     f"S3 audit object {record.get('seq')} has a shorter-than-required retention period"
@@ -430,7 +437,8 @@ class S3ObjectLockSink:
 
         key = self._key(sequence)
         body = _canonical_bytes(record)
-        retain_until = self._event_time(record) + timedelta(days=self.retention_days)
+        # Start retention when S3 receives this version, including legacy-event migration.
+        retain_until = datetime.now(timezone.utc) + timedelta(days=self.retention_days)
         request = {
             "Bucket": self.bucket,
             "Key": key,
