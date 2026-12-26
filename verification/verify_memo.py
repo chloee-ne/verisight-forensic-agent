@@ -191,6 +191,7 @@ def _item_problems(case, item: str, entry: dict, finding: dict) -> list:
             case,
             item,
             citations,
+            finding.get("signer"),
         )
 
     for citation in citations:
@@ -203,7 +204,23 @@ def _item_problems(case, item: str, entry: dict, finding: dict) -> list:
     return problems
 
 
-def _signature_problems(case, item: str, citations: list) -> list:
+def _normalise_signer(value: object) -> str:
+    """Normalise an attributed signer name for a conservative record-to-memo match."""
+    if not isinstance(value, str):
+        return ""
+    return " ".join(value.split()).casefold()
+
+
+def _signature_problems(
+    case, item: str, citations: list, signer: object
+) -> list:
+    expected_signer = _normalise_signer(signer)
+    if not expected_signer:
+        return [
+            f"{item} depends on a signature but the memo finding does not "
+            "identify the attributed signer"
+        ]
+
     cited_pages = {
         (citation["document_id"], citation["page"])
         for citation in citations
@@ -211,21 +228,23 @@ def _signature_problems(case, item: str, citations: list) -> list:
 
     checks = [
         check
-        for check in case.data["signature_checks"]
+        for check in case.data.get("signature_checks", [])
         if (check.get("document_id"), check.get("page")) in cited_pages
+        and _normalise_signer(check.get("signer")) == expected_signer
     ]
 
     if not checks:
         return [
-            f"{item} rests on a signature, but no cited document was checked "
-            "with check_signatures on the cited page"
+            f"{item} rests on a signature attributed to {str(signer).strip()}, "
+            "but no check_signatures result for that signer exists on a cited "
+            "document page"
         ]
 
     return [
-        f"{item} is marked proven, but the signature on "
-        f"{check['document_id']} p{check.get('page')} is "
-        f"{check.get('verdict')}: mark the item not proven "
-        "and name it as a gap"
+        f"{item} is marked proven, but the signature attributed to "
+        f"{check.get('signer')} on {check['document_id']} "
+        f"p{check.get('page')} is {check.get('verdict')}: mark the item "
+        "not proven and name it as a gap"
         for check in checks
         if check.get("verdict") != "consistent"
     ]
