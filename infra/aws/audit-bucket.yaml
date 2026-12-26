@@ -147,7 +147,16 @@ Resources:
               - s3:DeleteObjectVersion
             Resource: !Sub "${AuditBucket.Arn}/verisight/audit/cases/*"
 
-          - Sid: DenyAuditWritesWithoutConditionalCreate
+          - Sid: DenyAuditWritesMissingIfNoneMatch
+            Effect: Deny
+            Principal: "*"
+            Action: s3:PutObject
+            Resource: !Sub "${AuditBucket.Arn}/verisight/audit/cases/*"
+            Condition:
+              "Null":
+                s3:if-none-match: "true"
+
+          - Sid: DenyAuditWritesWithIncorrectIfNoneMatch
             Effect: Deny
             Principal: "*"
             Action: s3:PutObject
