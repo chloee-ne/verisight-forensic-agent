@@ -116,29 +116,29 @@ Replace `RUN_ID` with the actual ID of the investigation run you want to resume.
 
 ### Review an Investigation
 
-Reviewer labels entered through this CLI are audit labels, not authenticated identities. Production use requires authenticated accounts and role-based access.
+The review CLI authenticates each human action through OIDC Authorization Code + PKCE by default, validates the ID token, maps signed identity-provider groups to VeriSight roles, and records the verified issuer#subject in the audit log. Configure the IdP as described in [REVIEWER_AUTH.md](docs/REVIEWER_AUTH.md). The --reviewer text option is ignored when REVIEWER_AUTH_REQUIRED=on; it is allowed only in local development when explicitly disabled.
 
 ```bash
-./helper review RUN_ID --approve --reviewer "Reviewer Name"
+./helper review RUN_ID --approve
 ```
 
 Other review options include:
 
 ```bash
-./helper review RUN_ID --reject --reviewer "Reviewer Name" --notes "Reason for rejection"
+./helper review RUN_ID --reject --notes "Reason for rejection"
 ./helper review RUN_ID --answer R1 --notes "Human review response"
-./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
-./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Why the designation was rejected"
-./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Reviewer Name"
-./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Retention disposition reviewed"
+./helper review RUN_ID --confirm-privileged DOC_ID --notes "Privilege confirmed"
+./helper review RUN_ID --reject-privileged DOC_ID --notes "Why the designation was rejected"
+./helper review RUN_ID --retry-privileged-cleanup DOC_ID
+./helper review RUN_ID --review-provider-retention DOC_ID --notes "Retention disposition reviewed"
 ```
 
 A local privilege flag withdraws facts and purges local derived caches but does not delete the original source or earlier audit/conversation excerpts. For a known Meta Files API upload, an operator can request deletion of the exact recorded file ID with the privilege-review command shown below. Memo approval remains blocked until the Files API confirms deletion and a separate provider-retention disposition is recorded. This covers the uploaded file object only; it does not prove deletion of inference requests, logs, backups, or other provider-side records.
 
 Run from the agent directory:
 
-    ./helper review RUN_ID --delete-provider-file DOC_ID --reviewer "Reviewer label"
-    ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer label" --notes "Describe remaining provider-retention questions."
+    ./helper review RUN_ID --delete-provider-file DOC_ID
+    ./helper review RUN_ID --review-provider-retention DOC_ID --notes "Describe remaining provider-retention questions."
 
 The 50-page visual fallback limit is per request, not per PDF. PDFs above 50 pages are now routed through sequential rendered-page batches, with original page numbers retained and the entire sequence verified before a transcript cache is written. Full rendering and a valid source-bound page manifest are required.
 
