@@ -1,9 +1,9 @@
 """Each document's text, the source of truth for every quote: the inbox, page images, and
-text extraction through the Files API. Used by analyze_document, the case record, and the
-memo rules.
+text extracted through the Files API or rendered-page fallback. Used by analyze_document,
+the case record, and the memo rules.
 
-Each document's text is extracted once (uploaded through the Files API, then transcribed
-by the model), saved under workspace/cache/ keyed by the file's SHA-256, and reused.
+Each document's text is extracted once (normally via the Files API, with rendered-page
+fallback for rejected PDFs), saved under workspace/cache/ keyed by SHA-256, and reused.
 Every quote is checked against that saved text (quote_on_page); record_fact refuses a
 quote that is not on the stated page.
 """
