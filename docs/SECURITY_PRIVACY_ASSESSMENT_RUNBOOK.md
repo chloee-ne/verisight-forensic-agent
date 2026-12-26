@@ -34,7 +34,7 @@ No Critical findings may remain open for production. High findings must be fixed
 | SEC-03 | RBAC | Test every command against every role, including deny-by-default | Code maps groups to roles; live group claim and role design untested | Role matrix and negative tests |
 | SEC-04 | Revocation | Disable account/remove group, test new and already-started process behavior | CLI authenticates per action; instant revocation is not guaranteed | IdP audit plus observed propagation time |
 | SEC-05 | Separation of duties | Prevent preparer from approving own memo; enforce case assignment | Local OIDC-principal maker-checker added; real-IdP two-account test and matter assignment remain open | Approved policy, integration test, and independent review |
-| SEC-06 | Audit integrity | Modify, truncate, reorder and replace JSON audit events; verify detection and recovery | Local SHA-256 chain and optional HMAC bind case state; remote WORM and external anchoring not established | Attack/recovery test and independently administered storage design |
+| SEC-06 | Audit integrity | Modify, truncate, reorder and replace JSON audit events; verify detection and recovery | Local SHA-256/HMAC chain plus AWS S3 Object Lock COMPLIANCE adapter, SSE-KMS, version inventory checks and fail-closed writes; no AWS bucket provisioned | Live bucket test, external CloudTrail monitoring, recovery exercise and independent review |
 | SEC-07 | Case isolation | Attempt path traversal, run-ID substitution and cross-case reads/writes | No production multi-tenant service boundary is established | Negative access tests and architecture decision |
 | SEC-08 | External processing | Bypass global flag or signed case approval through every model call, branch, verification or fallback path | Fail-closed gates and offline tests exist | Call graph, negative integration tests |
 | SEC-09 | Intake and privilege | Identify privileged/restricted documents before any transmission | Human privilege review exists; preflight classification remains a gap | Intake policy and egress test |
@@ -98,3 +98,16 @@ Use the evidence register at docs/templates/RELEASE_GATE_EVIDENCE_REGISTER.csv. 
 The local implementation now includes a separate preparer acknowledgement and a different-principal approval check for verified memos. It also adds a case-bound JSONL hash chain, state-digest binding, case/journal reference verification and optional HMAC signing with a configured secret. The automated test suite includes positive and negative maker-checker cases and tamper/key-integrity checks.
 
 The implementation is not a remote immutable audit service. Remote WORM retention, external checkpoints, alerting, independent key custody/rotation, multi-process deployment review, real-IdP two-account evidence, and independent attack/recovery testing remain outstanding. Keep SEC-05 and SEC-06 open until those residual items have an owner, evidence and reviewer sign-off. The exact implementation and limitations are documented in [MAKER_CHECKER_AND_AUDIT_CONTROLS.md](MAKER_CHECKER_AND_AUDIT_CONTROLS.md).
+
+## 8. Remote audit control implementation — 2026-12-26
+
+A reference remote audit adapter and AWS deployment package have been added:
+- `agent_kit.audit.S3ObjectLockSink` writes one deterministic object per event with `If-None-Match: *`, Object Lock COMPLIANCE retention and SSE-KMS.
+- The adapter checks expected bucket ownership, Versioning, Object Lock and exact default retention before operating.
+- On case open, it compares the complete S3 object-version inventory to the local journal, rejects delete markers and duplicate/unexpected versions, then verifies object contents, hash metadata, lock mode, retention date and KMS key.
+- The remote acknowledgement precedes the local journal append and case JSON update. Remote failure blocks the case write.
+- The CloudFormation template creates the S3 bucket, retention configuration, KMS key, public-access blocks and bucket policy. A separate writer policy template limits the app role to audit event objects and KMS use through S3.
+
+The remote objects contain audit envelope metadata and cryptographic digests, not source evidence, memo text or prompts. `AUDIT_REMOTE_REQUIRED=on` is mandatory in the production example; CI explicitly sets it off and unit tests use a mocked S3 client. No AWS account resource has been deployed from this repository. SEC-06 remains open until an owner deploys the stack, configures role/secret custody, validates a live S3 write/read/tamper path, exercises recovery and obtains independent security approval.
+
+Use [REMOTE_WORM_AWS_S3.md](REMOTE_WORM_AWS_S3.md) for execution details. The retention period is an organizational legal/records decision and must be approved before stack creation.

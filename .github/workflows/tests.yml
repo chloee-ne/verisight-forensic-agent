@@ -28,7 +28,26 @@ jobs:
         env:
           VERIFICATION: "on"
           AUDIT_LOG_HMAC_REQUIRED: "off" # CI uses the local SHA-256 chain; production requires a managed HMAC key
+          AUDIT_REMOTE_REQUIRED: "off" # CI uses mocked S3; no AWS account or credentials are configured
         run: python -m unittest discover -s tests -v
+
+
+  aws-infrastructure-validation:
+    name: AWS infrastructure templates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install CloudFormation linter
+        run: python -m pip install --upgrade cfn-lint
+      - name: Validate S3 Object Lock bucket and KMS template
+        run: cfn-lint infra/aws/audit-bucket.yaml
+      - name: Validate writer IAM policy JSON
+        run: python -m json.tool infra/aws/audit-writer-policy.template.json > /dev/null
 
   agent-tests:
     name: Agent test suite
@@ -51,4 +70,5 @@ jobs:
         env:
           VERIFICATION: "on"
           AUDIT_LOG_HMAC_REQUIRED: "off" # CI uses the local SHA-256 chain; production requires a managed HMAC key
+          AUDIT_REMOTE_REQUIRED: "off" # CI uses mocked S3; no AWS account or credentials are configured
         run: python -m unittest discover -s tests -v

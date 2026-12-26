@@ -107,6 +107,7 @@ case "$COMMAND" in
     load_env
     # Automated tests deliberately use an unkeyed local chain; production must require HMAC.
     export AUDIT_LOG_HMAC_REQUIRED=off
+    export AUDIT_REMOTE_REQUIRED=off
     if [[ "${1:-}" == "--no-verification" ]]; then
       export VERIFICATION=off
     else
