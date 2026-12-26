@@ -61,12 +61,59 @@ def load_run(root: Path, run_id: str) -> dict[str, Any]:
     if damages_path.is_file():
         try:
             candidate = json.loads(damages_path.read_text(encoding="utf-8"))
-            if candidate.get("run_id") == run_id and candidate.get("schema_version") == 2:
+            if not isinstance(candidate, dict):
+                candidate = None
+            if (
+                candidate
+                and candidate.get("run_id") == run_id
+                and candidate.get("schema_version") == 2
+            ):
+                damages = candidate
+            elif (
+                candidate
+                and candidate.get("run_id") == run_id
+                and candidate.get("schema_version") == 3
+                and _damages_sources_current(candidate, case)
+            ):
                 damages = candidate
         except (OSError, json.JSONDecodeError, AttributeError):
             damages = None
 
     return {"run_id": run_id, "progress": progress, "case": case, "damages": damages}
+
+
+def _damages_sources_current(damages: dict, case: dict) -> bool:
+    """Reject new-format calculations whose recorded source facts were withdrawn or flagged."""
+    sources = damages.get("sources")
+    if not isinstance(sources, dict):
+        return False
+
+    facts = {
+        fact.get("id"): fact
+        for fact in _as_list(case.get("facts"))
+        if isinstance(fact, dict) and isinstance(fact.get("id"), str)
+    }
+    hidden = _privileged_ids(case)
+
+    for key in ("contract_cap", "uncapped_claim"):
+        references = sources.get(key)
+        if not isinstance(references, list) or not references:
+            return False
+        for reference in references:
+            if not isinstance(reference, dict):
+                return False
+            fact_id = reference.get("fact_id")
+            fact = facts.get(fact_id)
+            if fact is None:
+                return False
+            if fact.get("document_id") in hidden:
+                return False
+            if (
+                fact.get("document_id") != reference.get("document_id")
+                or str(fact.get("page")) != str(reference.get("page"))
+            ):
+                return False
+    return True
 
 
 def _e(value: Any) -> str:
