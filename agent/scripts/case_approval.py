@@ -67,7 +67,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         if args.command == "request":
-            purposes = args.purpose or ["investigation", "document_analysis"]
+            purposes = args.purpose or sorted(case_approval.ALLOWED_PURPOSES)
             value = case_approval.create_approval_request(ROOT, purposes)
             destination = case_approval.request_path(ROOT)
             destination.parent.mkdir(parents=True, exist_ok=True)
