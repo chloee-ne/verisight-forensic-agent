@@ -561,13 +561,26 @@ class KitTest(unittest.TestCase):
             "not_attempted_manual_review_required",
             reviewed["provider_deletion_status"],
         )
+        file_id = flag.get("provider_file_id")
+        self.assertTrue(file_id)
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "delete_requested", "reviewer-legacy"
+        )
+        case.record_provider_file_deletion(
+            "DOC-REPORT", file_id, "deleted_from_files_api", "reviewer-legacy"
+        )
+        self.assertTrue(
+            document_text.clear_provider_file_id(self.root, "DOC-REPORT", file_id)
+        )
         retention = case.review_provider_retention(
             "DOC-REPORT",
-            "Reviewed provider-side retention requirements; no remote deletion is claimed.",
+            "Synthetic test records deletion of the known Files API upload. Other "
+            "provider-side records were not verified as erased.",
             "reviewer-legacy",
         )
         self.assertEqual("reviewed", retention["provider_retention_review"])
-        self.assertFalse(retention["remote_deletion_attempted"])
+        self.assertTrue(retention["remote_file_deleted_from_files_api"])
+        self.assertFalse(retention["complete_provider_erasure_proven"])
 
     def test_privileged_flag_still_blocks_document_when_local_purge_fails(self) -> None:
         self.read(["DOC-REPORT"])
@@ -613,7 +626,7 @@ class KitTest(unittest.TestCase):
             "transcription_cache_files_removed": 0,
             "analysis_cache_files_removed": 0,
             "rendered_page_files_removed": 0,
-            "provider_file_id_recorded": True,
+            "provider_file_id_recorded": False,
             "provider_deletion_attempted": False,
             "provider_retention_review_required": True,
         }
