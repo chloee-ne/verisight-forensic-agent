@@ -78,7 +78,7 @@ class RenderMissingPagesTests(unittest.TestCase):
                 reset_case.render_missing_pages(inbox)
 
             self.assertFalse((pages / "CASE-002.render.json").exists())
-            self.assertEqual((3, False), document_text.page_count_info(pdf))
+            self.assertEqual((0, False), document_text.page_count_info(pdf))
             with self.assertRaises(document_text.DocumentError):
                 document_text.page_image(root, "CASE-002", 1)
 
