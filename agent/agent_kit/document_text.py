@@ -561,6 +561,11 @@ def _transcribe_rendered_pages(
 
 def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
     """Extract once; use complete, bounded page batches when visual fallback is required."""
+    from .settings import require_external_data_processing_authorized
+
+    require_external_data_processing_authorized(
+        root, purpose="document_analysis", document_ids=[document_id]
+    )
     existing = cached_text(root, document_id)
     if existing is not None:
         return existing
