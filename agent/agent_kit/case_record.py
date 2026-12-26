@@ -226,7 +226,7 @@ class CaseRecord:
         numbers = []
         for fact in self.data.get("facts", []):
             if isinstance(fact, dict):
-                match = re.fullmatch(r"F(\\d+)", str(fact.get("id", "")))
+                match = re.fullmatch(r"F(\d+)", str(fact.get("id", "")))
                 if match:
                     numbers.append(int(match.group(1)))
 
@@ -236,7 +236,7 @@ class CaseRecord:
             detail = event.get("detail")
             if not isinstance(detail, dict):
                 continue
-            match = re.fullmatch(r"F(\\d+)", str(detail.get("fact", "")))
+            match = re.fullmatch(r"F(\d+)", str(detail.get("fact", "")))
             if match:
                 numbers.append(int(match.group(1)))
 
