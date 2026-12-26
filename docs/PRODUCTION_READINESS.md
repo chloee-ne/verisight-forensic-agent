@@ -59,7 +59,7 @@ Until all applicable gates are closed, the correct status remains **prototype / 
 The technical baseline on main is commit a6586f79b5c4eb6764d6b97ab1785a83058c0a8d. At the time of this assessment, GitHub Actions reports success for Root tests, Agent tests, both dependency audits, Agensi Skill package validation/build/upload, and Pages build/deployment. The repository has no open pull requests or issues. This proves the tested code and package workflow ran successfully; it does not prove real-IdP integration, external security approval, legal authority, model accuracy or production readiness.
 
 The following newly explicit blockers must be tracked separately:
-- **MFA assurance:** the local OIDC code does not currently enforce a required ACR/AMR assurance claim. Require an application-specific IdP MFA policy with sign-in-log proof, or implement application-side assurance-claim enforcement and negative tests.
+- **MFA assurance:** the local OIDC code now supports configurable ACR/AMR allow-lists and fails closed if authenticated review is enabled without at least one configured assurance claim. Actual IdP claim values, MFA policy and sign-in-log proof remain unconfigured and untested.
 - **Separation of duties:** the local CLI does not yet prevent a preparer from approving their own memo or enforce case-specific reviewer assignment.
 - **Audit integrity:** the case record is a locally writable JSON file. It is not immutable or tamper-proof. Production needs separately administered append-only/WORM audit storage and tamper-detection evidence.
 - **Case isolation:** a production multi-tenant service boundary has not been established. The current product is a local CLI workflow.
