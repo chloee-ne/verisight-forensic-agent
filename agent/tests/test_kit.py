@@ -381,6 +381,53 @@ class KitTest(unittest.TestCase):
             result["provider_deletion_status"],
         )
 
+    def test_legacy_privileged_flag_reconciles_cache_purge_and_can_be_reviewed(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        case.data["flags"].append({
+            "kind": "privileged",
+            "document_id": "DOC-REPORT",
+            "reason": "legacy flag",
+            "review": "pending",
+            "at": "2026-01-01T00:00:00Z",
+        })
+        case._save("legacy_flag_seeded", "test", {})
+
+        flag = case.flag_privileged("DOC-REPORT", "reconcile legacy flag")
+        self.assertEqual("complete", flag["local_cache_purge"]["status"])
+        self.assertFalse((document_text.cache(self.root) / "text" / f"v3-{document['sha256']}.json").exists())
+
+        reviewed = case.review_privileged(
+            "DOC-REPORT", "confirmed", "Confirmed after review.", "reviewer-legacy"
+        )
+        self.assertEqual("confirmed", reviewed["decision"])
+        self.assertEqual(
+            "not_attempted_manual_review_required",
+            reviewed["provider_deletion_status"],
+        )
+
+    def test_privileged_flag_still_blocks_document_when_local_purge_fails(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready", "DOC-REPORT", 1,
+            "Open Severity 1 defects: 21", "Fact before the flag."
+        )
+
+        with mock.patch.object(
+            document_text,
+            "purge_local_document_caches",
+            side_effect=PermissionError("cache directory is read-only"),
+        ):
+            flag = case.flag_privileged("DOC-REPORT", "privilege concern")
+
+        self.assertEqual("failed", flag["local_cache_purge"]["status"])
+        self.assertEqual("PermissionError", flag["local_cache_purge"]["error_type"])
+        self.assertTrue(case.flagged("DOC-REPORT"))
+        self.assertEqual([], case.data["facts"])
+        self.assertEqual([], case.data["checklist"]["not_ready"]["facts"])
+
     def test_privilege_decision_is_explicit_and_never_restores_withdrawn_facts(self) -> None:
         self.read(["DOC-REPORT"])
         case = self.case()
