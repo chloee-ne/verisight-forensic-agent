@@ -217,6 +217,16 @@ class OIDCTokenVerificationTests(unittest.TestCase):
         self.assertEqual({"error": "state_mismatch"}, type(handler).callback_result)
         handler.send_response.assert_called_once_with(400)
 
+    def test_oidc_network_redirect_cannot_downgrade_to_http(self):
+        from urllib.request import Request
+
+        handler = identity._HTTPSOnlyRedirectHandler()
+        request = Request("https://identity.example.test/token")
+        with self.assertRaisesRegex(IdentityError, "HTTPS URL"):
+            handler.redirect_request(
+                request, None, 302, "Found", {}, "http://attacker.example/token"
+            )
+
     def test_redirect_must_be_loopback_http(self):
         with self.assertRaisesRegex(IdentityError, "localhost/127.0.0.1"):
             identity._loopback_redirect("https://public.example/callback")
