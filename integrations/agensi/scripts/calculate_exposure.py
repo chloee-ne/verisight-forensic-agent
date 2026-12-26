@@ -82,6 +82,7 @@ def calculate(cap: Decimal, claim: Decimal, currency: str) -> dict:
             },
             "interpretation_limits": [
                 "Arithmetic only; the inputs have not been independently verified.",
+            "This is not a determination of legal exposure or recoverable damages.",
                 "The stated cap may not be the contractually applicable cap.",
                 "The calculation does not establish amounts invoiced, accepted, due, or actually paid.",
                 "The calculation does not establish that a claimed loss was incurred, accounted for, caused, recoverable, or legally owed.",
