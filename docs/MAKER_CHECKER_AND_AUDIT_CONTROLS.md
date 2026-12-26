@@ -80,7 +80,7 @@ If the journal exists but the case snapshot is missing, if the two records disag
 The application now supports a remote sink using a versioned S3 general-purpose bucket with Object Lock `COMPLIANCE`, default retention, per-object retention, SSE-KMS and conditional `If-None-Match: *` writes. Each audit event is a separate object with a deterministic sequence key under a SHA-256 digest of the run ID. The object contains audit metadata and hashes only; source documents, evidence quotes, prompts and memo bodies are not uploaded.
 
 When `AUDIT_REMOTE_REQUIRED=on`, case opening checks:
-- Expected AWS bucket owner and configured region/KMS key ARN.
+- Expected AWS bucket owner and actual bucket region match the configured region/KMS key ARN.
 - Bucket Versioning enabled and Object Lock enabled.
 - Bucket default COMPLIANCE retention exactly matches `AUDIT_S3_RETENTION_DAYS`.
 - The remote object-version inventory matches the complete local chain with no extra versions or delete markers.
@@ -89,7 +89,7 @@ When `AUDIT_REMOTE_REQUIRED=on`, case opening checks:
 
 Every event is written to S3 before the local JSONL journal and case snapshot advance. An AWS write error fails closed. If S3 accepted an event but local persistence then fails, the next case open detects the remote/local mismatch and stops for controlled recovery rather than silently forking the chain.
 
-Deploy the bucket and KMS key with [infra/aws/audit-bucket.yaml](../infra/aws/audit-bucket.yaml), then attach [infra/aws/audit-writer-policy.template.json](../infra/aws/audit-writer-policy.template.json) to the application IAM role. Follow [REMOTE_WORM_AWS_S3.md](REMOTE_WORM_AWS_S3.md) to configure `AUDIT_S3_BUCKET`, `AUDIT_S3_REGION`, `AUDIT_S3_EXPECTED_BUCKET_OWNER`, `AUDIT_S3_KMS_KEY_ARN`, `AUDIT_S3_RETENTION_DAYS` and `AUDIT_REMOTE_REQUIRED=on`.
+Remote mode requires `AUDIT_LOG_HMAC_REQUIRED=on` and a valid externally supplied HMAC key; the application refuses remote WORM mode if HMAC is disabled or the key is missing. Deploy the bucket and KMS key with [infra/aws/audit-bucket.yaml](../infra/aws/audit-bucket.yaml), then attach [infra/aws/audit-writer-policy.template.json](../infra/aws/audit-writer-policy.template.json) to the application IAM role. Follow [REMOTE_WORM_AWS_S3.md](REMOTE_WORM_AWS_S3.md) to configure `AUDIT_S3_BUCKET`, `AUDIT_S3_REGION`, `AUDIT_S3_EXPECTED_BUCKET_OWNER`, `AUDIT_S3_KMS_KEY_ARN`, `AUDIT_S3_RETENTION_DAYS` and `AUDIT_REMOTE_REQUIRED=on`.
 
 **No AWS infrastructure has been provisioned by this code change.** The adapter and templates exist, but the organization still needs to create the stack in its own account, assign runtime credentials, execute a live write/read/tamper test, monitor CloudTrail in an independent destination and conduct recovery testing.
 
