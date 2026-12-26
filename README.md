@@ -204,12 +204,12 @@ VERIFICATION=on python -m unittest discover -s tests -v
 
 A GitHub Actions workflow in `.github/workflows/tests.yml` runs both suites on pushes to `main` and pull requests targeting `main`. The workflow uses Python 3.11.
 
-The latest pre-fix PR #7 GitHub Actions run for commit `65f97ed45d9bfe7fcd56cb2306a9423e145cec94` on December 26, 2026 completed successfully ([workflow run #51918870737](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51918870737)). The run validates the offline suites at that commit; new code changes require a fresh run.
+The PR #7 signer-attribution changes were validated by GitHub Actions on December 26, 2026, at commit `aa0ce97781b373123d850b7aca94db8769120c31` in [workflow run #51920028015](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51920028015). Both offline test suites completed successfully.
 
 | Test suite | Total | Passed | Skipped | Failed |
 |---|---:|---:|---:|---:|
-| Root suite | 79 | 68 | 11 | 0 |
-| Agent suite | 89 | 78 | 11 | 0 |
+| Root suite | 81 | 70 | 11 | 0 |
+| Agent suite | 91 | 80 | 11 | 0 |
 
 These are offline automated tests using the repository's fake model. The 11 skipped tests in each suite are marked as covered by verification-enabled tests. The Agensi Skill package has additional structural and calculator regression tests in `tests/test_agensi_skill.py`.
 
