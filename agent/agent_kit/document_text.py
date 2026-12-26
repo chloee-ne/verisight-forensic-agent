@@ -241,12 +241,12 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
 
     try:
         file_id = _file_id(client, root, document)
-    except openai.BadRequestError as error:
+    except openai.BadRequestError:
         if document["modality"] != "pdf":
             raise
         file_id = None
         source = "rendered_pages"
-    
+
     last_error = ""
     for _attempt in range(MAX_ATTEMPTS):
         attempt_prompt = prompt
