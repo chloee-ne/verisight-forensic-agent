@@ -10,6 +10,7 @@ quote that is not on the stated page.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import re
@@ -17,6 +18,7 @@ import threading
 from pathlib import Path
 from typing import cast
 
+import openai
 from openai import OpenAI
 from openai.types.responses import Response
 
@@ -110,7 +112,7 @@ def ask(client: OpenAI, content: list) -> str:
     """One JSON-mode model call. Returns the output text."""
     response = client.responses.create(
         model=model(),
-        input=[{"role": "user", "content": content}],
+        input=[{"type": "message", "role": "user", "content": content}],
         text={"format": {"type": "json_object"}},
     )
     return cast(Response, response).output_text
@@ -167,27 +169,75 @@ TRANSCRIBE_PROMPT = (
 )
 
 
+def _image_data_url(image: Path) -> str:
+    """Encode one rendered page as a data URL for the Responses API."""
+    encoded = base64.b64encode(image.read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
+
+
+def _rendered_page_content(root: Path, document: dict, prompt: str) -> list:
+    """Build a visual fallback request from every rendered page of a PDF."""
+    if document["pages"] > 50:
+        raise DocumentError(
+            f"{document['id']} has {document['pages']} pages; the visual fallback "
+            "supports at most 50 page images per request"
+        )
+    content = [
+        {
+            "type": "input_text",
+            "text": (
+                prompt
+                + "\nThe attached images are the document's pages in page-number order. "
+                "Transcribe every page and preserve its original page number."
+            ),
+        }
+    ]
+    for page in range(1, document["pages"] + 1):
+        image = page_image(root, document["id"], page)
+        content.append(
+            {"type": "input_image", "image_url": _image_data_url(image)}
+        )
+    return content
+
+
 def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
-    """Extract once, save under workspace/cache/text/<sha>.json (see the module docstring)."""
+    """Extract once, saving native file text or a rendered-page fallback."""
     existing = cached_text(root, document_id)
     if existing is not None:
         return existing
+
     document = get_document(root, document_id)
     file_id = _file_id(client, root, document)
-    prompt = TRANSCRIBE_PROMPT.format(doc_id=document["id"], pages=document["pages"])
+    prompt = TRANSCRIBE_PROMPT.format(
+        doc_id=document["id"], pages=document["pages"]
+    )
     error = ""
+    source = "files_api"
+
     for _attempt in range(MAX_ATTEMPTS):
-        output = ask(
-            client,
-            [
-                {
-                    "type": "input_text",
-                    "text": prompt
-                    + (f"\nYour previous output was invalid: {error}" if error else ""),
-                },
-                {"type": "input_file", "file_id": file_id},
-            ],
-        )
+        try:
+            output = ask(
+                client,
+                [
+                    {"type": "input_text", "text": prompt},
+                    {"type": "input_file", "file_id": file_id},
+                ],
+            )
+        except openai.BadRequestError as file_error:
+            if document["modality"] != "pdf":
+                raise
+            try:
+                output = ask(
+                    client,
+                    _rendered_page_content(root, document, prompt),
+                )
+                source = "rendered_pages"
+            except (DocumentError, openai.APIError) as fallback_error:
+                raise DocumentError(
+                    f"Meta API rejected the PDF file input for {document_id}; "
+                    f"rendered-page fallback also failed: {fallback_error}"
+                ) from fallback_error
+
         try:
             parsed = json.loads(output)
             pages = [
@@ -196,13 +246,21 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
             ]
             if not pages:
                 raise ValueError("no pages")
+            expected = set(range(1, document["pages"] + 1))
+            returned = {p["page"] for p in pages}
+            if returned != expected:
+                raise ValueError(
+                    f"expected pages {sorted(expected)}, got {sorted(returned)}"
+                )
             break
         except (ValueError, KeyError, TypeError) as problem:
             error = str(problem)
     else:
-        raise DocumentError(f"could not extract text from {document_id}: {error}")
-    return _save_text(root, document, pages, "files_api", file_id)
+        raise DocumentError(
+            f"could not extract text from {document_id}: {error}"
+        )
 
+    return _save_text(root, document, pages, source, file_id)
 
 def _save_text(
     root: Path,
