@@ -98,6 +98,33 @@ class SignedCaseApprovalTests(unittest.TestCase):
                 self.root, purpose="investigation"
             )
 
+    def test_source_document_change_that_is_not_copied_to_inbox_fails_closed(self) -> None:
+        source_dir = self.root / "case/documents"
+        source_dir.mkdir(exist_ok=True)
+        source = source_dir / "DOC-REPORT.pdf"
+        source.write_bytes((self.root / "workspace/inbox/DOC-REPORT.pdf").read_bytes())
+        self.approve()
+        source.write_bytes(source.read_bytes() + b"source-changed")
+        with self.assertRaisesRegex(CaseApprovalError, "source case file and inbox copy differ"):
+            settings.require_external_data_processing_authorized(
+                self.root, purpose="investigation"
+            )
+
+    def test_modified_rendered_page_invalidates_approval(self) -> None:
+        import hashlib
+
+        self.approve()
+        image_path = self.root / "workspace/inbox/pages/DOC-REPORT-p1.png"
+        manifest_path = self.root / "workspace/inbox/pages/DOC-REPORT.render.json"
+        image_path.write_bytes(image_path.read_bytes() + b"tampered-render")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["pages"][0]["sha256"] = hashlib.sha256(image_path.read_bytes()).hexdigest()
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(CaseApprovalError, "documents changed"):
+            settings.require_external_data_processing_authorized(
+                self.root, purpose="investigation"
+            )
+
     def test_changed_case_objective_invalidates_approval(self) -> None:
         self.approve()
         objective = self.root / "case/objective.md"
