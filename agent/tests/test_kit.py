@@ -67,6 +67,46 @@ class KitTest(unittest.TestCase):
         ]
         self.assertEqual(1, len(extractions))
         self.assertEqual(1, len([c for c in self.fake.calls if c[0] == "upload"]))
+        transcription = next(
+            c[1]
+            for c in self.fake.calls
+            if c[0] == "respond"
+            and "Transcribe document" in json.dumps(c[1])
+        )
+        self.assertEqual("message", transcription["input"][0]["type"])
+
+    def test_pdf_extraction_falls_back_to_rendered_page_images_on_bad_request(self) -> None:
+        original = self.fake.responder
+
+        def reject_uploaded_file(kind, payload):
+            if kind == "respond":
+                blocks = [
+                    block
+                    for message in payload.get("input", [])
+                    for block in message.get("content", [])
+                    if isinstance(block, dict)
+                ]
+                if any(block.get("type") == "input_file" for block in blocks):
+                    raise Refused("PDF file input rejected")
+            return original(kind, payload)
+
+        self.fake.responder = reject_uploaded_file
+        result = self.read(["DOC-REPORT"])[ "documents" ][0]
+
+        self.assertTrue(result["evidence"])
+        cached = document_text.cached_text(self.root, "DOC-REPORT")
+        self.assertEqual("rendered_pages", cached["source"])
+
+        transcription = [
+            payload
+            for kind, payload in self.fake.calls
+            if kind == "respond"
+            and "Transcribe document" in json.dumps(payload)
+        ][-1]
+        blocks = transcription["input"][0]["content"]
+        self.assertEqual("message", transcription["input"][0]["type"])
+        self.assertTrue(any(b.get("type") == "input_image" for b in blocks))
+        self.assertFalse(any(b.get("type") == "input_file" for b in blocks))
 
     def test_reading_marks_quotes_verified_against_saved_text(self) -> None:
         record = self.read(["DOC-MINUTES"], "who said it was ready")["documents"][0][
@@ -260,6 +300,33 @@ class KitTest(unittest.TestCase):
 
     def test_documents_read_are_remembered(self) -> None:
         self.tool("analyze_document", {"document_ids": ["DOC-REPORT"], "request": "x"})
+        self.assertEqual(
+            ["DOC-REPORT"], CaseRecord(self.root, self.run_id).data["read_ids"]
+        )
+
+    def test_failed_document_analysis_does_not_mark_document_as_read(self) -> None:
+        original = self.fake.responder
+
+        def fail_memo_transcription(kind, payload):
+            if (
+                kind == "respond"
+                and "Transcribe document DOC-MEMO" in json.dumps(payload)
+            ):
+                raise Refused("simulated PDF API failure")
+            return original(kind, payload)
+
+        self.fake.responder = fail_memo_transcription
+        result = self.tool(
+            "analyze_document",
+            {
+                "document_ids": ["DOC-REPORT", "DOC-MEMO"],
+                "request": "review both documents",
+            },
+        )
+        by_id = {d["document_id"]: d for d in result["documents"]}
+
+        self.assertTrue(by_id["DOC-REPORT"]["evidence"])
+        self.assertIn("error:", by_id["DOC-MEMO"]["note"])
         self.assertEqual(
             ["DOC-REPORT"], CaseRecord(self.root, self.run_id).data["read_ids"]
         )
