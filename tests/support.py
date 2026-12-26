@@ -194,6 +194,8 @@ def release(root: Path) -> None:
         shutil.copy(path, inbox / path.name)
     for path in (root / "follow_up/pages").glob("*.png"):
         shutil.copy(path, inbox / "pages" / path.name)
+    for path in (root / "follow_up/pages").glob("*.render.json"):
+        shutil.copy(path, inbox / "pages" / path.name)
 
 
 def transcripts() -> dict:
