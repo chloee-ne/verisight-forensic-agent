@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,29 +18,104 @@ from agent_kit.settings import case_dir  # noqa: E402
 logger: logging.Logger = logging.getLogger(__name__)
 
 
-def render_missing_pages(inbox: Path) -> None:
-    """Best effort: render page images (pages/<ID>-p<n>.png) for PDFs that have none.
+_PDF_PAGE = re.compile(rb"/Type\s*/Page(?![a-zA-Z])")
 
-    Page images are used by check_signatures and as a fallback when the Files API rejects
-    a PDF. Needs pdftoppm (poppler); skipped if it is missing.
+
+def _pdf_page_total(pdf: Path) -> int | None:
+    """Read the PDF page tree with Poppler when available, then use a byte-level fallback."""
+    pdfinfo = shutil.which("pdfinfo")
+    if pdfinfo:
+        try:
+            result = subprocess.run(
+                [pdfinfo, str(pdf)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+            if result.returncode == 0:
+                for line in result.stdout.splitlines():
+                    match = re.match(r"^Pages:\s*(\d+)\s*$", line)
+                    if match:
+                        total = int(match.group(1))
+                        if total > 0:
+                            return total
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            pass
+
+    try:
+        total = len(_PDF_PAGE.findall(pdf.read_bytes()))
+    except OSError:
+        return None
+    return total if total > 0 else None
+
+
+def render_missing_pages(inbox: Path) -> None:
+    """Ensure complete page renders for PDF signature checks and provider fallback.
+
+    Existing render files are reused only when their page numbers exactly cover the
+    PDF's known page count. Partial or uncertain render sets are replaced by a full
+    render. Needs pdftoppm (Poppler); if it is unavailable, the caller must fail closed
+    when a requested page image is missing.
     """
-    if shutil.which("pdftoppm") is None:
+    pdftoppm = shutil.which("pdftoppm")
+    if pdftoppm is None:
         return
+
     pages = inbox / "pages"
+    pages.mkdir(exist_ok=True)
     for pdf in sorted(inbox.glob("*.pdf")):
-        if any(pages.glob(f"{pdf.stem}-p*.png")):
+        existing = {
+            int(match.group(1))
+            for image in pages.glob(f"{pdf.stem}-p*.png")
+            if (match := re.search(r"-p(\d+)\.png$", image.name))
+        }
+        expected_count = _pdf_page_total(pdf)
+        if (
+            expected_count is not None
+            and existing == set(range(1, expected_count + 1))
+        ):
             continue
-        pages.mkdir(exist_ok=True)
+
         prefix = pages / f".render-{pdf.stem}"
-        result = subprocess.run(
-            ["pdftoppm", "-r", "100", "-gray", "-png", str(pdf), str(prefix)],
-            capture_output=True,
-        )
+        for stale in pages.glob(f".render-{pdf.stem}-*.png"):
+            stale.unlink()
+
+        try:
+            result = subprocess.run(
+                [pdftoppm, "-r", "100", "-gray", "-png", str(pdf), str(prefix)],
+                capture_output=True,
+                timeout=120,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            logger.warning("could not render pages for %s: %s", pdf.name, error)
+            continue
+
         if result.returncode:
             logger.warning("could not render pages for %s", pdf.name)
             continue
-        for image in pages.glob(f".render-{pdf.stem}-*.png"):
-            image.rename(pages / f"{pdf.stem}-p{int(image.stem.rsplit('-', 1)[1])}.png")
+
+        rendered = sorted(pages.glob(f".render-{pdf.stem}-*.png"))
+        rendered_numbers = set()
+        for image in rendered:
+            match = re.search(r"-(\d+)\.png$", image.name)
+            if not match:
+                continue
+            page_number = int(match.group(1))
+            destination = pages / f"{pdf.stem}-p{page_number}.png"
+            os.replace(image, destination)
+            rendered_numbers.add(page_number)
+
+        if expected_count is not None and rendered_numbers != set(
+            range(1, expected_count + 1)
+        ):
+            logger.warning(
+                "rendered page set for %s is incomplete: expected 1..%d, got %s",
+                pdf.name,
+                expected_count,
+                sorted(rendered_numbers),
+            )
 
 
 def reset(*, root: Path = ROOT, clear_runs: bool) -> int:
