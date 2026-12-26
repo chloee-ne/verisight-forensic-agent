@@ -64,7 +64,7 @@ A qualified privacy/legal reviewer should map data categories, processing purpos
 - [ ] Written client/organization authorization for every data category and provider path.
 - [ ] Provider terms, subprocessors, location, retention, training/use, and deletion scope reviewed.
 - [ ] Pre-upload privilege and confidentiality screening implemented and tested.
-- [ ] Real OIDC issuer/client configured and integration-tested, including MFA, group/role claims, disabled-user behavior, callback state/nonce, token expiry, and audit subject.
+- [ ] Real OIDC issuer/client configured and integration-tested, including configured acr/amr allow-lists, MFA policy/sign-in logs, group/role claims, disabled-user behavior, callback state/nonce, token expiry, and audit subject.
 - [ ] REVIEWER_AUTH_REQUIRED=on in all production environments; development-only escape hatch disabled.
 - [ ] Case-level RBAC and separation of duties tested.
 - [ ] Tamper-evident audit controls and retention policy approved.
