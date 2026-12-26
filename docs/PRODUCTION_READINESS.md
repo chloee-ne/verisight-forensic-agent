@@ -10,7 +10,8 @@ This document separates capabilities implemented in the repository from approval
 
 | Area | Current implementation | Required evidence before production |
 |---|---|---|
-| Reviewer identity and authority | CLI records an operator-entered reviewer label. It does not authenticate the person. | Deploy an identity-aware service with SSO/MFA, server-verified identity, case-level RBAC, separation of duties, session controls, and protected audit storage. |
+| Reviewer identity and authority | A separate signed case approval now binds authorization to the matter; approver subject/name/role are signed assertions, not yet OIDC-authenticated. The review CLI still has operator-entered reviewer labels. | Deploy OIDC authentication and verify role/group claims from the trusted issuer; bind every review action to the authenticated subject; implement case-level RBAC, separation of duties, session controls, and protected audit storage. |
+| Case-level external processing | Ed25519 approval now binds the objective, inbox document hashes, provider/model, purposes, and expiry. The private-key signing identity is not yet authenticated with OIDC. | Connect the signer to the organization's verified identity provider and enforce the approval workflow before any external request. |
 | Meta Files API deletion | A review command can delete a known upload ID and records whether the Files API confirmed deletion. | Test against an approved Meta account; review provider contracts/retention terms and confirm handling of inference requests, logs, backups, and other derivative records with the provider. |
 | Independent model validation | Offline fake-model tests and deterministic synthetic benchmarks are present. | Complete the independent, blind, human-adjudicated protocol in INDEPENDENT_VALIDATION_PROTOCOL.md. |
 | Security and privacy | Some fail-closed gates and evidence-handling safeguards exist. There is no independent security/privacy sign-off. | Complete SECURITY_PRIVACY_REVIEW.md, remediate findings, and obtain written approval from the responsible organization. |
@@ -19,7 +20,7 @@ This document separates capabilities implemented in the repository from approval
 
 ## Non-negotiable operating conditions
 
-1. Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off unless the responsible organization has documented authority to send the particular documents to the configured provider.
+1. Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off unless the responsible organization has documented authority to send the particular documents to the configured provider. Keep CASE_APPROVAL_REQUIRED=on and provision the trusted approval public key through a protected configuration channel.
 2. Do not use the CLI reviewer string as proof of reviewer identity. It is an audit label only.
 3. A successful Meta Files API deletion means only that the identified upload was deleted from that API. It is not proof that inference requests, logs, backups, abuse-monitoring records, or other provider-side material have been erased.
 4. A traceable citation is not proof that the cited source semantically supports a claim. Model output is not a legal opinion or forensic conclusion.
