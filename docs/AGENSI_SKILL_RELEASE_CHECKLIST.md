@@ -94,9 +94,9 @@ The package test suite verifies:
 - ZIP integrity and omission of repository-only README.
 - Exposure arithmetic, including above-cap, below-cap, zero-cap, and negative-input cases.
 
-These tests validate package structure and arithmetic only. They do not
-independently validate investigation quality, source authenticity, legal
-conclusions, or live model performance.
+GitHub Actions run [#51928020194](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51928020194) completed successfully on commit `04fb9ccb4d955cabcab6d5f2f7df82bb2853f617`: root suite 85 total / 74 passed / 11 skipped, and agent suite 91 total / 80 passed / 11 skipped.
+
+These tests validate package structure, arithmetic, and existing software behavior only. They do not independently validate investigation quality, source authenticity, legal conclusions, or live model performance.
 
 ## Legal and commercial decisions still required
 
