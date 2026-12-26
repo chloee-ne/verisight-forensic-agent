@@ -266,7 +266,7 @@ class S3ObjectLockAuditTests(unittest.TestCase):
         record = self.record()
         self.sink.verify_entries([])
         self.sink.append(record)
-        with self.assertRaisesRegex(AuditIntegrityError, "inventory does not match"):
+        with self.assertRaisesRegex(AuditIntegrityError, "unexpected event or sequence"):
             self.sink.verify_entries([])
 
     def test_remote_audit_requires_hmac_even_with_valid_secret(self) -> None:
