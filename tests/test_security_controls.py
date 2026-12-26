@@ -17,6 +17,7 @@ class MakerCheckerAndAuditTest(unittest.TestCase):
             os.environ,
             {
                 "AUDIT_LOG_HMAC_REQUIRED": "off",
+                "AUDIT_REMOTE_REQUIRED": "off",
                 "VERISIGHT_AUDIT_HMAC_KEY": "",
             },
             clear=False,
@@ -34,6 +35,46 @@ class MakerCheckerAndAuditTest(unittest.TestCase):
             "awaiting_signoff",
         )
         return case
+
+    def test_remote_sink_failure_prevents_local_journal_append(self) -> None:
+        class FailingRemote:
+            bucket = "remote-audit-test"
+            prefix = "verisight/audit"
+            retention_days = 30
+
+            def ensure_entries(self, entries):
+                self.entries = entries
+
+            def append(self, record):
+                raise AuditIntegrityError("remote WORM write unavailable")
+
+        remote = FailingRemote()
+        with tempfile.TemporaryDirectory() as root:
+            with patch.dict(
+                os.environ,
+                {
+                    "AUDIT_REMOTE_REQUIRED": "on",
+                    "AUDIT_LOG_HMAC_REQUIRED": "off",
+                },
+            ):
+                with patch(
+                    "agent_kit.audit.S3ObjectLockSink.from_environment",
+                    return_value=remote,
+                ):
+                    journal = __import__("agent_kit.audit", fromlist=["AuditJournal"]).AuditJournal(
+                        Path(root), "remote-write-failure"
+                    )
+                    with self.assertRaisesRegex(AuditIntegrityError, "remote WORM write unavailable"):
+                        journal.append(
+                            {
+                                "at": "2026-12-26T12:00:00+00:00",
+                                "actor": "runtime",
+                                "action": "created",
+                                "detail_hash": "d" * 64,
+                            },
+                            state_hash="e" * 64,
+                        )
+            self.assertFalse(journal.path.exists())
 
     def test_approval_requires_preparation_acknowledgement(self) -> None:
         case = self._memo()
