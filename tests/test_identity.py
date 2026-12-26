@@ -65,6 +65,7 @@ class OIDCTokenVerificationTests(unittest.TestCase):
             "sub": "user-123",
             "aud": self.audience,
             "iat": now,
+            "auth_time": now,
             "exp": now + 300,
             "nonce": self.nonce,
             "name": "Morgan Reviewer",
@@ -117,6 +118,14 @@ class OIDCTokenVerificationTests(unittest.TestCase):
         claims = dict(self.claims, iat=int(time.time()) - 1200, exp=int(time.time()) - 300)
         token, jwks = make_rsa_token(key, claims)
         with self.assertRaisesRegex(IdentityError, "expired"):
+            self.verify(token, jwks)
+
+    def test_missing_auth_time_fails(self):
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        claims = dict(self.claims)
+        claims.pop("auth_time")
+        token, jwks = make_rsa_token(key, claims)
+        with self.assertRaisesRegex(IdentityError, "auth_time"):
             self.verify(token, jwks)
 
     def test_old_token_fails(self):
