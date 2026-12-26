@@ -76,7 +76,7 @@ Run the following command from the `agent/` directory:
 
 This command creates the Python virtual environment, installs the required dependencies, initializes the case workspace, and checks API connectivity.
 
-**Data boundary:** the `./helper setup` API-key check only checks model availability. Starting/resuming/branching a run or using remote verification sends case content to the configured provider and requires `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on`. Do not enable this until the organization has approved the provider, terms, data location, retention, and disclosure basis for the specific materials.
+**Data boundary:** verification is enabled by default. `EXTERNAL_DATA_PROCESSING_AUTHORIZED` defaults to `off`; explicitly set it to `on` in `agent/.env` only after confirming authority and approval for external processing of the specific case materials. The `./helper setup` API-key check only checks model availability. Starting/resuming/branching a run or using remote verification sends case content to the configured provider and requires `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on`. Do not enable this until the organization has approved the provider, terms, data location, retention, and disclosure basis for the specific materials.
 
 ## Running an Investigation
 
