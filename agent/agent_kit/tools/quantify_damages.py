@@ -199,9 +199,25 @@ def run(ctx: Context, args: dict) -> dict:
     else:
         ratio = None
 
+    # Keep the saved shape aligned with reporting.py's schema-versioned reader.
+    # The displayed values are labelled as arithmetic, never as recoverable damages
+    # or a legal determination of liability.
     summary = {
+        "schema_version": 2,
+        "run_id": ctx.run_id,
         "calculation_type": "arithmetic_only",
         "currency": "USD",
+        "display": {
+            "contract_cap": _money(cap),
+            "stated_claim": _money(claimed),
+            "difference_vs_cap": _money(difference),
+            "amount_above_cap_arithmetic": _money(above_cap),
+            "claim_to_cap_multiplier": ratio if ratio is not None else "N/A (zero cap)",
+        },
+        "sources": {
+            "contract_cap": cap_sources,
+            "uncapped_claim": claim_sources,
+        },
         "contract_cap_amount_usd": _money(cap),
         "claimed_amount_usd": _money(claimed),
         "claimed_minus_cap_usd": _money(difference),
@@ -209,16 +225,21 @@ def run(ctx: Context, args: dict) -> dict:
         "claimed_to_cap_ratio": ratio,
         "cap_fact_ids": cap_ids,
         "claim_fact_ids": claim_ids,
-        "cap_source_facts": cap_sources,
-        "claim_source_facts": claim_sources,
-        "limitations": (
-            "Quote-level source linkage is not independent verification of payment, "
-            "loss, accounting treatment, causation, contractual interpretation, "
-            "an exception to a liability cap, or legal entitlement."
-        ),
+        "limitations": [
+            "Quote-level source linkage is not independent verification of payment.",
+            "The calculation does not verify loss, accounting treatment, or causation.",
+            "The calculation does not interpret the contract, determine whether an exception to a liability cap applies, or establish legal entitlement.",
+            "The output is arithmetic only and must not be described as actual legal exposure or recoverable damages.",
+        ],
     }
 
-    out_file = Path(ctx.root) / "workspace" / "damages_quantification.json"
+    out_file = (
+        Path(ctx.root)
+        / "workspace"
+        / "runs"
+        / ctx.run_id
+        / "damages_quantification.json"
+    )
     out_file.parent.mkdir(parents=True, exist_ok=True)
     temporary = out_file.with_suffix(".tmp")
     temporary.write_text(json.dumps(summary, indent=2), encoding="utf-8")
