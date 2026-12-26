@@ -64,6 +64,8 @@ def _render_manifest_is_current(pdf: Path, pages_dir: Path) -> bool:
             or manifest.get("complete") is not True
             or manifest.get("document_id") != pdf.stem
             or manifest.get("document_sha256") != _sha256_file(pdf)
+            or not isinstance(manifest.get("pages"), list)
+            or manifest.get("page_count") != len(manifest["pages"])
         ):
             return False
         entries = manifest.get("pages")
