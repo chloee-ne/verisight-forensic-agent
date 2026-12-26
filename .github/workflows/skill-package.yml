@@ -8,6 +8,12 @@ on:
       - "integrations/agensi/**"
       - "scripts/build_verisight_skill_zip.py"
       - "tests/test_agensi_skill.py"
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/agensi/**"
+      - "scripts/build_verisight_skill_zip.py"
+      - "tests/test_agensi_skill.py"
 
 permissions:
   contents: read
