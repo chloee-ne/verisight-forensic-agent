@@ -1,0 +1,45 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadAuditBucketConfigurationAndVersionInventory",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation",
+        "s3:GetBucketVersioning",
+        "s3:GetBucketObjectLockConfiguration",
+        "s3:ListBucketVersions"
+      ],
+      "Resource": "arn:aws:s3:::REPLACE_WITH_AUDIT_BUCKET"
+    },
+    {
+      "Sid": "WriteAndVerifyImmutableAuditEventsOnly",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:PutObjectRetention",
+        "s3:GetObject",
+        "s3:GetObjectVersion",
+        "s3:GetObjectRetention"
+      ],
+      "Resource": "arn:aws:s3:::REPLACE_WITH_AUDIT_BUCKET/REPLACE_WITH_AUDIT_PREFIX/cases/*"
+    },
+    {
+      "Sid": "UseAuditKmsKeyOnlyThroughS3",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Decrypt",
+        "kms:GenerateDataKey"
+      ],
+      "Resource": "REPLACE_WITH_AUDIT_KMS_KEY_ARN",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "s3.REPLACE_WITH_REGION.amazonaws.com"
+        },
+        "StringLike": {
+          "kms:EncryptionContext:aws:s3:arn": "arn:aws:s3:::REPLACE_WITH_AUDIT_BUCKET/*"
+        }
+      }
+    }
+  ]
+}
