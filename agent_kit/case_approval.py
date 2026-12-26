@@ -102,18 +102,47 @@ def current_case_snapshot(root: Path) -> dict:
         raise CaseApprovalError("CASE_ID must identify the matter before external processing is approved")
 
     documents = []
+    inbox = Path(root) / "workspace/inbox"
+    source_folder = case_root / "documents"
     for item in document_text.list_documents(Path(root)):
-        source = Path(root) / "workspace/inbox" / item["file"]
+        source = inbox / item["file"]
         if not source.is_file():
             raise CaseApprovalError(f"case document is missing from the inbox: {item['file']}")
-        documents.append(
-            {
-                "id": item["id"],
-                "file": item["file"],
-                "modality": item["modality"],
-                "sha256": _sha256(source),
-            }
-        )
+        source_copy = source_folder / item["file"]
+        source_sha = _sha256(source_copy) if source_copy.is_file() else None
+        inbox_sha = _sha256(source)
+        if source_sha is not None and source_sha != inbox_sha:
+            raise CaseApprovalError(
+                f"source case file and inbox copy differ for {item['file']}; "
+                "run the controlled case intake again before requesting approval"
+            )
+        document_record = {
+            "id": item["id"],
+            "file": item["file"],
+            "modality": item["modality"],
+            "sha256": inbox_sha,
+            "pages": item["pages"],
+            "page_count_verified": item["page_count_verified"],
+            "source_sha256": source_sha,
+        }
+        if item["modality"] == "pdf":
+            manifest_path = inbox / "pages" / f"{item['id']}.render.json"
+            if manifest_path.is_file():
+                manifest = document_text._verified_render_manifest(source)
+                if manifest is None:
+                    raise CaseApprovalError(
+                        f"render manifest or page images are invalid for {item['id']}; "
+                        "re-render before requesting case approval"
+                    )
+                document_record["render_manifest_sha256"] = _sha256(manifest_path)
+                document_record["rendered_page_hashes"] = [
+                    {
+                        "page": page["page"],
+                        "sha256": page["sha256"],
+                    }
+                    for page in manifest["pages"]
+                ]
+        documents.append(document_record)
     if not documents:
         raise CaseApprovalError("case approval cannot be issued for an empty document inbox")
 
