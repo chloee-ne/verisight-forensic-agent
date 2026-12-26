@@ -66,6 +66,7 @@ class FakeS3Client:
         stored = {
             "Body": bytes(kwargs["Body"]),
             "VersionId": version_id,
+            "LastModified": datetime.now(timezone.utc),
             "ObjectLockMode": kwargs["ObjectLockMode"],
             "ObjectLockRetainUntilDate": kwargs["ObjectLockRetainUntilDate"],
             "ServerSideEncryption": kwargs["ServerSideEncryption"],
