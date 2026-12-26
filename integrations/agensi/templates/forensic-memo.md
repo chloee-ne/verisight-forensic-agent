@@ -46,8 +46,9 @@
 |---|---:|---|
 | Stated contractual cap | [Amount] | [Contract basis; fees paid or formula?] |
 | Claimed total | [Amount] | [Claim / demand source] |
-| Arithmetic difference | [Amount] | [Claim minus cap] |
-| Claim-to-cap multiple | [x] | [Arithmetic only] |
+| Claim minus cap (arithmetic only) | [Amount] | [Claim minus stated cap; not a legal determination] |
+| Amount above cap (arithmetic only) | [Amount] | [Floored at zero; not recoverable exposure] |
+| Claim-to-cap multiple (arithmetic only) | [x] | [Arithmetic only] |
 
 **Method:** [Formula, currency, rounding.]  
 **Limitations:** The calculation does not prove the inputs, payment, loss, causation, recoverability, or legal applicability of a cap or exception.
