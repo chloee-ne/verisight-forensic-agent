@@ -87,6 +87,18 @@ class QuantifyDamagesTests(unittest.TestCase):
              / "damages_quantification.json").exists()
         )
 
+    def test_malformed_thousands_separator_does_not_match_source_amount(self) -> None:
+        self.ctx.case.data["facts"][1]["quote"] = "Total claimed amount: $25,00.00."
+        args = dict(self.args, uncapped_claim_usd=2500)
+        result = quantify_damages.run(self.ctx, args)
+
+        self.assertFalse(result["calculable"])
+        self.assertIn("explicitly contains USD", result["reason"])
+        self.assertFalse(
+            (self.root / "workspace" / "runs" / "run-demo-123"
+             / "damages_quantification.json").exists()
+        )
+
     def test_missing_source_fact_ids_fail_closed(self) -> None:
         args = dict(self.args, claim_fact_ids=[])
         result = quantify_damages.run(self.ctx, args)
