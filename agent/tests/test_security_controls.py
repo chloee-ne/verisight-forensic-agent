@@ -54,7 +54,8 @@ class MakerCheckerAndAuditTest(unittest.TestCase):
                 os.environ,
                 {
                     "AUDIT_REMOTE_REQUIRED": "on",
-                    "AUDIT_LOG_HMAC_REQUIRED": "off",
+                    "AUDIT_LOG_HMAC_REQUIRED": "on",
+                    "VERISIGHT_AUDIT_HMAC_KEY": "H" * 48,
                 },
             ):
                 with patch(
