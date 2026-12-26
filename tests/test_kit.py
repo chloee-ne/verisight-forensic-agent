@@ -213,6 +213,49 @@ class KitTest(unittest.TestCase):
         self.assertEqual([], case.data["facts"])
         self.assertEqual([], case.data["checklist"]["not_ready"]["facts"])
 
+    def test_memo_approval_waits_for_successful_privilege_cache_cleanup(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        with mock.patch.object(
+            document_text,
+            "purge_local_document_caches",
+            side_effect=PermissionError("cache directory is read-only"),
+        ):
+            flag = case.flag_privileged("DOC-REPORT", "privilege concern")
+        self.assertEqual("failed", flag["local_cache_purge"]["status"])
+        case.file_memo({"findings": []}, "awaiting_signoff")
+        case.review_privileged(
+            "DOC-REPORT", "confirmed", "Privilege confirmed.", "reviewer-cleanup"
+        )
+
+        with self.assertRaisesRegex(CaseError, "local cache cleanup is incomplete"):
+            case.review_memo(True, "attempt before cache cleanup", "reviewer-cleanup")
+
+        successful_purge = {
+            "status": "complete",
+            "transcription_cache_files_removed": 0,
+            "analysis_cache_files_removed": 0,
+            "rendered_page_files_removed": 0,
+            "provider_file_id_recorded": True,
+            "provider_deletion_attempted": False,
+            "provider_retention_review_required": True,
+        }
+        with mock.patch.object(
+            document_text,
+            "purge_local_document_caches",
+            return_value=successful_purge,
+        ):
+            retried = case.flag_privileged(
+                "DOC-REPORT", "retry after fixing permissions", "reviewer-cleanup"
+            )
+        self.assertEqual("complete", retried["local_cache_purge"]["status"])
+        self.assertEqual(
+            "reviewer-cleanup",
+            case.data["audit"][-1]["actor"],
+        )
+        case.review_memo(True, "approved after successful local cleanup", "reviewer-cleanup")
+        self.assertEqual("approved", case.data["memo"]["status"])
+
     def test_privilege_decision_is_explicit_and_never_restores_withdrawn_facts(self) -> None:
         self.read(["DOC-REPORT"])
         case = self.case()
