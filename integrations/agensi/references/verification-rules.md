@@ -57,7 +57,7 @@ Before drafting or submitting:
 - Important counterevidence is addressed.
 - Privileged/restricted sources are excluded or handled under explicit reviewer authorization.
 - Financial values are accurately labelled and calculations are reproducible.
-- Signature statements do not overclaim identity or authenticity.
+- Signature statements do not overclaim identity or authenticity; any signature-dependent `proven` finding includes a separately documented human confirmation of the reference specimen's provenance and signer attribution.
 - Open evidence requests and missing primary records are listed.
 - Limitations and human-review requirements are visible.
 
@@ -67,7 +67,7 @@ Require qualified human review for:
 
 - Privilege, confidentiality, privacy, or disclosure decisions.
 - Interpretation of contracts, law, legal exceptions, liability, or damages entitlement.
-- Signature, identity, authority, or authenticity determinations.
+- Signature, identity, authority, or authenticity determinations. A model's `consistent` visual result is never enough to mark a signature-dependent issue proven. Record the human reference-provenance decision (reviewer, date, source, and basis) in the authorized record or evidence ledger.
 - Material contradictions that cannot be resolved from primary evidence.
 - Use of confidential data with external providers.
 - Final issuance, reliance, filing, or expert use of the memo.
