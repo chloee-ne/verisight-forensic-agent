@@ -1,0 +1,53 @@
+# VeriSight production readiness and release gates
+
+**Assessment date:** 2026-12-26  
+**Decision:** **NO-GO for real client, privileged, personal, or confidential case material.**  
+**Current intended use:** synthetic or specifically approved demonstration material only.
+
+This document separates capabilities implemented in the repository from approvals and controls that cannot be established by passing software tests.
+
+## Release gates
+
+| Area | Current implementation | Required evidence before production |
+|---|---|---|
+| Reviewer identity and authority | CLI records an operator-entered reviewer label. It does not authenticate the person. | Deploy an identity-aware service with SSO/MFA, server-verified identity, case-level RBAC, separation of duties, session controls, and protected audit storage. |
+| Meta Files API deletion | A review command can delete a known upload ID and records whether the Files API confirmed deletion. | Test against an approved Meta account; review provider contracts/retention terms and confirm handling of inference requests, logs, backups, and other derivative records with the provider. |
+| Independent model validation | Offline fake-model tests and deterministic synthetic benchmarks are present. | Complete the independent, blind, human-adjudicated protocol in INDEPENDENT_VALIDATION_PROTOCOL.md. |
+| Security and privacy | Some fail-closed gates and evidence-handling safeguards exist. There is no independent security/privacy sign-off. | Complete SECURITY_PRIVACY_REVIEW.md, remediate findings, and obtain written approval from the responsible organization. |
+| Commercial and marketplace release | Agensi Skill source and ZIP builder exist. No repository license has been granted. | Confirm authorship and third-party rights; choose license/distribution terms; test in Agensi; obtain platform approval; approve seller/buyer terms. |
+| Long PDFs | Rendered fallback processes complete, verified PDFs in sequential batches of no more than 50 pages per request. | Run real-provider integration tests with approved synthetic PDFs and confirm the target model/API accepts the image payload size and quality. |
+
+## Non-negotiable operating conditions
+
+1. Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off unless the responsible organization has documented authority to send the particular documents to the configured provider.
+2. Do not use the CLI reviewer string as proof of reviewer identity. It is an audit label only.
+3. A successful Meta Files API deletion means only that the identified upload was deleted from that API. It is not proof that inference requests, logs, backups, abuse-monitoring records, or other provider-side material have been erased.
+4. A traceable citation is not proof that the cited source semantically supports a claim. Model output is not a legal opinion or forensic conclusion.
+5. Never describe the product as certified, independently validated, court-ready, or production-approved until the corresponding evidence exists.
+
+## Current operational commands
+
+Run from the agent directory after flagging a document for privilege review:
+
+    ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer label" --notes "..."
+    ./helper review RUN_ID --delete-provider-file DOC_ID --reviewer "Reviewer label"
+    ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer label" --notes "Describe remaining provider-retention questions and the scope of review."
+
+The deletion command requires a valid configured Meta API key and a provider file ID recorded by VeriSight. It is deliberately available only within an active privilege-review workflow. It does not upload the document again. Memo approval remains blocked until the known upload is deleted and a separate retention disposition is recorded.
+
+For a document with no recorded Files API ID, the operator must still investigate whether non-file model requests or older uploads may have processed its content. A manual retention note does not prove erasure.
+
+## Long-PDF behavior
+
+- The rendered-page fallback limit is **50 page images per request**, not 50 pages per document.
+- PDFs larger than 50 pages bypass the one-shot PDF route and use consecutive page batches (for example, pages 1–50, 51–100, 101–120).
+- Original page numbers are retained in the transcription contract. Every batch must return exact ordered page coverage.
+- No transcript cache is written until every batch has succeeded and the full document page sequence has been verified.
+- A missing, incomplete, tampered, or unverified render manifest causes a fail-closed error. The operator must render the complete source PDF before reprocessing.
+- This solves the software's batch-size limitation. It does not guarantee OCR/transcription accuracy or prevent a model from omitting or misreading content.
+
+## Evidence required to change the decision
+
+A release owner should attach: identity-provider configuration and authorization tests; provider deletion test logs and provider-retention answers; independent benchmark report and adjudication records; security/privacy assessment and remediation evidence; signed rights/license decision and Agensi test/approval record; and a release-specific CI/test report.
+
+Until all applicable gates are closed, the correct status remains **prototype / release candidate — not approved for production use with restricted case material**.
