@@ -1,36 +1,46 @@
 #!/usr/bin/env python3
-"""Calculate arithmetic exposure above a stated contractual cap.
+"""Calculate arithmetic differences between a stated cap and a claimed total.
 
 This standalone helper uses only the Python standard library. It does not
 validate source documents, contract interpretation, payments, damages,
-causation, recoverability, or legal entitlement.
+causation, recoverability, or legal entitlement. The caller must establish and
+label both inputs from authorized, non-privileged source records before use.
 
 Example:
-    python calculate_exposure.py --cap 4187500 --claim 9127500 --currency USD
+    python calculate_exposure.py --cap 4187500.00 --claim 9127500.00 --currency USD
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from typing import Sequence
 
 CENT = Decimal("0.01")
+MAX_AMOUNT = Decimal("999999999999999999.99")
+DECIMAL_INPUT = re.compile(r"^\d+(?:\.\d{1,2})?$")
 
 
 def parse_amount(raw: str, label: str) -> Decimal:
-    """Parse a finite, non-negative monetary amount."""
+    """Parse a non-negative decimal currency amount with at most two decimals."""
+    if not isinstance(raw, str) or not DECIMAL_INPUT.fullmatch(raw.strip()):
+        raise argparse.ArgumentTypeError(
+            f"{label} must be a plain decimal with at most two decimal places"
+        )
     try:
-        amount = Decimal(raw)
+        amount = Decimal(raw.strip())
     except (InvalidOperation, TypeError):
         raise argparse.ArgumentTypeError(f"{label} must be a valid decimal amount")
     if not amount.is_finite():
         raise argparse.ArgumentTypeError(f"{label} must be finite")
     if amount < 0:
         raise argparse.ArgumentTypeError(f"{label} cannot be negative")
-    return amount
+    if amount > MAX_AMOUNT:
+        raise argparse.ArgumentTypeError(f"{label} exceeds the supported amount range")
+    return amount.quantize(CENT)
 
 
 def money(value: Decimal) -> str:
@@ -39,45 +49,54 @@ def money(value: Decimal) -> str:
 
 
 def calculate(cap: Decimal, claim: Decimal, currency: str) -> dict:
-    """Return arithmetic outputs without making an evidentiary conclusion."""
+    """Return source-labelled arithmetic; make no evidentiary or legal conclusion."""
     difference = claim - cap
     above_cap = max(difference, Decimal("0"))
-    multiple = (claim / cap) if cap > 0 else None
-    cap_coverage = (cap / claim * Decimal("100")) if claim > 0 else None
 
-    return {
-        "calculation": "claimed_amount_minus_stated_cap",
-        "currency": currency.upper(),
-        "inputs": {
-            "stated_cap": money(cap),
-            "claimed_total": money(claim),
-        },
-        "outputs": {
-            "claim_minus_cap": money(difference),
-            "amount_above_cap": money(above_cap),
-            "claim_to_cap_multiple": (
-                str(multiple.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
-                if multiple is not None
-                else None
-            ),
-            "cap_as_percent_of_claim": (
-                str(cap_coverage.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
-                if cap_coverage is not None
-                else None
-            ),
-        },
-        "interpretation_limits": [
-            "Arithmetic only; inputs are not independently verified.",
-            "Does not determine whether the stated cap applies or an exception is available.",
-            "Does not establish that the claimed amount was paid, incurred, caused, recoverable, or legally owed.",
-            "Confirm that the cap and claim use the same currency, scope, date, and accounting basis.",
-        ],
-    }
+    with localcontext() as context:
+        context.prec = 40
+        multiple = (claim / cap) if cap > 0 else None
+        cap_coverage = (cap / claim * Decimal("100")) if claim > 0 else None
+
+        return {
+            "calculation": "claimed_amount_minus_stated_cap_arithmetic_only",
+            "status": "arithmetic_only_not_independently_verified",
+            "currency": currency.upper(),
+            "inputs": {
+                "stated_cap": money(cap),
+                "claimed_total": money(claim),
+            },
+            "outputs": {
+                "claim_minus_cap_arithmetic": money(difference),
+                "amount_above_cap_arithmetic": money(above_cap),
+                "claim_to_cap_multiple": (
+                    str(multiple.quantize(CENT, rounding=ROUND_HALF_UP))
+                    if multiple is not None
+                    else None
+                ),
+                "cap_as_percent_of_claim": (
+                    str(cap_coverage.quantize(CENT, rounding=ROUND_HALF_UP))
+                    if cap_coverage is not None
+                    else None
+                ),
+            },
+            "interpretation_limits": [
+                "Arithmetic only; the inputs have not been independently verified.",
+                "The stated cap may not be the contractually applicable cap.",
+                "The calculation does not establish amounts invoiced, accepted, due, or actually paid.",
+                "The calculation does not establish that a claimed loss was incurred, accounted for, caused, recoverable, or legally owed.",
+                "The calculation does not interpret exclusions, exceptions, waivers, or the legal applicability of a cap.",
+                "Confirm that both inputs use the same currency, contract/SOW scope, date, and accounting basis.",
+            ],
+        }
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Calculate the arithmetic difference between a stated cap and a claimed total."
+        description=(
+            "Calculate the arithmetic difference between a stated cap and a claimed total. "
+            "This is not a determination of legal exposure."
+        )
     )
     parser.add_argument(
         "--cap",
@@ -92,7 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--currency",
         default="USD",
-        help="Three-letter currency label (default: USD); no currency conversion is performed.",
+        help="Three-letter currency label (default: USD); no conversion is performed.",
     )
     parser.add_argument(
         "--indent",
