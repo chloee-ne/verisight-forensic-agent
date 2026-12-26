@@ -122,12 +122,15 @@ AFTER_RELEASE = [
 
 
 def cite(item, doc, quote):
-    return {
+    finding = {
         "item": item,
         "status": "proven",
         "summary": item,
         "citations": [{"document_id": doc, "page": 1, "quote": quote}],
     }
+    if item == "signatures":
+        finding["signer"] = "Dana Okafor"
+    return finding
 
 
 GOOD_MEMO = (
@@ -477,6 +480,43 @@ class MemoRulesTest(unittest.TestCase):
             any("DOC-CERT p1 is inconsistent" in p and "not proven" in p for p in found)
         )
         self.assertEqual("signature", self.case.data["flags"][0]["kind"])
+
+    def test_check_for_a_different_signer_does_not_satisfy_the_finding(self) -> None:
+        memo = self.signature_finding()
+        self.case.add_signature_check(
+            {
+                "document_id": "DOC-CERT",
+                "page": 1,
+                "signer": "Alex Morgan",
+                "verdict": "consistent",
+            }
+        )
+        found = self.problems(memo)
+        self.assertTrue(
+            any(
+                "no check_signatures result for that signer" in problem
+                and "Dana Okafor" in problem
+                for problem in found
+            ),
+            found,
+        )
+
+    def test_signature_dependent_finding_must_name_its_signer(self) -> None:
+        memo = self.signature_finding()
+        del memo["findings"][0]["signer"]
+        self.case.add_signature_check(
+            {
+                "document_id": "DOC-CERT",
+                "page": 1,
+                "signer": "Dana Okafor",
+                "verdict": "consistent",
+            }
+        )
+        found = self.problems(memo)
+        self.assertTrue(
+            any("does not identify the attributed signer" in problem for problem in found),
+            found,
+        )
 
     def test_confidential_documents_are_never_cited(self) -> None:
         self.read(["DOC-MEMO"])
