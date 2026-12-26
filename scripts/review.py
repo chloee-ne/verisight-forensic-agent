@@ -38,7 +38,7 @@ from agent_kit.identity import (  # noqa: E402
 
 
 def _required_roles(args: argparse.Namespace) -> set[str]:
-    if args.accept_preparation:
+    if getattr(args, "accept_preparation", False):
         return {"case-admin", "attorney"}
     if args.answer:
         return {"reviewer", "attorney", "case-admin"}
