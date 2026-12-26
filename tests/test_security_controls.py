@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agent_kit.audit import AuditIntegrityError
+from agent_kit.audit import AuditIntegrityError, AuditJournal
 from agent_kit.case_record import CaseError, CaseRecord
 
 
@@ -61,9 +61,7 @@ class MakerCheckerAndAuditTest(unittest.TestCase):
                     "agent_kit.audit.S3ObjectLockSink.from_environment",
                     return_value=remote,
                 ):
-                    journal = __import__("agent_kit.audit", fromlist=["AuditJournal"]).AuditJournal(
-                        Path(root), "remote-write-failure"
-                    )
+                    journal = AuditJournal(Path(root), "remote-write-failure")
                     with self.assertRaisesRegex(AuditIntegrityError, "remote WORM write unavailable"):
                         journal.append(
                             {
