@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from agent_kit import settings  # noqa: E402
 from agent_kit.client import make_client, MissingKeyError  # noqa: E402
 from agent_kit.progress import branch  # noqa: E402
 
@@ -29,6 +30,7 @@ def main() -> None:
     parser.add_argument("run_id")
     args = parser.parse_args()
     try:
+        settings.require_external_data_processing_authorized()
         with contextlib.redirect_stdout(
             sys.stderr
         ):  # stdout carries only the JSON result
