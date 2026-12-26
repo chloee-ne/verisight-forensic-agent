@@ -117,7 +117,7 @@ Example:
 python scripts/calculate_exposure.py --cap 4187500 --claim 9127500 --currency USD
 ```
 
-Check that the inputs have been sourced and labelled correctly before calculation. Distinguish:
+Before calculation, require a recorded, non-privileged source for each input and preserve the document/page/quote in the evidence ledger. The script itself cannot inspect the case files or validate those sources. If either amount is unsupported, privileged, or not clearly scoped to the same contract/SOW, do not calculate; request the missing primary records instead. Check that the inputs have been labelled correctly. Distinguish:
 
 - Fees contractually payable vs. fees actually paid.
 - Invoice issued vs. invoice accepted vs. amount due vs. cash paid.
@@ -135,7 +135,7 @@ A typed name, initial, approval table, stamp, or signature image is not proof of
 - The reference's signer attribution, document type, and provenance have been independently established; and
 - The user has authorized the comparison.
 
-Report a visual result only as consistency screening. Do not infer who signed, authority to bind, intent, forgery, or authenticity from visual similarity. If the reference is not trustworthy or the result is inconclusive, state `unclear` and escalate.
+Report a visual result only as consistency screening. A signature-dependent finding must not be marked `proven` until a qualified human has independently confirmed the reference specimen's document provenance and signer attribution and recorded who reviewed it, when, and on what basis in the authorized case record or evidence ledger. Do not let the model self-certify this review. Do not infer who signed the target, authority to bind, intent, forgery, or authenticity from visual similarity. If the reference is not trustworthy or the result is inconclusive, state `unclear` and escalate.
 
 ### 9. Escalate missing evidence
 
