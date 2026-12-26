@@ -337,8 +337,10 @@ def load_private_key(path: Path, password: bytes | None = None) -> Ed25519Privat
     return key
 
 
-def generate_keypair(private_path: Path, public_path: Path) -> str:
-    """Generate an offline keypair. Keep the private key in an organization-controlled vault."""
+def generate_keypair(private_path: Path, public_path: Path, password: bytes) -> str:
+    """Generate an encrypted offline keypair. Keep the private key in an organization-controlled vault."""
+    if not password:
+        raise CaseApprovalError("a non-empty passphrase is required to protect the private key")
     if private_path.exists() or public_path.exists():
         raise CaseApprovalError("refusing to overwrite an existing case approval key")
     private_path.parent.mkdir(parents=True, exist_ok=True)
@@ -347,7 +349,7 @@ def generate_keypair(private_path: Path, public_path: Path) -> str:
     private_bytes = private_key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
+        encryption_algorithm=serialization.BestAvailableEncryption(password),
     )
     public_bytes = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
