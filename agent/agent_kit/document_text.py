@@ -231,6 +231,59 @@ def cache(root: Path) -> Path:
     return path
 
 
+def purge_local_document_caches(root: Path, document: dict) -> dict:
+    """Remove derived text/analysis/render caches without deleting the source document.
+
+    The provider file registry is deliberately retained so an operator can identify
+    an already-uploaded file for provider-side retention/deletion review.
+    """
+    cache_root = cache(root)
+    document_id = str(document.get("id", ""))
+    sha = str(document.get("sha256", ""))
+    if not document_id or not sha:
+        raise DocumentError("cannot purge caches without a document ID and SHA-256")
+
+    transcription_files = list((cache_root / "text").glob(f"v*-{sha}.json"))
+    for path in transcription_files:
+        path.unlink(missing_ok=True)
+
+    analysis_files = []
+    for path in (cache_root / "analysis").glob("*.json"):
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(entry, dict) and entry.get("document_id") == document_id:
+            analysis_files.append(path)
+            path.unlink(missing_ok=True)
+
+    pages_dir = root / "workspace/inbox/pages"
+    rendered_images = list(pages_dir.glob(f"{document_id}-p*.png"))
+    render_manifest = pages_dir / f"{document_id}.render.json"
+    for path in rendered_images:
+        path.unlink(missing_ok=True)
+    render_manifest.unlink(missing_ok=True)
+
+    registry_path = cache_root / "files.json"
+    provider_file_id = None
+    if registry_path.is_file():
+        try:
+            registry = json.loads(registry_path.read_text(encoding="utf-8"))
+            if isinstance(registry, dict):
+                provider_file_id = registry.get(sha)
+        except (OSError, json.JSONDecodeError):
+            provider_file_id = None
+
+    return {
+        "transcription_cache_files_removed": len(transcription_files),
+        "analysis_cache_files_removed": len(analysis_files),
+        "rendered_page_files_removed": len(rendered_images) + int(render_manifest.exists()),
+        "provider_file_id_recorded": bool(provider_file_id),
+        "provider_deletion_attempted": False,
+        "provider_retention_review_required": True,
+    }
+
+
 def cached_text(root: Path, document_id: str) -> dict | None:
     """The saved transcription for a document, or None if not extracted yet."""
     document = get_document(root, document_id)
