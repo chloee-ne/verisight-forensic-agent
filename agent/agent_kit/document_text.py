@@ -260,6 +260,7 @@ def purge_local_document_caches(root: Path, document: dict) -> dict:
     pages_dir = root / "workspace/inbox/pages"
     rendered_images = list(pages_dir.glob(f"{document_id}-p*.png"))
     render_manifest = pages_dir / f"{document_id}.render.json"
+    manifest_existed = render_manifest.is_file()
     for path in rendered_images:
         path.unlink(missing_ok=True)
     render_manifest.unlink(missing_ok=True)
@@ -277,7 +278,7 @@ def purge_local_document_caches(root: Path, document: dict) -> dict:
     return {
         "transcription_cache_files_removed": len(transcription_files),
         "analysis_cache_files_removed": len(analysis_files),
-        "rendered_page_files_removed": len(rendered_images) + int(render_manifest.exists()),
+        "rendered_page_files_removed": len(rendered_images) + int(manifest_existed),
         "provider_file_id_recorded": bool(provider_file_id),
         "provider_deletion_attempted": False,
         "provider_retention_review_required": True,
