@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The reviewer's side of the case record (a person, not the agent).
 
-    ./helper review RUN_ID --approve [--notes "..."]
+    ./helper review RUN_ID --accept-preparation --notes "Reviewed the complete draft and cited evidence"
+    ./helper review RUN_ID --approve --notes "Independent approval notes"
     ./helper review RUN_ID --reject --notes "what to fix"
     ./helper review RUN_ID --answer R1 --notes "reply to the evidence request"
     ./helper review RUN_ID --review-signature-reference REF_DOC --page 2 --signer "Signer Name" --decision confirmed --reviewer "Reviewer Name" (only when REVIEWER_AUTH_REQUIRED=off) --notes "Verified against source register and original signed specimen"
@@ -37,6 +38,8 @@ from agent_kit.identity import (  # noqa: E402
 
 
 def _required_roles(args: argparse.Namespace) -> set[str]:
+    if getattr(args, "accept_preparation", False):
+        return {"case-admin", "attorney"}
     if args.answer:
         return {"reviewer", "attorney", "case-admin"}
     if args.confirm_privileged or args.reject_privileged:
@@ -73,6 +76,11 @@ def main() -> None:
     )
     parser.add_argument("run_id")
     group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument(
+        "--accept-preparation",
+        action="store_true",
+        help="Acknowledge responsibility for a verified memo before a different person approves it",
+    )
     group.add_argument("--approve", action="store_true")
     group.add_argument("--reject", action="store_true")
     group.add_argument("--answer", metavar="REQUEST_ID")
@@ -100,7 +108,14 @@ def main() -> None:
     reviewer = _reviewer_id(args, parser)
     case = CaseRecord(ROOT, args.run_id)
     try:
-        if args.answer:
+        if args.accept_preparation:
+            if not args.notes:
+                parser.error(
+                    "--accept-preparation requires notes confirming review of the complete "
+                    "draft and its cited evidence"
+                )
+            result = case.acknowledge_memo_preparation(args.notes, reviewer)
+        elif args.answer:
             result = case.answer_request(
                 args.answer, args.notes or "Answered by reviewer.", reviewer
             )
@@ -240,7 +255,8 @@ def main() -> None:
     except CaseError as error:
         parser.error(str(error))
     if (
-        args.review_signature_reference
+        args.accept_preparation
+        or args.review_signature_reference
         or args.confirm_privileged
         or args.reject_privileged
         or args.retry_privileged_cleanup
@@ -253,7 +269,7 @@ def main() -> None:
             json.dumps(
                 {
                     k: result.get(k)
-                    for k in ("id", "status", "review", "response")
+                    for k in ("id", "status", "review", "response", "preparation_review")
                     if k in result
                 },
                 indent=2,

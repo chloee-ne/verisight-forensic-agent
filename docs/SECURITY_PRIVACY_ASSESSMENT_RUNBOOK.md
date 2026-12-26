@@ -33,8 +33,8 @@ No Critical findings may remain open for production. High findings must be fixed
 | SEC-02 | MFA assurance | Prove MFA is required for every allowed user and action | App supports configurable signed acr/amr allow-lists; real IdP policy and claim values not configured or tested | IdP policy, sign-in logs, positive and negative code tests for required claims |
 | SEC-03 | RBAC | Test every command against every role, including deny-by-default | Code maps groups to roles; live group claim and role design untested | Role matrix and negative tests |
 | SEC-04 | Revocation | Disable account/remove group, test new and already-started process behavior | CLI authenticates per action; instant revocation is not guaranteed | IdP audit plus observed propagation time |
-| SEC-05 | Separation of duties | Prevent preparer from approving own memo; enforce case assignment | Known gap: not enforced by local CLI | Approved policy and end-to-end tests |
-| SEC-06 | Audit integrity | Modify, truncate, reorder and replace JSON audit events; verify detection and recovery | Case JSON is locally writable; tamper-evident external anchoring is not established | Attack test and independent audit-storage design |
+| SEC-05 | Separation of duties | Prevent preparer from approving own memo; enforce case assignment | Local OIDC-principal maker-checker added; real-IdP two-account test and matter assignment remain open | Approved policy, integration test, and independent review |
+| SEC-06 | Audit integrity | Modify, truncate, reorder and replace JSON audit events; verify detection and recovery | Local SHA-256 chain and optional HMAC bind case state; remote WORM and external anchoring not established | Attack/recovery test and independently administered storage design |
 | SEC-07 | Case isolation | Attempt path traversal, run-ID substitution and cross-case reads/writes | No production multi-tenant service boundary is established | Negative access tests and architecture decision |
 | SEC-08 | External processing | Bypass global flag or signed case approval through every model call, branch, verification or fallback path | Fail-closed gates and offline tests exist | Call graph, negative integration tests |
 | SEC-09 | Intake and privilege | Identify privileged/restricted documents before any transmission | Human privilege review exists; preflight classification remains a gap | Intake policy and egress test |
@@ -92,3 +92,9 @@ Use the evidence register at docs/templates/RELEASE_GATE_EVIDENCE_REGISTER.csv. 
 **Required approvers:** product owner, independent security reviewer, privacy/legal reviewer, operational owner and (where client data is involved) the client/controller or delegated authority.
 
 **Current status:** NOT APPROVED — runbook prepared; independent testing and written approval have not been completed.
+
+## 7. Implementation update — 2026-12-26
+
+The local implementation now includes a separate preparer acknowledgement and a different-principal approval check for verified memos. It also adds a case-bound JSONL hash chain, state-digest binding, case/journal reference verification and optional HMAC signing with a configured secret. The automated test suite includes positive and negative maker-checker cases and tamper/key-integrity checks.
+
+The implementation is not a remote immutable audit service. Remote WORM retention, external checkpoints, alerting, independent key custody/rotation, multi-process deployment review, real-IdP two-account evidence, and independent attack/recovery testing remain outstanding. Keep SEC-05 and SEC-06 open until those residual items have an owner, evidence and reviewer sign-off. The exact implementation and limitations are documented in [MAKER_CHECKER_AND_AUDIT_CONTROLS.md](MAKER_CHECKER_AND_AUDIT_CONTROLS.md).

@@ -71,6 +71,10 @@ case "$COMMAND" in
     load_env
     "$PYTHON" scripts/review.py "$@"
     ;;
+  audit-verify)
+    load_env
+    "$PYTHON" scripts/verify_audit.py "$@"
+    ;;
   approval-request)
     load_env
     "$PYTHON" scripts/case_approval.py request "$@"
@@ -101,6 +105,8 @@ case "$COMMAND" in
     ;;
   test)
     load_env
+    # Automated tests deliberately use an unkeyed local chain; production must require HMAC.
+    export AUDIT_LOG_HMAC_REQUIRED=off
     if [[ "${1:-}" == "--no-verification" ]]; then
       export VERIFICATION=off
     else
@@ -122,6 +128,8 @@ Usage: ./helper COMMAND
   review RUN_ID --reject-privileged DOC_ID --reviewer NAME --notes "..."
   review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer NAME
   review RUN_ID --review-provider-retention DOC_ID --reviewer NAME --notes "..."
+  review RUN_ID --accept-preparation --notes "Reviewed the complete memo and cited evidence"
+  audit-verify RUN_ID                    verify the case snapshot and local audit chain
   approval-request [--purpose PURPOSE]  create an unsigned case-bound approval request
   approval-sign --private-key PATH --approver-sub SUB --approver-name NAME --approver-role ROLE --approver-issuer ISSUER
   approval-verify                       verify the signed approval against current case/document hashes

@@ -532,6 +532,9 @@ class VerifiedRunTest(unittest.TestCase):
             "Other provider-side records were not verified as erased.",
             "test-reviewer",
         )
+        case.acknowledge_memo_preparation(
+            "Reviewed the complete draft and cited evidence.", "test-preparer"
+        )
         case.review_memo(True, "approved after privilege and retention review", "test-reviewer")
         done = self.resume_run(
             root=self.root, run_id=result["run_id"], client=fake.client, turns=5
