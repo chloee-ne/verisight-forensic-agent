@@ -30,6 +30,7 @@ CASE_DIR=../cases/other ./helper setup # work on a different case
 ./helper review RUN_ID --approve --reviewer "Name" | --reject --reviewer "Name" --notes "..." | --answer R1 --notes "..."
 ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Name" --notes "..."
 ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Name" --notes "..."
+./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Name"
 ./helper verify RUN_ID --memo | --checklist   # run the verification checks on a finished run
 ./helper branch RUN_ID                 # continue a run from its checklist with verification on
 ./helper reset [--clear-runs]
