@@ -357,15 +357,11 @@ class CaseRecord:
                 or existing["provider_file_id_recorded"]
                 or local_purge.get("transcription_cache_files_removed", 0)
             )
-            existing["provider_retention_review_required"] = bool(
-                existing.get("provider_retention_review_required")
-                or external_processing_may_have_occurred
-            )
-            if existing["provider_retention_review_required"]:
-                if existing.get("provider_retention_review") != "reviewed":
-                    existing["provider_retention_review"] = "pending"
-            else:
-                existing.setdefault("provider_retention_review", "not_required")
+            # Require a human retention disposition even when this run has no
+            # upload record: earlier runs or non-file model requests may exist.
+            existing["provider_retention_review_required"] = True
+            if existing.get("provider_retention_review") != "reviewed":
+                existing["provider_retention_review"] = "pending"
             existing["provider_deletion_status"] = "not_attempted_manual_review_required"
             self.data["read_ids"] = [
                 read_id for read_id in self.data.get("read_ids", [])
@@ -398,10 +394,8 @@ class CaseRecord:
             "local_cache_purge": local_purge,
             "provider_file_id_recorded": provider_file_id_recorded,
             "external_processing_may_have_occurred": external_processing_may_have_occurred,
-            "provider_retention_review_required": external_processing_may_have_occurred,
-            "provider_retention_review": (
-                "pending" if external_processing_may_have_occurred else "not_required"
-            ),
+            "provider_retention_review_required": True,
+            "provider_retention_review": "pending",
             "provider_deletion_status": "not_attempted_manual_review_required",
             "at": now(),
         }
