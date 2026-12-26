@@ -462,10 +462,14 @@ class CaseRecord:
         signer: str,
         decision: str,
         notes: str,
+        reviewer: str = "human",
     ) -> dict:
         """Record a human decision on the provenance and signer attribution of a reference page."""
         reference_document_id = str(reference_document_id or "").strip()
         signer_key = " ".join(str(signer or "").split()).casefold()
+        reviewer = str(reviewer or "").strip()
+        if not reviewer:
+            raise CaseError("reviewer name or ID is required")
         if not reference_document_id:
             raise CaseError("reference document ID is required")
         if isinstance(reference_page, bool) or not isinstance(reference_page, int) or reference_page < 1:
@@ -488,7 +492,7 @@ class CaseRecord:
             ):
                 check["reference_review"] = {
                     "decision": decision,
-                    "reviewer": "human",
+                    "reviewer": reviewer,
                     "notes": str(notes or "").strip(),
                     "at": now(),
                 }
@@ -501,12 +505,13 @@ class CaseRecord:
 
         self._save(
             "signature_reference_reviewed",
-            "human",
+            reviewer,
             {
                 "reference_document_id": reference_document_id,
                 "reference_page": reference_page,
                 "signer": str(signer).strip(),
                 "decision": decision,
+                "reviewer": reviewer,
                 "checks_reviewed": len(matched),
             },
         )
@@ -515,6 +520,7 @@ class CaseRecord:
             "reference_page": reference_page,
             "signer": str(signer).strip(),
             "decision": decision,
+            "reviewer": reviewer,
             "checks_reviewed": len(matched),
         }
 
