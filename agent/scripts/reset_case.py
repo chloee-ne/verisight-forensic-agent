@@ -19,8 +19,8 @@ logger: logging.Logger = logging.getLogger(__name__)
 def render_missing_pages(inbox: Path) -> None:
     """Best effort: render page images (pages/<ID>-p<n>.png) for PDFs that have none.
 
-    Page images are used by check_signatures and the console; the agent reads documents
-    through the Files API either way. Needs pdftoppm (poppler); skipped if it is missing.
+    Page images are used by check_signatures and as a visual fallback when the Files API
+    rejects a PDF. Needs pdftoppm (poppler); skipped if it is missing.
     """
     if shutil.which("pdftoppm") is None:
         return
