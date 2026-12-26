@@ -8,7 +8,7 @@
 
 The code implements OIDC Authorization Code + PKCE, signed ID-token validation, issuer/audience/nonce/time checks, group-to-role mapping, and role checks for human review commands. Unit tests use synthetic RSA/EC keys and claims. They do not prove interoperability with a real identity provider, correctness of the organization's group policy, or that MFA is required in the live tenant.
 
-**Important MFA limitation:** the current application validates the ID-token signature and selected claims, but it does not independently enforce a required acr or amr value proving a specified MFA method. For a production claim that MFA is enforced, either (a) the IdP must have an unconditional, application-specific MFA policy and the identity administrator must provide configuration and sign-in-log evidence for the tested flows, or (b) the application must be extended to require and test an approved acr/amr claim. Option (b) is the stronger application-enforced control. Until one route is evidenced, mark MFA NOT VERIFIED.
+**Important MFA limitation:** the application now supports explicit allow-lists for the signed ID-token acr and amr claims. When reviewer authentication is enabled, at least one of OIDC_REQUIRED_ACR or OIDC_REQUIRED_AMR must be configured; the login fails closed if neither is set, or if the returned token does not match the configured claim policy. This proves only that the IdP-signed token carried the configured claim. The IdP must still enforce MFA and the identity administrator must provide policy and sign-in-log evidence. Until the actual IdP values and policy are verified, mark MFA NOT VERIFIED.
 
 ## 2. Required owners and prerequisites
 
@@ -34,6 +34,8 @@ Configure through an approved secrets/configuration manager or a protected local
     OIDC_AUDIENCE=<registered-audience>
     OIDC_ROLE_CLAIM=groups
     OIDC_ROLE_MAPPING=<idp-group>:reviewer,<idp-admin-group>:case-admin,<idp-legal-group>:legal-counsel,<idp-privacy-group>:privacy-officer,<idp-attorney-group>:attorney
+    OIDC_REQUIRED_ACR=<exact-acr-value-from-idp>
+    OIDC_REQUIRED_AMR=<exact-amr-value-from-idp>
     OIDC_MAX_ID_TOKEN_AGE_SECONDS=600
     CASE_APPROVAL_ISSUER=https://<approved-issuer>
     CASE_APPROVAL_REQUIRED=on
@@ -72,7 +74,7 @@ Record every result in docs/templates/IDP_TEST_RESULTS.csv. A test passes only w
 | IDP-007 | User has privacy-officer only | Can perform only approved privacy/retention actions | Command output |
 | IDP-008 | Authenticated user has no mapped group | No VeriSight role; privileged action denied | Sanitized token claim shape; denial output |
 | IDP-009 | Duplicate or malformed role mapping | Startup/login fails closed | Configuration test |
-| IDP-010 | MFA required by application-specific IdP policy | IdP log demonstrates required factor; app session cannot proceed without policy satisfaction | IdP policy export and sign-in log; test identity; factor result |
+| IDP-010 | Required signed acr/amr claim and IdP MFA policy | Login fails when required claim is absent/mismatched; IdP log demonstrates the required factor | IdP policy export, signed token claim values, sign-in log and negative test |
 | IDP-011 | Account disabled at IdP | New login denied | IdP disable timestamp and failed login |
 | IDP-012 | Group removed at IdP | New login no longer has the removed role; action denied | Group-change audit and new login result |
 | IDP-013 | Change role mapping or issuer | Prior assumptions invalidated; re-test required | Change record and retest |
