@@ -202,7 +202,7 @@ Run the agent suite from the `agent/` directory:
 VERIFICATION=on python -m unittest discover -s tests -v
 ```
 
-A GitHub Actions workflow in `.github/workflows/tests.yml` runs both suites on pushes to `main` and pull requests targeting `main`. The workflow uses Python 3.11.
+A GitHub Actions workflow in `.github/workflows/tests.yml` runs both suites on pushes to `main` and `feature/agensi-verisight-skill`, and on pull requests targeting `main`. The workflow uses Python 3.11.
 
 The PR #7 signer-attribution changes were validated by GitHub Actions on December 26, 2026, at commit `aa0ce97781b373123d850b7aca94db8769120c31` in [workflow run #51920028015](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51920028015). Both offline test suites completed successfully.
 
@@ -211,17 +211,45 @@ The PR #7 signer-attribution changes were validated by GitHub Actions on Decembe
 | Root suite | 81 | 70 | 11 | 0 |
 | Agent suite | 91 | 80 | 11 | 0 |
 
-These are offline automated tests using the repository's fake model. The 11 skipped tests in each suite are marked as covered by verification-enabled tests. The Agensi Skill package has additional structural and calculator regression tests in `tests/test_agensi_skill.py`.
+These are the PR #7 baseline results on its recorded commit. The 11 skipped tests in each suite are marked as covered by verification-enabled tests.
 
-Automated tests do not validate live model accuracy, legal conclusions, signature authenticity, or suitability for professional forensic use.
+The Agensi package standardization was separately validated on December 26, 2026, at commit `04fb9ccb4d955cabcab6d5f2f7df82bb2853f617` in [workflow run #51928020194](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51928020194):
+
+| Test suite | Total | Passed (non-skipped) | Skipped | Failed |
+|---|---:|---:|---:|---:|
+| Root suite | 85 | 74 | 11 | 0 |
+| Agent suite | 91 | 80 | 11 | 0 |
+
+Both GitHub Actions jobs completed successfully. These are offline automated tests using the repository's fake model. They do not validate live model accuracy, legal conclusions, signature authenticity, or suitability for professional forensic use.
 
 ## Agensi Skill Integration
 
-An experimental marketplace-oriented Skill adaptation is maintained under [`integrations/agensi/`](integrations/agensi/). It contains `SKILL.md`, evidence-review guidance, memo/checklist templates, and a small dependency-free arithmetic helper.
+The canonical marketplace-oriented Skill source is maintained under
+[`integrations/agensi/`](integrations/agensi/). It is intentionally separate
+from the full VeriSight Python application. Its distributable package contains
+a root-level `SKILL.md`, three evidence/investigation references, three
+Markdown templates, and a standalone Python-standard-library exposure
+calculator.
 
-This adaptation is **not feature-equivalent to the full VeriSight Python application**. It does not automatically provide the application's Meta Muse Spark / SAM 3.1 multimodal pipeline, case-management state, or complete verification system. Compatibility and execution behavior must be tested in each target agent platform before marketplace publication.
+The Skill guides an authorized AI agent through document inventory, issue
+checklists, evidence ledgers, chronology and contradiction analysis, missing
+evidence requests, financial arithmetic, and draft memo preparation. It does
+not include the full agent loop, persistent case-management system, document
+transcription pipeline, Meta API client, or application verification engine.
+The buyer's agent must have authorized document-reading and MCP/tool access.
 
-The Skill is for organizing authorized materials and drafting work for human review. It is not legal advice, a signature-authentication service, or a substitute for a qualified professional. Do not provide privileged, confidential, personal, or regulated information to third-party services without authorization and appropriate safeguards.
+Build and test it from the repository root:
+
+```bash
+python scripts/build_verisight_skill_zip.py
+python -m unittest tests.test_agensi_skill -v
+```
+
+The default ZIP is `dist/verisight-skill.zip`. The builder includes only the
+eight package files and places `SKILL.md` at the archive root. See the
+[release-readiness checklist](docs/AGENSI_SKILL_RELEASE_CHECKLIST.md) before
+marketplace submission or any use with client material. The Skill is not legal
+advice or a certified forensic product; qualified human review is required.
 
 ## Important Limitations
 

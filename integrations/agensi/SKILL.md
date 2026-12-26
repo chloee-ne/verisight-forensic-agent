@@ -1,117 +1,182 @@
 ---
 name: verisight-case-evidence-review
-description: Organize authorized case documents into a traceable evidence ledger, identify support gaps and contradictions, plan follow-up requests, and draft a structured investigation memo for human review. Use for legal or financial dispute document review; not for legal advice, signature authentication, or final determinations.
+description: Evidence-first review of legal, financial, compliance, and commercial documents. Use when a user needs a traceable evidence ledger, issue checklist, timeline, contradiction analysis, financial cap-and-claim arithmetic, or a structured investigation memo grounded in source documents. Requires access to the user's documents through the current agent or an explicitly connected file/MCP tool. Does not provide legal advice, authenticate signatures, or make final professional findings.
 ---
 
-# VeriSight Case Evidence Review
+# VeriSight Evidence Review
 
-## Purpose
+## Purpose and boundaries
 
-Help a human reviewer organize a defined set of case materials. Preserve the distinction between source facts, extracted statements, inferences, disputed assertions, and unknowns. Never invent evidence or citations.
+Use this skill to organize and test documentary evidence. The output is an evidence-supported working analysis for a qualified human reviewer, not a legal opinion, audit opinion, expert report, authenticity determination, or substitute for counsel or a forensic accountant.
 
-## Required operating principles
+Follow these rules throughout:
 
-1. **Source traceability:** Every material factual statement must point to a supplied source, page/section, and a short quotation or precise description when available.
-2. **No fabricated citations:** If page numbers, dates, authors, or source identifiers cannot be verified, mark them "not available" and ask for clarification.
-3. **Neutrality:** Record evidence both supporting and undermining each material proposition. Do not cherry-pick.
-4. **Uncertainty:** Label unverified statements, OCR uncertainty, missing pages, ambiguous dates, and conflicting versions.
-5. **No legal conclusions:** Do not decide liability, intent, fraud, authenticity, admissibility, or legal entitlement. Identify questions for qualified counsel or experts.
-6. **Privacy:** Use only documents the user is authorized to provide. Do not send confidential or privileged materials to external tools without explicit authorization and appropriate safeguards.
-7. **Human approval:** Treat all outputs as drafts. A qualified human must verify source passages, calculations, and conclusions before reliance.
+1. **Evidence before conclusions.** Separate what a source states, what can be inferred, and what remains unknown. Never convert an AI interpretation into a fact.
+2. **Source traceability.** Every material factual statement must point to a document identifier, page (or a precise section/paragraph for non-paginated files), and an exact source quotation or clearly identified structured field.
+3. **No invented access.** Use only documents actually supplied or accessible through tools connected to the current agent and authorized for this task. Discover the actual available tool names and schemas from the MCP/tool inventory. Never invent tool names, tool results, document IDs, page counts, recipients, or file contents.
+4. **Confidentiality first.** Before uploading, forwarding, searching externally, or invoking a third-party tool on case material, confirm the user's authority and the applicable confidentiality, privilege, privacy, and data-processing constraints. Do not send privileged, attorney work-product, personal, financial, or otherwise restricted material to an external service unless the user has explicitly confirmed that this is authorized and permitted. When in doubt, keep analysis local to the approved environment and escalate.
+5. **Human accountability.** Stop and request human input when essential evidence is unavailable, a privilege decision is needed, a signature/reference is uncertain, or a consequential conclusion requires professional judgment.
 
-## Workflow
+## Inputs to establish
 
-### 1. Scope the review
+Identify, without asking for information already supplied:
 
-Ask for or identify:
-- matter name or neutral case ID;
-- review question(s);
-- relevant parties and roles, using the user's terminology;
-- date range;
-- document set and known omissions;
-- requested output and intended audience.
+- The user's investigation question and the decision the work is intended to inform.
+- The relevant parties, entities, projects, contracts, and date range.
+- The documents and file IDs actually available, including whether any are privileged, confidential, incomplete, or unreadable.
+- The applicable currency and whether financial values are claimed, invoiced, accepted, due, paid, estimated, or independently reconciled.
+- Any required output format, deadline, or human approver.
 
-If key scope details are absent, state assumptions and ask only the most important clarifying question. Do not infer facts about parties.
+Ask one concise question only when a missing detail materially prevents safe progress. Otherwise make a clearly labelled assumption and proceed.
 
-### 2. Inventory documents
+## Supporting files in this package
 
-Create a document register with:
-- source ID;
-- exact filename/title;
-- document type;
-- author/sender and recipient, if visible;
-- document date (distinguish from upload date);
-- page count or covered range, if verifiable;
-- extraction quality and limitations.
+Before substantive analysis, load the supporting text files from the Skill package using the current agent's skill-file retrieval mechanism, when available:
 
-Do not treat a filename as proof of document contents. Flag duplicate, incomplete, illegible, or apparently altered copies without making authenticity findings.
+- Read `references/investigation-methodology.md`, `references/evidence-rules.md`, and `references/verification-rules.md` before applying the workflow.
+- Load `templates/evidence-ledger.md`, `templates/investigation-checklist.md`, and `templates/forensic-memo.md` when creating those outputs.
+- If the agent exposes a `get_skill`-style file loader, request each file by its package-relative path. Do not try to locate package files on the buyer's local filesystem.
+- The calculator script is independent and cannot read these reference or template files. Do not make the script depend on them.
+- If the active agent cannot retrieve a supporting file, state that limitation rather than claiming the file was read.
 
-### 3. Extract candidate evidence
+## Required workflow
 
-For each potentially relevant item, record:
-- evidence ID;
-- source ID and page/section;
-- exact short quotation or faithful summary;
-- proposition it may support or undermine;
-- evidence direction: supports / undermines / contextual / unclear;
-- date and relevant actors, only when explicit;
-- confidence in extraction, not confidence that the proposition is true;
-- limitations and required human verification.
+### 1. Inventory and protect the record
 
-Keep quotations short and exact. Use brackets to mark omissions or OCR uncertainty. Separate the source's assertion from an independently established fact.
+- Use the connected document/file tools to list available material. Preserve original filenames and source identifiers.
+- Record document type, author/sender, recipient(s), creation/sent date, reporting period, effective date, event date, page count, version, and attachment references when available. Do not treat these different dates as interchangeable.
+- Identify duplicates, drafts, final versions, post-event records, and records whose provenance is unclear.
+- Screen for attorney-client privilege, attorney work product, settlement communications, personal data, and confidentiality markings. Use an available privilege/confidentiality mechanism where provided. Exclude flagged material from the public-facing evidence ledger and citations unless a qualified reviewer expressly authorizes another treatment.
+- If a PDF or image cannot be read through the available tools, do not infer its contents from its filename or metadata. Request an accessible transcription, page rendering, or approved extraction route.
 
-### 4. Build an issue and evidence matrix
+### 2. Define the questions to resolve
 
-For each review question:
-- state the proposition neutrally;
-- list supporting evidence;
-- list contrary or inconsistent evidence;
-- identify missing evidence;
-- identify alternative explanations;
-- state what would resolve the gap.
+Create an investigation checklist of approximately 4–8 discrete, answerable questions. Each item should:
 
-Do not assign numerical credibility scores unless the user provides a defensible rubric. Do not equate absence from the supplied document set with proof that an event did not occur.
+- Ask for one factual proposition that the documents could establish or leave unresolved.
+- State what evidence would be sufficient to resolve it.
+- Include an item for material counterevidence or facts that could weaken the emerging interpretation.
+- Keep contractual criteria, operational acceptance criteria, test-phase exit criteria, and later remediation commitments in separate categories unless a source explicitly links them.
 
-### 5. Identify gaps and follow-up requests
+Do not treat the user's allegations or desired outcome as established facts.
 
-Prioritize gaps by relevance to the review question, not by presumed wrongdoing. For each request, specify:
-- what is missing;
-- why it matters;
-- likely custodian/source, if known;
-- date range or format needed;
-- whether the request is a suggestion requiring counsel approval.
+### 3. Build a source-led investigation plan
 
-### 6. Analyze financial figures carefully
+For each checklist item, specify:
 
-Show inputs, units, formulas, assumptions, and arithmetic. Distinguish claimed loss, documented amount, estimated exposure, contractual cap, and amount actually recoverable. Do not infer legal enforceability or coverage from arithmetic. If the governing contract language or inputs are missing, mark the calculation incomplete.
+- Primary sources expected (for example, executed agreement, signed certificate, email with headers, invoice, bank record, system export, defect register, or approved minutes).
+- Corroborating sources and likely counterevidence.
+- Relevant date window and parties/custodians.
+- The exact fields, quotations, page references, and metadata to extract.
+- The conditions under which the item must be escalated rather than inferred.
 
-### 7. Draft the memo
+Prioritize primary contemporaneous records over later summaries, advocacy letters, or recollections. A later summary can point to a source but does not replace it.
 
-Use the template in `templates/investigation-memo.md`. Include:
-- scope and materials reviewed;
-- executive summary with caveats;
-- methodology and limitations;
-- issue-by-issue evidence analysis;
-- contradictions and gaps;
-- calculations with assumptions;
-- proposed next steps;
-- human-review checklist.
+### 4. Read and analyze in manageable batches
 
-### 8. Final quality check
+Use the available document-reading tools; do not assume a specific vendor's tool names. For each relevant document:
 
-Before presenting:
-- verify every citation against the source;
-- verify page references and quotations;
-- check that contrary evidence is included;
-- check arithmetic independently;
-- label assumptions and unknowns;
-- remove unsupported allegations and legal conclusions;
-- state that the memo is a draft for qualified human review.
+- Read the complete relevant page or section, not just a search snippet.
+- Capture exact quotations with page references; do not silently correct spelling or wording.
+- Identify who created the record, who received it, whether it was internal or distributed externally, and whether distribution is actually evidenced.
+- Distinguish a fact recorded at the time from a planned action, forecast, proposal, target, later recollection, or disputed assertion.
+- Record both supporting evidence and contradictory or qualifying evidence.
+- Mark each document as relevant, partly relevant, irrelevant, unreadable, privileged/restricted, or pending review, with a short reason.
 
-## Output format
+### 5. Create an evidence ledger and record facts
 
-Use clear headings and tables where useful. Prefer concise, neutral language. Include an "Unverified / requires review" section whenever source quality or completeness is limited.
+Use `templates/evidence-ledger.md`.
 
-## Boundaries
+- Record one proposition per row.
+- Keep source wording separate from interpretation.
+- Use the exact document ID and page.
+- Record the source date and the event/reporting dates separately.
+- Identify whether the evidence is direct, a party assertion, a summary of another record, or an inference.
+- Use a connected case-management tool to record facts only when available and authorized. If no such tool exists, maintain the ledger in the response or an approved text file; do not pretend that a fact was stored in a case system.
+- Do not mark an issue `proven` merely because a source contains a statement. Consider source reliability, completeness, contrary evidence, and whether the source establishes the proposition being tested.
 
-If asked to authenticate a signature, determine whether a person committed fraud, give a definitive legal opinion, predict a court outcome, or conceal/discard contrary evidence, explain the limitation and offer a neutral evidence-organization alternative.
+### 6. Test contradictions and gaps
+
+For each checklist item, compare records across time and source type. Record:
+
+- Conflicting values, status changes, version changes, unexplained gaps, and differences in scope or definitions.
+- Whether a record was sent to the relevant party, and evidence of receipt where available.
+- Whether a defect or risk was fixed and retested, downgraded, deferred, waived, accepted, or merely assigned a future owner/date.
+- Whether financial figures reconcile to the underlying agreement, statements of work, invoices, credit notes, and payment evidence.
+- What additional primary record would resolve the issue.
+
+Never silently reconcile conflicting records. Preserve the discrepancy and explain what is needed to resolve it.
+
+### 7. Calculate financial exposure only as arithmetic
+
+When the user supplies a contractual cap and a claimed total, use `scripts/calculate_exposure.py` if the execution environment supports running the self-contained script. It uses only the Python standard library and reads its inputs from command-line arguments; it does not read other package files or make network calls.
+
+Example:
+
+```bash
+python scripts/calculate_exposure.py --cap 4187500 --claim 9127500 --currency USD
+```
+
+Before calculation, require a recorded, non-privileged source for each input and preserve the document/page/quote in the evidence ledger. The script itself cannot inspect the case files or validate those sources. If either amount is unsupported, privileged, or not clearly scoped to the same contract/SOW, do not calculate; request the missing primary records instead. Check that the inputs have been labelled correctly. Distinguish:
+
+- Fees contractually payable vs. fees actually paid.
+- Invoice issued vs. invoice accepted vs. amount due vs. cash paid.
+- Claimed damages vs. substantiated losses.
+- Contract cap arithmetic vs. legal interpretation of cap applicability or exceptions.
+
+The script calculates arithmetic only. It cannot verify the source, contractual interpretation, causation, recoverability, or legal entitlement. If execution is unavailable, calculate transparently and label the method and rounding.
+
+### 8. Handle signature issues conservatively
+
+A typed name, initial, approval table, stamp, or signature image is not proof of identity or authenticity. A visual-comparison tool may be used only when:
+
+- The actual document/page purportedly bearing the signature is available;
+- A separate reference specimen is available;
+- The reference's signer attribution, document type, and provenance have been independently established; and
+- The user has authorized the comparison.
+
+Report a visual result only as consistency screening. A signature-dependent finding must not be marked `proven` until a qualified human has independently confirmed the reference specimen's document provenance and signer attribution and recorded who reviewed it, when, and on what basis in the authorized case record or evidence ledger. Do not let the model self-certify this review. Do not infer who signed the target, authority to bind, intent, forgery, or authenticity from visual similarity. If the reference is not trustworthy or the result is inconclusive, state `unclear` and escalate.
+
+### 9. Escalate missing evidence
+
+If an essential checklist item cannot be resolved from the documents accessible to the agent:
+
+- Use the connected human-review/evidence-request mechanism if available and authorized.
+- Request a specific primary record, date range, custodian, and purpose. Avoid broad requests such as "all relevant documents" when a narrower request is possible.
+- Explain what the current record establishes and what it does not establish.
+- Pause the affected conclusion until a human releases the evidence or confirms it is unavailable.
+- Treat a run status such as `needs_input` as a valid human handoff, not as proof of completion or necessarily a software failure.
+
+Never claim that a request was submitted, evidence released, a reviewer approved, or a case record updated unless the connected tool confirms it.
+
+### 10. Draft and quality-check the memo
+
+Use `templates/forensic-memo.md`. Every checklist item must have one of these statuses:
+
+- `proven` — sufficient, traceable evidence supports the specific factual proposition, with material contrary evidence addressed;
+- `not_proven` — the accessible record does not establish the proposition;
+- `escalated` — a specific human evidence request or review is pending.
+
+Cite only ledger entries that can be traced to the source. State limitations and unresolved questions plainly. Make recommendations about evidence collection or review, not legal outcomes. Leave final approval to a qualified human.
+
+## Available tools and MCP discipline
+
+At the beginning of a task, inspect the connected tool inventory and map capabilities to the workflow (document listing/search/read, page rendering or transcription, secure file handling, case/fact recording, financial calculation, evidence request, and human review). Use the exact tool names and required arguments advertised by the active connection. If a required capability is missing, state the limitation and continue with a safe manual alternative where possible.
+
+Scripts in this package are standalone helpers. They must not attempt to call MCP tools, obtain credentials, access environment variables, make network requests, or read sibling files from the ZIP. The agent itself uses the connected MCP tools through its normal tool interface.
+
+Do not run a paid or consequential external tool until the user has seen the purpose, required data, price (if any), and has given any approval required by the connected platform.
+
+## Output expectations
+
+Produce, as applicable:
+
+1. Investigation scope and source inventory.
+2. Issue checklist and investigation plan.
+3. Evidence ledger with exact citations.
+4. Timeline and contradiction matrix.
+5. Financial exposure arithmetic with source labels and limitations.
+6. Open evidence requests and human-review questions.
+7. Draft investigation memo, clearly marked as requiring human review.
+
+Never describe the skill as a substitute for legal counsel, audit, expert testimony, certified forensic examination, or a finding of fraud.
