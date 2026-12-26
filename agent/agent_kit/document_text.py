@@ -153,7 +153,7 @@ def page_count_info(path: Path) -> tuple[int, bool]:
         token_estimate = len(_PDF_PAGE.findall(path.read_bytes()))
     except OSError:
         token_estimate = 0
-    return max(1, token_estimate, max(rendered, default=0)), False
+    return max(token_estimate, max(rendered, default=0)), False
 
 
 def page_count(path: Path) -> int:
