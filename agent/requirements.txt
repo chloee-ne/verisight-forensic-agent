@@ -1,5 +1,5 @@
 # ./helper setup installs these into agent/.venv.
 openai>=3.76.1,<4
-httpx>=0.27.0,<1
+httpx>=0.29.0,<1
 cryptography>=50.0.0,<51
 boto3>=1.45.8,<2
