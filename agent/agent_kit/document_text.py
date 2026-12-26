@@ -60,65 +60,126 @@ DOCUMENT_TYPES = {".pdf": "pdf", ".jpg": "image", ".jpeg": "image", ".png": "ima
 _PDF_PAGE = re.compile(rb"/Type\s*/Page(?![a-zA-Z])")
 
 
-def _pdf_page_total(path: Path) -> int | None:
-    """Prefer Poppler's page-tree count; fall back to a conservative PDF token count."""
-    pdfinfo = shutil.which("pdfinfo")
-    if pdfinfo:
-        try:
-            result = subprocess.run(
-                [pdfinfo, str(path)],
-                capture_output=True,
-                text=True,
-                timeout=15,
-                check=False,
-            )
-            if result.returncode == 0:
-                for line in result.stdout.splitlines():
-                    match = re.match(r"^Pages:\s*(\d+)\s*$", line)
-                    if match:
-                        total = int(match.group(1))
-                        if total > 0:
-                            return total
-        except (OSError, subprocess.TimeoutExpired, ValueError):
-            pass
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
+
+def _verified_render_manifest(path: Path) -> dict | None:
+    """Return a complete render manifest only when it still matches the PDF and images."""
+    manifest_path = path.parent / "pages" / f"{path.stem}.render.json"
     try:
-        total = len(_PDF_PAGE.findall(path.read_bytes()))
-    except OSError:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            return None
+        if manifest.get("schema_version") != 1 or manifest.get("complete") is not True:
+            return None
+        if manifest.get("document_id") != path.stem:
+            return None
+        if manifest.get("document_sha256") != _sha256_file(path):
+            return None
+
+        entries = manifest.get("pages")
+        if not isinstance(entries, list) or not entries:
+            return None
+        numbers = [entry.get("page") for entry in entries if isinstance(entry, dict)]
+        expected = list(range(1, len(entries) + 1))
+        if numbers != expected:
+            return None
+
+        for entry in entries:
+            filename = entry.get("filename")
+            image_sha256 = entry.get("sha256")
+            expected_name = f"{path.stem}-p{entry['page']}.png"
+            if filename != expected_name or not isinstance(image_sha256, str):
+                return None
+            image_path = path.parent / "pages" / filename
+            if not image_path.is_file() or _sha256_file(image_path) != image_sha256:
+                return None
+
+        return manifest
+    except (OSError, json.JSONDecodeError, TypeError, KeyError):
         return None
-    return total if total > 0 else None
 
 
-def page_count(path: Path) -> int:
-    """Return the best available PDF page count, not merely the number of images present."""
+def _pdfinfo_page_total(path: Path) -> int | None:
+    """Return an authoritative page count from Poppler, or None when unavailable."""
+    pdfinfo = shutil.which("pdfinfo")
+    if not pdfinfo:
+        return None
+    try:
+        result = subprocess.run(
+            [pdfinfo, str(path)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if result.returncode != 0:
+            return None
+        for line in result.stdout.splitlines():
+            match = re.match(r"^Pages:\s*(\d+)\s*$", line)
+            if match:
+                total = int(match.group(1))
+                return total if total > 0 else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    return None
+
+
+def page_count_info(path: Path) -> tuple[int, bool]:
+    """Return (best available count, verified). Unknown PDF counts are never called verified."""
+    if path.suffix.lower() != ".pdf":
+        return 1, True
+
+    manifest = _verified_render_manifest(path)
+    if manifest is not None:
+        return len(manifest["pages"]), True
+
+    pdfinfo_total = _pdfinfo_page_total(path)
+    if pdfinfo_total is not None:
+        return pdfinfo_total, True
+
+    # Retain a display estimate for inventory, but do not use it to approve extraction.
     rendered = [
         int(match.group(1))
         for image in (path.parent / "pages").glob(f"{path.stem}-p*.png")
         if (match := re.search(r"-p(\d+)\.png$", image.name))
     ]
-    if path.suffix.lower() == ".pdf":
-        total = _pdf_page_total(path)
-        if total is not None:
-            return total
-    return max(rendered, default=1)
+    try:
+        token_estimate = len(_PDF_PAGE.findall(path.read_bytes()))
+    except OSError:
+        token_estimate = 0
+    return max(1, token_estimate, max(rendered, default=0)), False
+
+
+def page_count(path: Path) -> int:
+    """Return the best available page count; use page_count_info for its verification status."""
+    return page_count_info(path)[0]
 
 
 def list_documents(root: Path) -> list:
-    """Documents currently in workspace/inbox/: id (the file name), file, modality (pdf | image), pages, sha256."""
+    """List inbox documents and whether each PDF's total page count is verified."""
     inbox = root / "workspace/inbox"
     if not inbox.exists():
         return []
-    return [
-        {
+    documents = []
+    for path in sorted(inbox.iterdir()):
+        if not path.is_file() or path.suffix.lower() not in DOCUMENT_TYPES:
+            continue
+        pages, verified = page_count_info(path)
+        documents.append({
             "id": path.stem,
             "file": path.name,
             "modality": DOCUMENT_TYPES[path.suffix.lower()],
-            "pages": page_count(path),
+            "pages": pages,
+            "page_count_verified": verified,
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        }
-        for path in sorted(inbox.iterdir())
-        if path.is_file() and path.suffix.lower() in DOCUMENT_TYPES
-    ]
+        })
+    return documents
 
 
 def get_document(root: Path, document_id: str) -> dict:
@@ -129,8 +190,17 @@ def get_document(root: Path, document_id: str) -> dict:
 
 
 def page_image(root: Path, document_id: str, page: int) -> Path:
-    """The review platform's 100 dpi render of one page."""
-    get_document(root, document_id)
+    """Return a rendered page whose PDF/source linkage is covered by a valid manifest."""
+    document = get_document(root, document_id)
+    if document["modality"] == "pdf":
+        source = root / "workspace/inbox" / document["file"]
+        manifest = _verified_render_manifest(source)
+        if manifest is None:
+            raise DocumentError(
+                f"rendered pages for {document_id} have no valid complete-render manifest"
+            )
+        if page < 1 or page > len(manifest["pages"]):
+            raise DocumentError(f"page {page} is outside {document_id}'s verified page range")
     path = root / "workspace/inbox/pages" / f"{document_id}-p{page}.png"
     if not path.is_file():
         raise DocumentError(f"no page image for {document_id} page {page}")
@@ -215,6 +285,14 @@ def _image_data_url(image: Path) -> str:
 def _rendered_page_content(root: Path, document: dict, prompt: str) -> list:
     """Build a visual fallback request from all rendered PDF pages in page order."""
     page_count = int(document["pages"])
+    if document.get("modality") == "pdf":
+        source = root / "workspace/inbox" / document["file"]
+        manifest = _verified_render_manifest(source)
+        if manifest is None or len(manifest["pages"]) != page_count:
+            raise DocumentError(
+                f"{document['id']} has no valid complete-render manifest; "
+                "re-render the PDF before using visual fallback"
+            )
     if page_count < 1:
         raise DocumentError(f"{document['id']} has no readable pages")
     if page_count > MAX_RENDERED_FALLBACK_PAGES:
@@ -267,6 +345,11 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
         return existing
 
     document = get_document(root, document_id)
+    if document["modality"] == "pdf" and not document.get("page_count_verified"):
+        raise DocumentError(
+            f"cannot verify the total page count for {document_id}; install Poppler "
+            "or complete a full rendered-page intake before extracting evidence"
+        )
     prompt = TRANSCRIBE_PROMPT.format(
         doc_id=document["id"],
         pages=document["pages"],
