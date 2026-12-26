@@ -98,16 +98,24 @@ Replace `RUN_ID` with the actual ID of the investigation run you want to resume.
 
 ### Review an Investigation
 
+Reviewer labels entered through this CLI are audit labels, not authenticated identities. Production use requires authenticated accounts and role-based access.
+
 ```bash
-./helper review RUN_ID --approve
+./helper review RUN_ID --approve --reviewer "Reviewer Name"
 ```
 
 Other review options include:
 
 ```bash
-./helper review RUN_ID --reject --notes "Reason for rejection"
+./helper review RUN_ID --reject --reviewer "Reviewer Name" --notes "Reason for rejection"
 ./helper review RUN_ID --answer R1 --notes "Human review response"
+./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
+./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Why the designation was rejected"
+./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Reviewer Name"
+./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Retention disposition reviewed"
 ```
+
+A local privilege flag withdraws facts and purges local derived caches but does not delete the original source, earlier audit/conversation excerpts, or provider-side uploads. Memo approval is blocked until privilege review, local cache cleanup, and a separate provider-retention disposition have been recorded. The provider-retention command records review only; it does not delete remote data or prove erasure.
 
 ### Verify an Investigation
 
@@ -130,23 +138,21 @@ Other review options include:
 
 Use this command carefully and ensure that case evidence and records are preserved.
 
-## Verification Mode
+## Verification and External Data Processing
 
-Verification can be enabled or disabled through the `.env` file.
-
-To disable verification:
+Verification defaults to on. It can be disabled only for controlled testing through `.env`:
 
 ```env
 VERIFICATION=off
 ```
 
-To enable verification:
+External processing of case contents defaults to disabled. The operator must explicitly enable it only after confirming the authority, client instructions, confidentiality/privilege status, provider terms, region, retention and disclosure basis for the specific matter:
 
 ```env
-VERIFICATION=on
+EXTERNAL_DATA_PROCESSING_AUTHORIZED=on
 ```
 
-Restart the investigation process after changing this configuration. See [VERIFICATION.md](VERIFICATION.md) for the implemented checks and the limits of signature screening.
+The API key availability check in `./helper setup` does not upload case documents. Starting/resuming/branching an investigation or running remote verification sends case content to the configured provider. Restart the process after changing configuration. See [VERIFICATION.md](VERIFICATION.md) for the implemented checks and the limits of signature screening.
 
 ## Generate the Forensic Report
 
