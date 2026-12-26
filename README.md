@@ -91,10 +91,10 @@ Configure CASE_ID, CASE_APPROVAL_PUBLIC_KEY_FILE, CASE_APPROVAL_ISSUER, CASE_APP
 From agent/:
 
     ./helper approval-request
-    ./helper approval-sign --private-key /secure/vault/private.pem --approver-sub "subject" --approver-name "Name" --approver-role case-admin --approver-issuer "https://your-idp.example" --valid-days 7
+    ./helper approval-sign --private-key /secure/vault/private.pem --valid-days 7
     ./helper approval-verify
 
-The key-generation and signing commands use an encrypted Ed25519 private key. Keep that private key outside the repository and within an organization-controlled vault. The signed approver identity fields are not yet verified by OIDC in this milestone; do not treat them as SSO or authenticated reviewer identity.
+The key-generation and signing commands use an encrypted Ed25519 private key. Keep that private key outside the repository and within an organization-controlled vault. With REVIEWER_AUTH_REQUIRED=on, signing and every review action perform OIDC Authorization Code + PKCE login, verify the ID-token signature/issuer/audience/nonce/expiry, and map signed identity-provider groups to VeriSight roles. Configure the IdP as described in [REVIEWER_AUTH.md](docs/REVIEWER_AUTH.md).
  
 ## Running an Investigation
 
