@@ -59,10 +59,10 @@ EXTERNAL_DATA_PROCESSING_AUTHORIZED=on is only the global operator switch. CASE_
 Configure CASE_ID, CASE_APPROVAL_PUBLIC_KEY_FILE, CASE_APPROVAL_ISSUER, CASE_APPROVAL_ALLOWED_ROLES, and CASE_APPROVAL_MAX_DAYS in .env. Then run:
 
     ./helper approval-request
-    ./helper approval-sign --private-key /secure/vault/private.pem --approver-sub "subject" --approver-name "Name" --approver-role case-admin --approver-issuer "https://your-idp.example" --valid-days 7
+    ./helper approval-sign --private-key /secure/vault/private.pem --valid-days 7
     ./helper approval-verify
 
-The signing private key is encrypted and must remain outside the repository in an organization-controlled vault. See ../docs/CASE_APPROVAL.md. The approver subject/name/role are signed assertions for now; they are not yet authenticated through OIDC. This control is not an SSO or RBAC implementation.
+The signing private key is encrypted and must remain outside the repository in an organization-controlled vault. With REVIEWER_AUTH_REQUIRED=on, both approval signing and every human review action authenticate through OIDC Authorization Code + PKCE and require mapped role claims from the identity provider. See ../docs/CASE_APPROVAL.md and ../docs/REVIEWER_AUTH.md for setup.
 
 ## Repository map
 
