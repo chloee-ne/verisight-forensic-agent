@@ -31,7 +31,13 @@ Even after a reference is human-confirmed, the model's result remains a visual c
 
 ## Other controls
 
-- `flag_privileged` marks confidential or privileged documents; flagged documents cannot be cited and their previously recorded facts are withdrawn.
+- `flag_privileged` marks confidential or privileged documents; flagged documents cannot be cited, their previously recorded facts are withdrawn, and local derived text/analysis/render caches are purged.
+- **A local privilege flag is not remote deletion.** The original inbox source, earlier run/audit conversation excerpts, and provider-side uploads may remain. The provider file registry is retained for an operator's retention review; the agent does not attempt provider-side deletion. Human review is mandatory before memo approval:
+  ```bash
+  ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
+  ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Why the designation was rejected"
+  ```
+  Rejection removes the active privilege block but does not restore withdrawn facts; the document must be analyzed again and new facts recorded.
 - At most three facts are recorded per checklist item and at most three citations are accepted per memo finding.
 - The ground truth is stored outside the agent's working case folder. The agent should not be given direct access to facilitator-only reference data.
 
