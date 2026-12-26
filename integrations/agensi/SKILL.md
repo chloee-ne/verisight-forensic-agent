@@ -1,6 +1,6 @@
 ---
 name: verisight-case-evidence-review
-description: Evidence-first review of legal, financial, compliance, and commercial documents. Use when a user needs a traceable evidence ledger, issue checklist, timeline, contradiction analysis, financial-exposure arithmetic, or a structured investigation memo grounded in source documents. Requires access to the user's documents through the current agent or an explicitly connected file/MCP tool. Does not provide legal advice, authenticate signatures, or make final professional findings.
+description: Evidence-first review of legal, financial, compliance, and commercial documents. Use when a user needs a traceable evidence ledger, issue checklist, timeline, contradiction analysis, financial cap-and-claim arithmetic, or a structured investigation memo grounded in source documents. Requires access to the user's documents through the current agent or an explicitly connected file/MCP tool. Does not provide legal advice, authenticate signatures, or make final professional findings.
 ---
 
 # VeriSight Evidence Review
