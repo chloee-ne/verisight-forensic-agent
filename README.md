@@ -186,6 +186,22 @@ and evidence-request / memo status.
 
 This is an illustrative prototype output, not a certified forensic opinion or a legal conclusion. Findings require independent human review.
 
+## Citation-Traceability Benchmark
+
+An offline deterministic citation benchmark lives in `agent/benchmark/`. It checks whether a citation points to an existing, non-privileged document page and whether the quoted text appears on that page. It measures traceability only; it does not establish semantic support, authenticity, OCR correctness, or legal/forensic accuracy.
+
+Run from the `agent/` directory:
+
+```bash
+.venv/Scripts/python.exe -m benchmark.evaluate benchmark/sample_case.json
+.venv/Scripts/python.exe -m benchmark.evaluate_claim_support benchmark/claim_support_sample.json
+.venv/Scripts/python.exe -m unittest tests.test_benchmark tests.test_claim_support_benchmark -v
+```
+
+On macOS/Linux, replace `.venv/Scripts/python.exe` with `.venv/bin/python`. The bundled examples are synthetic. The separate claim-support evaluator reports agreement with supplied reference labels; it is not an evaluation of live-model performance. Never combine benchmark outputs into a single forensic-accuracy score.
+
+See [the benchmark guide](agent/benchmark/README.md) for the input schema, metrics, annotation protocol, and limitations.
+
 ## Testing & Validation
 
 The repository includes offline unit tests for both the root package and the agent package. The tests use a fake model and do not require a live Meta API key.
