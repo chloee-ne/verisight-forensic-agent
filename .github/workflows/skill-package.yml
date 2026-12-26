@@ -5,12 +5,14 @@ on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/skill-package.yml"
       - "integrations/agensi/**"
       - "scripts/build_verisight_skill_zip.py"
       - "tests/test_agensi_skill.py"
   pull_request:
     branches: [main]
     paths:
+      - ".github/workflows/skill-package.yml"
       - "integrations/agensi/**"
       - "scripts/build_verisight_skill_zip.py"
       - "tests/test_agensi_skill.py"
@@ -55,7 +57,7 @@ jobs:
           print(f"Verified {archive_path} ({archive_path.stat().st_size} bytes)")
           PY
       - name: Upload Skill ZIP artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verisight-agensi-skill
           path: dist/verisight-skill.zip
