@@ -31,12 +31,22 @@ def run(ctx: Context, args: dict) -> dict:
     flag = ctx.case.flag_privileged(
         str(args.get("document_id", "")), str(args.get("reason", ""))
     )
+    purge = flag.get("local_cache_purge") or {}
+    purge_complete = purge.get("status") == "complete"
+    warning = (
+        "Local derived text, analysis, and render caches were purged. This action does not "
+        "delete provider-side uploads, the original inbox source, or previously saved "
+        "run/audit conversation excerpts. Manual retention review is required."
+        if purge_complete
+        else "The document was excluded, but the local cache purge did not complete. "
+        "Do not rely on this as complete local cleanup; an operator must investigate and "
+        "securely remove remaining local derivatives. Provider-side uploads and prior "
+        "run/audit conversation excerpts are not deleted by this action."
+    )
     return {
         "flagged": flag,
-        "local_derived_caches_purged": True,
+        "local_derived_caches_purged": purge_complete,
         "provider_side_deletion_attempted": False,
-        "warning": (
-            "This action does not delete provider-side uploads, the original inbox source, "
-            "or previously saved run/audit conversation excerpts. Manual retention review is required."
-        ),
+        "manual_retention_review_required": True,
+        "warning": warning,
     }
