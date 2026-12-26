@@ -165,6 +165,14 @@ def sign_approval_request(
     expires_at: str,
 ) -> dict:
     """Sign a request with an Ed25519 authority key held outside the repository."""
+    purposes = request.get("purposes")
+    if (
+        not isinstance(purposes, list)
+        or not purposes
+        or any(not isinstance(item, str) or item not in ALLOWED_PURPOSES for item in purposes)
+        or len(set(purposes)) != len(purposes)
+    ):
+        raise CaseApprovalError("approval request purposes are missing, duplicated, or unsupported")
     for name, value in (
         ("approver subject", approver_sub),
         ("approver display name", approver_name),
@@ -178,7 +186,9 @@ def sign_approval_request(
             f"approver role {approver_role!r} is not in CASE_APPROVAL_ALLOWED_ROLES"
         )
     configured_issuer = os.environ.get("CASE_APPROVAL_ISSUER", "").strip()
-    if configured_issuer and approver_issuer != configured_issuer:
+    if not configured_issuer:
+        raise CaseApprovalError("CASE_APPROVAL_ISSUER must name the trusted identity authority")
+    if approver_issuer != configured_issuer:
         raise CaseApprovalError("approver issuer does not match CASE_APPROVAL_ISSUER")
 
     approved_at = _utc_now()
@@ -295,7 +305,7 @@ def verify_case_approval(
     if approver["role"] not in _approved_roles():
         raise CaseApprovalError("case approval was signed by a role not authorized for case approval")
     configured_issuer = os.environ.get("CASE_APPROVAL_ISSUER", "").strip()
-    if configured_issuer and approver["issuer"] != configured_issuer:
+    if not configured_issuer or approver["issuer"] != configured_issuer:
         raise CaseApprovalError("case approval issuer does not match the configured authority")
 
     if document_ids is not None:
