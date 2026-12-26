@@ -350,6 +350,12 @@ class CaseRecord:
 
     def add_signature_check(self, result: dict) -> dict:
         record = dict(result, at=now())
+        # The model cannot self-certify the provenance of its own reference image.
+        record["reference_review"] = {
+            "decision": "pending",
+            "reviewer": None,
+            "notes": "Awaiting independent human review of reference provenance and signer attribution.",
+        }
         self.data["signature_checks"].append(record)
         if result.get("verdict") in ("inconsistent", "unclear", "unsigned"):
             self.data["flags"].append(
@@ -367,9 +373,74 @@ class CaseRecord:
             {
                 "document_id": result.get("document_id"),
                 "verdict": result.get("verdict"),
+                "reference_document_id": (result.get("reference") or {}).get("document_id"),
+                "reference_page": (result.get("reference") or {}).get("page"),
             },
         )
         return record
+
+    def review_signature_reference(
+        self,
+        reference_document_id: str,
+        reference_page: int,
+        signer: str,
+        decision: str,
+        notes: str,
+    ) -> dict:
+        """Record a human decision on the provenance and signer attribution of a reference page."""
+        reference_document_id = str(reference_document_id or "").strip()
+        signer_key = " ".join(str(signer or "").split()).casefold()
+        if not reference_document_id:
+            raise CaseError("reference document ID is required")
+        if isinstance(reference_page, bool) or not isinstance(reference_page, int) or reference_page < 1:
+            raise CaseError("reference page must be a positive integer")
+        if not signer_key:
+            raise CaseError("signer name is required")
+        if decision not in ("confirmed", "rejected"):
+            raise CaseError("decision must be confirmed or rejected")
+        if decision == "rejected" and not str(notes or "").strip():
+            raise CaseError("rejection requires notes explaining the provenance problem")
+
+        matched = []
+        for check in self.data.get("signature_checks", []):
+            reference = check.get("reference") or {}
+            check_signer = " ".join(str(check.get("signer") or "").split()).casefold()
+            if (
+                reference.get("document_id") == reference_document_id
+                and reference.get("page") == reference_page
+                and check_signer == signer_key
+            ):
+                check["reference_review"] = {
+                    "decision": decision,
+                    "reviewer": "human",
+                    "notes": str(notes or "").strip(),
+                    "at": now(),
+                }
+                matched.append(check)
+
+        if not matched:
+            raise CaseError(
+                "no signature check matches this reference document, page, and signer"
+            )
+
+        self._save(
+            "signature_reference_reviewed",
+            "human",
+            {
+                "reference_document_id": reference_document_id,
+                "reference_page": reference_page,
+                "signer": str(signer).strip(),
+                "decision": decision,
+                "checks_reviewed": len(matched),
+            },
+        )
+        return {
+            "reference_document_id": reference_document_id,
+            "reference_page": reference_page,
+            "signer": str(signer).strip(),
+            "decision": decision,
+            "checks_reviewed": len(matched),
+        }
 
     def open_request(
         self,
