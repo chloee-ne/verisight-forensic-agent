@@ -186,6 +186,15 @@ class S3ObjectLockSink:
     def _verify_bucket_configuration(self) -> None:
         owner = self.expected_bucket_owner
         try:
+            location = self.client.get_bucket_location(
+                Bucket=self.bucket,
+                ExpectedBucketOwner=owner,
+            )
+            actual_region = location.get("LocationConstraint") or "us-east-1"
+            if actual_region != self.region:
+                raise AuditIntegrityError(
+                    "AUDIT_S3_REGION does not match the remote bucket's actual AWS region"
+                )
             versioning = self.client.get_bucket_versioning(
                 Bucket=self.bucket,
                 ExpectedBucketOwner=owner,
