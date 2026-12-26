@@ -13,7 +13,8 @@ cp .env.example .env      # add MODEL_API_KEY; CASE_DIR names the case
 
 The agent talks to the Meta Model API with the official OpenAI Python SDK (`base_url=https://api.meta.ai/v1`). `./helper` runs everything with `.venv/bin/python`.
 
-Documents are read through the Files API, up to 4 at a time in parallel.
+Documents are read through the Files API, up to 4 at a time in parallel. If the API rejects
+a PDF, the agent falls back to its rendered page images (up to 50 pages per fallback call).
 
 ## Commands
 
