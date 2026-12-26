@@ -112,6 +112,27 @@ class KitTest(unittest.TestCase):
             any(block.get("type") == "input_file" for block in analysis_blocks)
         )
 
+    def test_rendered_page_fallback_enforces_page_limit(self) -> None:
+        with self.assertRaises(document_text.DocumentError):
+            document_text._rendered_page_content(
+                self.root,
+                {"id": "DOC-REPORT", "pages": 51},
+                "Transcribe this document.",
+            )
+
+    def test_transcription_requires_complete_ordered_page_coverage(self) -> None:
+        document = {"id": "DOC-REPORT", "pages": 2}
+        with self.assertRaises(ValueError):
+            document_text._parse_transcribed_pages(
+                '{"pages": [{"page": 1, "text": "only first page"}]}',
+                document,
+            )
+        with self.assertRaises(ValueError):
+            document_text._parse_transcribed_pages(
+                '{"pages": [{"page": 2, "text": "second"}, {"page": 1, "text": "first"}]}',
+                document,
+            )
+
     def test_reading_marks_quotes_verified_against_saved_text(self) -> None:
         record = self.read(["DOC-MINUTES"], "who said it was ready")["documents"][0][
             "evidence"
