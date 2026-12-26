@@ -168,7 +168,8 @@ def _validate_source_facts(
 
 
 def _money(amount: Decimal) -> str:
-    return "$" + format(amount, ",.2f")
+    sign = "-" if amount < 0 else ""
+    return sign + "$" + format(abs(amount), ",.2f")
 
 
 def run(ctx: Context, args: dict) -> dict:
