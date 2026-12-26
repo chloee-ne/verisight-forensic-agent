@@ -4,8 +4,8 @@ Each document's text is extracted once (document_text) and every quote the model
 is checked against it: an evidence record is verified only if its quote is on its page.
 The documents are read in parallel; a document that fails comes back with no evidence and
 the error in its note, and the others still return. A document flagged confidential
-cannot be read. The documents read are remembered in the case record (the escalation
-rule needs them).
+cannot be read. Only documents with successful analysis are marked read in the case record,
+so failed reads cannot satisfy the evidence-escalation rule.
 """
 
 from __future__ import annotations
