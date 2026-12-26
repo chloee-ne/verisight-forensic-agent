@@ -8,6 +8,7 @@
     ./helper review RUN_ID --confirm-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege confirmed"
     ./helper review RUN_ID --reject-privileged DOC_ID --reviewer "Reviewer Name" --notes "Privilege designation not supported; re-analysis required"
     ./helper review RUN_ID --retry-privileged-cleanup DOC_ID --reviewer "Reviewer Name"
+    ./helper review RUN_ID --delete-provider-file DOC_ID --reviewer "Reviewer Name"
     ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Provider retention disposition reviewed"
 
 A signature-reference confirmation is a human action. Confirm only after independently checking the reference document's provenance and signer attribution.
@@ -24,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from agent_kit import document_text  # noqa: E402
 from agent_kit.case_record import CaseError, CaseRecord  # noqa: E402
 
 
@@ -41,6 +43,7 @@ def main() -> None:
     group.add_argument("--reject-privileged", metavar="DOCUMENT_ID")
     group.add_argument("--retry-privileged-cleanup", metavar="DOCUMENT_ID")
     group.add_argument("--review-provider-retention", metavar="DOCUMENT_ID")
+    group.add_argument("--delete-provider-file", metavar="DOCUMENT_ID")
     parser.add_argument("--page", type=int, help="Reference page for --review-signature-reference")
     parser.add_argument("--signer", help="Signer attributed to the reference specimen")
     parser.add_argument("--reviewer", help="Human reviewer name or unique reviewer ID")
@@ -82,6 +85,97 @@ def main() -> None:
                 "operator-requested local cache purge retry",
                 args.reviewer,
             )
+        elif args.delete_provider_file:
+            if not args.reviewer:
+                parser.error("--delete-provider-file requires --reviewer")
+            if not case.flagged(args.delete_provider_file):
+                parser.error(
+                    f"{args.delete_provider_file} has no active privilege flag; "
+                    "provider deletion is only exposed through the reviewed retention workflow"
+                )
+            file_id = document_text.provider_file_id(ROOT, args.delete_provider_file)
+            if not file_id:
+                parser.error(
+                    f"no provider Files API upload ID is recorded for {args.delete_provider_file}; "
+                    "review other possible external processing manually"
+                )
+            case.record_provider_file_deletion(
+                args.delete_provider_file, file_id, "delete_requested", args.reviewer
+            )
+            from agent_kit.client import make_client
+
+            try:
+                response = make_client().files.delete(file_id)
+            except Exception as error:
+                case.record_provider_file_deletion(
+                    args.delete_provider_file,
+                    file_id,
+                    "delete_failed",
+                    args.reviewer,
+                    type(error).__name__,
+                )
+                raise CaseError(
+                    "Meta Files API deletion request failed; no remote deletion is claimed. "
+                    "Check provider-side file status and retry after resolving the API error."
+                ) from None
+
+            confirmed = (
+                getattr(response, "deleted", False) is True
+                and getattr(response, "id", None) == file_id
+            )
+            if not confirmed:
+                case.record_provider_file_deletion(
+                    args.delete_provider_file,
+                    file_id,
+                    "delete_failed",
+                    args.reviewer,
+                    "UnconfirmedProviderResponse",
+                )
+                raise CaseError(
+                    "Meta did not confirm deletion of the exact recorded file ID; "
+                    "provider retention review remains blocked."
+                )
+
+            try:
+                registry_cleared = document_text.clear_provider_file_id(
+                    ROOT, args.delete_provider_file, file_id
+                )
+            except Exception:
+                case.record_provider_file_deletion(
+                    args.delete_provider_file,
+                    file_id,
+                    "deleted_from_files_api",
+                    args.reviewer,
+                    "LocalRegistryCleanupError",
+                )
+                raise CaseError(
+                    "Meta confirmed deletion from Files API, but the local file registry "
+                    "could not be cleared. Do not reprocess this document until the local "
+                    "registry has been checked and corrected."
+                ) from None
+
+            case.record_provider_file_deletion(
+                args.delete_provider_file,
+                file_id,
+                "deleted_from_files_api",
+                args.reviewer,
+                None if registry_cleared else "RegistryReferenceNotCleared",
+            )
+            if not registry_cleared:
+                raise CaseError(
+                    "Meta confirmed deletion from Files API, but the local registry no longer "
+                    "matched the recorded ID. Inspect the registry before reprocessing."
+                )
+            result = {
+                "document_id": args.delete_provider_file,
+                "provider_file_id": file_id,
+                "provider_deletion_status": "deleted_from_files_api",
+                "complete_provider_erasure_proven": False,
+                "note": (
+                    "The upload was deleted from Meta Files API. This does not prove deletion "
+                    "of inference requests, logs, backups, or other provider-side records."
+                ),
+            }
         elif args.review_provider_retention:
             if not args.reviewer or not args.notes:
                 parser.error("--review-provider-retention requires --reviewer and explanatory --notes")
@@ -119,6 +213,7 @@ def main() -> None:
         or args.reject_privileged
         or args.retry_privileged_cleanup
         or args.review_provider_retention
+        or args.delete_provider_file
     ):
         print(json.dumps(result, indent=2))
     else:

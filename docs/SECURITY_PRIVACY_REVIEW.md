@@ -1,0 +1,80 @@
+# VeriSight security and privacy review worksheet
+
+**Status:** self-assessment and review plan; no independent security or privacy approval has been completed.  
+**Scope:** repository application, local case workspace, Meta Model API integration, reports, and the Agensi Skill adaptation.
+
+## 1. Security boundary and intended use
+
+VeriSight is an experimental, human-led evidence-review prototype. It is not currently an authenticated multi-user case-management service. Do not use real client files, privileged communications, personal data, regulated records, or confidential business information until the responsible organization has approved the complete data path and every applicable control.
+
+## 2. Data flow to map and verify
+
+For each deployment, document the actual flow:
+
+1. Source documents are copied into the local case inbox.
+2. PDF pages may be rendered locally; a SHA-256-bound render manifest links page images to the source PDF.
+3. For supported Files API processing, the application uploads a source file and stores its provider file ID in a local registry.
+4. Text transcription and document analysis requests are sent to the configured Meta Model API when the external-processing gate is explicitly enabled.
+5. Extracted text, analysis results, case records, audit entries, rendered page images, and reports may be stored locally.
+6. The application may generate an HTML dossier or an Agensi Skill package.
+
+Verify this flow against the exact release and provider terms before every deployment. Different endpoints and service features may have different retention and processing behavior.
+
+## 3. Controls currently present in the codebase
+
+- External case-content processing defaults to disabled (EXTERNAL_DATA_PROCESSING_AUTHORIZED=off).
+- Verification defaults to enabled.
+- The setup key check checks model availability without uploading case files.
+- Evidence content is treated as untrusted input in model instructions; prompt-injection defenses are implemented.
+- PDF render manifests bind the source PDF and each page image by SHA-256.
+- Page batches enforce contiguous original page numbering and require complete ordered coverage before caching the full transcript.
+- Quotes are checked against saved page text before being recorded as verified.
+- Financial arithmetic uses decimal arithmetic and source-linked facts.
+- Privilege flags withdraw facts and attempt to purge local derived caches while retaining the original source and provider-ID registry for review.
+- Known provider Files API upload IDs can be deleted through an explicit privilege-review command; the response must confirm the exact ID.
+- Audit entries record deletion attempts/results and distinguish Files API deletion from complete provider erasure.
+
+These controls reduce specific risks. They do not replace an independent penetration test, privacy impact assessment, access-control design, or provider contract review.
+
+## 4. Material known gaps
+
+| Risk | Current limitation | Required remediation |
+|---|---|---|
+| Reviewer impersonation | --reviewer is a typed label, not an authenticated principal | Deploy SSO/MFA, server-verified identities, authorization and case-scoped RBAC |
+| Separation of duties | CLI does not enforce distinct preparer/reviewer/approver accounts | Enforce maker-checker workflows and role restrictions |
+| Audit tampering | JSON audit history is locally writable | Move to append-only or tamper-evident storage with integrity verification and retention policy |
+| Multi-tenant isolation | No production multi-tenant service boundary is established | Threat-model tenant isolation and test cross-case access |
+| Provider retention | Files API deletion covers a known uploaded file object only | Obtain written provider answers on prompts, logs, backups, derived data, regions, and retention |
+| Intake-time privilege | A privilege issue may only be identified after prior model processing if an operator has enabled external processing | Add case/document-level preflight classification and approval before any external request |
+| Secret management | Developer .env configuration is suitable only for local development | Use managed secrets, rotation, least privilege, and secret scanning in deployment |
+| Supply chain | Requirements allow a range and no complete release SBOM/provenance is produced | Pin and review dependencies, generate an SBOM, run vulnerability and license scans |
+| Malicious documents | Untrusted document content and parsers still have residual attack surface | Fuzz parsers, constrain resources, scan uploads, sandbox renderers, and assess decompression/size attacks |
+| Logging/output leakage | Local audit, analysis and reports may contain sensitive excerpts | Define data minimization, access controls, redaction, retention and secure deletion |
+| Incident response | No approved incident response playbook is integrated | Define escalation, containment, notification, evidence preservation and recovery |
+| Model reliability | Fake-model tests do not establish live model accuracy | Complete the independent validation protocol |
+
+## 5. Required independent review
+
+A qualified security reviewer should inspect authentication/authorization, tenant isolation, prompt-injection paths, tool invocation, file upload/download/delete, path traversal, parser/render resource exhaustion, report generation, dependency chain, secrets, logs, and audit tampering. Include negative tests and realistic abuse cases.
+
+A qualified privacy/legal reviewer should map data categories, processing purposes, lawful authority/consent, provider/subprocessor terms, international transfers, data location, retention, deletion, client notice, privilege/work-product handling, data-subject rights, breach notification, and contractual restrictions. Document the conclusions and conditions in writing.
+
+## 6. Minimum pre-production checklist
+
+- [ ] Written client/organization authorization for every data category and provider path.
+- [ ] Provider terms, subprocessors, location, retention, training/use, and deletion scope reviewed.
+- [ ] Pre-upload privilege and confidentiality screening implemented and tested.
+- [ ] SSO/MFA and verified identity integrated.
+- [ ] Case-level RBAC and separation of duties tested.
+- [ ] Tamper-evident audit controls and retention policy approved.
+- [ ] Managed secret storage and rotation implemented.
+- [ ] Threat model and independent penetration test completed.
+- [ ] Dependency vulnerability, license, and SBOM scans reviewed.
+- [ ] Logging/report redaction and secure retention/deletion tested.
+- [ ] Incident response and recovery drills completed.
+- [ ] Independent model validation completed and accepted.
+- [ ] Go/no-go signed by product owner, security, privacy/legal, and operational owner.
+
+## 7. Decision
+
+Until the checklist is completed and evidence is retained, classify the project as **not approved for production use with restricted data**. A successful CI run is software quality evidence only; it is not a security or privacy certification.

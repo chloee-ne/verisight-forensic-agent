@@ -115,7 +115,16 @@ Other review options include:
 ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer Name" --notes "Retention disposition reviewed"
 ```
 
-A local privilege flag withdraws facts and purges local derived caches but does not delete the original source, earlier audit/conversation excerpts, or provider-side uploads. Memo approval is blocked until privilege review, local cache cleanup, and a separate provider-retention disposition have been recorded. The provider-retention command records review only; it does not delete remote data or prove erasure.
+A local privilege flag withdraws facts and purges local derived caches but does not delete the original source or earlier audit/conversation excerpts. For a known Meta Files API upload, an operator can request deletion of the exact recorded file ID with the privilege-review command shown below. Memo approval remains blocked until the Files API confirms deletion and a separate provider-retention disposition is recorded. This covers the uploaded file object only; it does not prove deletion of inference requests, logs, backups, or other provider-side records.
+
+Run from the agent directory:
+
+    ./helper review RUN_ID --delete-provider-file DOC_ID --reviewer "Reviewer label"
+    ./helper review RUN_ID --review-provider-retention DOC_ID --reviewer "Reviewer label" --notes "Describe remaining provider-retention questions."
+
+The 50-page visual fallback limit is per request, not per PDF. PDFs above 50 pages are now routed through sequential rendered-page batches, with original page numbers retained and the entire sequence verified before a transcript cache is written. Full rendering and a valid source-bound page manifest are required.
+
+See [the production-readiness gates](docs/PRODUCTION_READINESS.md), [the security/privacy review worksheet](docs/SECURITY_PRIVACY_REVIEW.md), and [the independent validation protocol](docs/INDEPENDENT_VALIDATION_PROTOCOL.md) before using restricted case materials.
 
 ### Verify an Investigation
 
@@ -209,7 +218,7 @@ Run from the `agent/` directory:
 
 On macOS/Linux, replace `.venv/Scripts/python.exe` with `.venv/bin/python`. The bundled examples are synthetic. The claim-support evaluator measures agreement with supplied reference labels only; it is not an evaluation of live-model performance. Never combine benchmark outputs into a single forensic-accuracy score.
 
-See [the benchmark guide](agent/benchmark/README.md) for the input schema, metrics, annotation protocol, and limitations.
+See [the benchmark guide](agent/benchmark/README.md) for the existing synthetic input schema and metrics, [the independent validation protocol](docs/INDEPENDENT_VALIDATION_PROTOCOL.md) for human-adjudicated live evaluation, and the starter annotation template at [independent_annotation_template.csv](agent/benchmark/independent_annotation_template.csv).
 
 ## Testing & Validation
 

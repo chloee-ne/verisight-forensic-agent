@@ -9,7 +9,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from agent_kit import tools
+from agent_kit import document_text, tools
 from agent_kit.case_record import CaseRecord
 from agent_kit.progress import branch, new_run
 from agent_kit.settings import verification_enabled
@@ -511,9 +511,25 @@ class VerifiedRunTest(unittest.TestCase):
             "Synthetic test fixture marked the memo as privileged.",
             "test-reviewer",
         )
+        provider_flag = next(
+            flag for flag in reversed(case.data["flags"])
+            if flag.get("kind") == "privileged" and flag.get("document_id") == "DOC-MEMO"
+        )
+        file_id = provider_flag.get("provider_file_id")
+        self.assertTrue(file_id)
+        case.record_provider_file_deletion(
+            "DOC-MEMO", file_id, "delete_requested", "test-reviewer"
+        )
+        case.record_provider_file_deletion(
+            "DOC-MEMO", file_id, "deleted_from_files_api", "test-reviewer"
+        )
+        self.assertTrue(
+            document_text.clear_provider_file_id(self.root, "DOC-MEMO", file_id)
+        )
         case.review_provider_retention(
             "DOC-MEMO",
-            "Synthetic test fixture records a provider-retention disposition; no remote deletion is claimed.",
+            "Synthetic test confirms the known Files API upload was deleted. "
+            "Other provider-side records were not verified as erased.",
             "test-reviewer",
         )
         case.review_memo(True, "approved after privilege and retention review", "test-reviewer")
