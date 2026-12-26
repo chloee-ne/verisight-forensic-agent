@@ -481,6 +481,9 @@ class KitTest(unittest.TestCase):
         file_id = document_text.provider_file_id(self.root, "DOC-REPORT")
         self.assertTrue(file_id)
         case.file_memo({"findings": []}, "awaiting_signoff")
+        case.acknowledge_memo_preparation(
+            "Reviewed the complete draft and cited evidence.", "preparer-delete"
+        )
         flag = case.flag_privileged("DOC-REPORT", "privilege review")
         self.assertTrue(flag["provider_file_id_recorded"])
         self.assertEqual(file_id, flag["provider_file_id"])
@@ -618,6 +621,9 @@ class KitTest(unittest.TestCase):
             flag = case.flag_privileged("DOC-REPORT", "privilege concern")
         self.assertEqual("failed", flag["local_cache_purge"]["status"])
         case.file_memo({"findings": []}, "awaiting_signoff")
+        case.acknowledge_memo_preparation(
+            "Reviewed the complete draft and cited evidence.", "preparer-cleanup"
+        )
         case.review_privileged(
             "DOC-REPORT", "confirmed", "Privilege confirmed.", "reviewer-cleanup"
         )
@@ -700,6 +706,9 @@ class KitTest(unittest.TestCase):
 
         case.flag_privileged("DOC-REPORT", "privilege review required")
         case.file_memo({"findings": []}, "awaiting_signoff")
+        case.acknowledge_memo_preparation(
+            "Reviewed the complete draft and cited evidence.", "preparer-1"
+        )
 
         with self.assertRaisesRegex(CaseError, "privilege flags remain unreviewed"):
             case.review_memo(True, "attempt without privilege decision", "reviewer-1")

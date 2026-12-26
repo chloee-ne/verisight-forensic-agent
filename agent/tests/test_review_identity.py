@@ -12,6 +12,7 @@ from scripts import review
 def args(**values):
     base = {
         "answer": None,
+        "accept_preparation": False,
         "confirm_privileged": None,
         "reject_privileged": None,
         "retry_privileged_cleanup": None,
@@ -72,6 +73,12 @@ class ReviewerAuthorizationTests(unittest.TestCase):
         self.assertEqual(
             {"case-admin", "legal-counsel", "attorney"},
             review._required_roles(args(approve=True)),
+        )
+
+    def test_preparation_acknowledgement_requires_case_admin_or_attorney(self):
+        self.assertEqual(
+            {"case-admin", "attorney"},
+            review._required_roles(args(accept_preparation=True)),
         )
 
     def test_typed_reviewer_is_only_accepted_in_explicit_development_mode(self):

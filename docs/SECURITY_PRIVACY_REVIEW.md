@@ -86,8 +86,8 @@ Until the checklist is completed and evidence is retained, classify the project 
 The following are not hypothetical checklist items; they are known limitations of the current design and must remain visible in release decisions:
 
 1. **MFA assurance is configurable but not configured against a real IdP.** OIDC authentication can require exact signed acr and/or amr allow-list values and fails closed when authenticated review has no assurance configuration. The organization must supply the exact values, enforce MFA at the IdP and provide policy and sign-in-log evidence.
-2. **Separation of duties is not implemented.** The local review CLI does not enforce that the memo preparer differs from the approver, nor does it enforce assignment of a reviewer to a specific matter.
-3. **Audit records are locally writable.** A JSON audit array is not immutable. An actor with write access can alter or replace the file. A local hash chain by itself would not stop a privileged actor who can rewrite the entire chain. Use an independently administered append-only/WORM destination with external integrity anchors.
+2. **Separation of duties is partially implemented locally.** A preparer must acknowledge a verified memo and a different OIDC issuer/subject must approve it. Real-IdP two-account tests and matter-specific reviewer assignment are still open.
+3. **Audit records have local tamper detection but no external immutability.** A per-case SHA-256 JSONL chain binds each event and the current case-state digest; optional HMAC signatures use a separately injected key. The local journal can still be deleted or rewritten by a privileged host attacker, particularly if the key is also compromised. Use an independently administered append-only/WORM destination with external integrity anchors.
 4. **There is no proven multi-tenant isolation boundary.** Do not deploy the local CLI as though it were a centrally hosted multi-customer case-management service.
 5. **Preflight privilege screening is incomplete.** Do not rely on post-processing privilege flags as the sole control; classify and approve documents before any remote request.
 6. **A successful Files API deletion is narrow.** It only confirms the identified file object was deleted from that API. It does not prove that prompts, outputs, logs, safety records, backups or other provider-side derivatives were deleted.
@@ -97,3 +97,13 @@ The following are not hypothetical checklist items; they are known limitations o
 Use [SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md](SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md) for the test matrix, severity rules and sign-off bundle. Use [IDP_INTEGRATION_TEST_PLAN.md](IDP_INTEGRATION_TEST_PLAN.md) for real MFA/RBAC/revocation testing, and [PROVIDER_DUE_DILIGENCE.md](PROVIDER_DUE_DILIGENCE.md) for endpoint-specific retention, region, subprocessor and deletion questions. Track evidence in [RELEASE_GATE_EVIDENCE_REGISTER.csv](templates/RELEASE_GATE_EVIDENCE_REGISTER.csv).
 
 **Status remains self-assessment only.** No independent security reviewer or privacy/legal reviewer has signed this document. Do not represent it as a penetration test, DPIA, certification or security approval.
+
+## 10. Follow-up implementation update — 2026-12-26
+
+The local CLI now has a maker-checker control: a verified memo requires a human preparer acknowledgement and a separate reviewer identity for approval. The two identities are compared using the OIDC issuer/subject audit identifier. Re-filing a memo invalidates the earlier preparer acknowledgement. A local `REVIEWER_AUTH_REQUIRED=off` label remains development-only and is not authentication evidence.
+
+The local case audit now has a per-case JSONL SHA-256 chain bound to the latest case-state digest, case-to-journal references, best-effort restrictive file permissions, and optional HMAC authentication. Production configuration must require HMAC and inject the key from external secret management. Legacy files are anchored on first migration; their pre-migration history is not retroactively authenticated. The `audit-verify` command verifies the current case and journal.
+
+These changes address the **local code-level** maker-checker and tamper-detection gaps only. They do not provide matter-level reviewer assignment, a hosted authorization boundary, remote append-only/WORM storage, external hash anchoring or immunity to a privileged host attacker. A host administrator who can access both the application and key custody can defeat local controls. The security worksheet remains **OPEN / self-assessment only** until real-IdP two-account tests, managed-key evidence, independent tamper/recovery testing, remote audit architecture, independent penetration testing and signed security/privacy approval are completed.
+
+See [MAKER_CHECKER_AND_AUDIT_CONTROLS.md](MAKER_CHECKER_AND_AUDIT_CONTROLS.md) for exact setup and operating steps.
