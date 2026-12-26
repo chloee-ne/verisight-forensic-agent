@@ -317,7 +317,7 @@ class MemoRulesTest(unittest.TestCase):
         found = self.problems(memo)
         self.assertTrue(
             any(
-                "no check_signatures result for that signer" in problem
+                "no cited document was checked with check_signatures for that signer" in problem
                 and "Dana Okafor" in problem
                 for problem in found
             ),
