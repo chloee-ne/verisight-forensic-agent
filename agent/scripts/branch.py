@@ -35,7 +35,7 @@ def main() -> None:
             sys.stderr
         ):  # stdout carries only the JSON result
             new_id = branch(make_client(), ROOT, args.run_id)
-    except (MissingKeyError, RuntimeError, FileNotFoundError) as error:
+    except (MissingKeyError, RuntimeError, FileNotFoundError, PermissionError) as error:
         sys.exit(str(error))
     print(json.dumps({"run_id": new_id, "branched_from": args.run_id}, indent=2))
     print(f"Continue it with: ./helper run --resume {new_id}", file=sys.stderr)
