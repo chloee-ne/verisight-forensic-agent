@@ -214,7 +214,7 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
     source = "files_api"
     try:
         file_id = _file_id(client, root, document)
-    except openai.BadRequestError as upload_error:
+    except openai.BadRequestError:
         if document["modality"] != "pdf":
             raise
         file_id = None
@@ -238,7 +238,7 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
                         {"type": "input_file", "file_id": file_id},
                     ],
                 )
-            except openai.BadRequestError as file_error:
+            except openai.BadRequestError:
                 if document["modality"] != "pdf":
                     raise
                 try:
