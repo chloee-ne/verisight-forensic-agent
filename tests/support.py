@@ -170,6 +170,7 @@ def make_root() -> tuple[Path, tempfile.TemporaryDirectory]:
     root = Path(tmp.name)
     (root / "case").mkdir()
     os.environ["CASE_DIR"] = str(root / "case")
+    os.environ["EXTERNAL_DATA_PROCESSING_AUTHORIZED"] = "on"
     (root / "case/objective.md").write_text(
         "Did the vendor know the system was not ready, and say it was?"
     )
