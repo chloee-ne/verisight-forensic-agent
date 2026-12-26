@@ -202,11 +202,18 @@ Run the agent suite from the `agent/` directory:
 VERIFICATION=on python -m unittest discover -s tests -v
 ```
 
-A GitHub Actions workflow in `.github/workflows/tests.yml` runs both suites on pushes to `main` and pull requests targeting `main`. The workflow is configured for Python 3.11. It has been added in the current development branch; its first run will provide the current CI result.
+A GitHub Actions workflow in `.github/workflows/tests.yml` runs both suites on pushes to `main` and pull requests targeting `main`. The workflow uses Python 3.11.
 
-The previously reported local baseline (November 15, 2026) was 64 passed / 11 skipped / 0 failed in the root suite and 78 passed / 11 skipped / 0 failed in the agent suite. Those are historical results, not a claim that the new workflow has already passed.
+The PR #7 GitHub Actions run for commit `8010703a4d0d9ba2c07d09179c28865a789af197` on December 26, 2026 completed successfully:
 
-The Agensi Skill package has additional structural and calculator regression tests in `tests/test_agensi_skill.py`. Automated tests do not validate live model accuracy, legal conclusions, signature authenticity, or suitability for professional forensic use.
+| Test suite | Total | Passed | Skipped | Failed |
+|---|---:|---:|---:|---:|
+| Root suite | 79 | 68 | 11 | 0 |
+| Agent suite | 89 | 78 | 11 | 0 |
+
+These are offline automated tests using the repository's fake model. The 11 skipped tests in each suite are marked as covered by verification-enabled tests. The Agensi Skill package has additional structural and calculator regression tests in `tests/test_agensi_skill.py`.
+
+Automated tests do not validate live model accuracy, legal conclusions, signature authenticity, or suitability for professional forensic use.
 
 ## Agensi Skill Integration
 
