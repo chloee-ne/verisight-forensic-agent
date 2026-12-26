@@ -83,7 +83,11 @@ def _verified_render_manifest(path: Path) -> dict | None:
             return None
 
         entries = manifest.get("pages")
-        if not isinstance(entries, list) or not entries:
+        if (
+            not isinstance(entries, list)
+            or not entries
+            or manifest.get("page_count") != len(entries)
+        ):
             return None
         numbers = [entry.get("page") for entry in entries if isinstance(entry, dict)]
         expected = list(range(1, len(entries) + 1))
