@@ -27,6 +27,7 @@ jobs:
       - name: Run root tests (offline)
         env:
           VERIFICATION: "on"
+          AUDIT_LOG_HMAC_REQUIRED: "off" # CI uses the local SHA-256 chain; production requires a managed HMAC key
         run: python -m unittest discover -s tests -v
 
   agent-tests:
@@ -49,4 +50,5 @@ jobs:
       - name: Run agent tests (offline)
         env:
           VERIFICATION: "on"
+          AUDIT_LOG_HMAC_REQUIRED: "off" # CI uses the local SHA-256 chain; production requires a managed HMAC key
         run: python -m unittest discover -s tests -v
