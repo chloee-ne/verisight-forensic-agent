@@ -110,7 +110,8 @@ def build_retention_report(
         flagged = active_flag is not None
         any_blocked = any_blocked or flagged
 
-        purge = latest_flag.get("local_cache_purge", {}) if latest_flag else {}
+        retention_flag = active_flag or latest_flag
+        purge = retention_flag.get("local_cache_purge", {}) if retention_flag else {}
         if not isinstance(purge, dict):
             purge = {}
         purge_status = purge.get("status", "not_recorded")
@@ -147,7 +148,12 @@ def build_retention_report(
                 pages_dir = root / "workspace" / "inbox" / "pages"
                 manifest_path = pages_dir / f"{current_id}.render.json"
                 page_images = list(pages_dir.glob(f"{current_id}-p*.png"))
-                if document_text._verified_render_manifest(source_path) is not None:
+                if (
+                    manifest_path.is_symlink()
+                    or any(path.is_symlink() for path in page_images)
+                ):
+                    rendered_status = "present_unverified"
+                elif document_text._verified_render_manifest(source_path) is not None:
                     rendered_status = "verified_manifest_and_pages"
                 elif (
                     manifest_path.exists() or manifest_path.is_symlink() or page_images
@@ -178,15 +184,15 @@ def build_retention_report(
             fact_binding = "current_source_differs_from_recorded_fact_hashes"
 
         provider_file_recorded = bool(
-            latest_flag and latest_flag.get("provider_file_id_recorded")
+            retention_flag and retention_flag.get("provider_file_id_recorded")
         )
         provider_deletion_status = (
-            latest_flag.get("provider_deletion_status", "not_recorded")
-            if latest_flag else "not_recorded"
+            retention_flag.get("provider_deletion_status", "not_recorded")
+            if retention_flag else "not_recorded"
         )
         provider_retention_review = (
-            latest_flag.get("provider_retention_review", "not_recorded")
-            if latest_flag else "not_recorded"
+            retention_flag.get("provider_retention_review", "not_recorded")
+            if retention_flag else "not_recorded"
         )
 
         guidance: list[str] = []
@@ -270,7 +276,10 @@ def build_retention_report(
                 "status": "active" if flagged else (
                     "rejected" if latest_flag else "not_flagged"
                 ),
-                "review": latest_flag.get("review", "not_recorded") if latest_flag else "not_recorded",
+                "review": (
+                    retention_flag.get("review", "not_recorded")
+                    if retention_flag else "not_recorded"
+                ),
             },
             "local_purge": {
                 "status": purge_status,
