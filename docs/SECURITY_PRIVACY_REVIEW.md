@@ -41,7 +41,7 @@ These controls reduce specific risks. They do not replace an independent penetra
 | Risk | Current limitation | Required remediation |
 |---|---|---|
 | Reviewer authentication | Local CLI implements OIDC Code + PKCE, validates signed ID tokens, maps configured group claims and records issuer#subject; real IdP integration, MFA, revocation behavior and role configuration remain untested. Typed --reviewer is a development-only escape hatch when REVIEWER_AUTH_REQUIRED=off. | Configure and integration-test the real IdP; enforce MFA and role claims; bind review actions to verified subjects; use a hosted relying party and secure sessions for multi-user web deployment. |
-| Separation of duties | CLI does not enforce distinct preparer/reviewer/approver accounts | Enforce maker-checker workflows and role restrictions |
+| Separation of duties | The local CLI requires a preparer acknowledgement for a verified memo and rejects approval by the same OIDC issuer#subject. Real-IdP integration and matter-specific reviewer assignment remain untested or unimplemented. | Complete real-IdP two-account tests; define and test matter-specific reviewer assignment and the organization's role-separation policy. |
 | Audit tampering | JSON audit history is locally writable | Move to append-only or tamper-evident storage with integrity verification and retention policy |
 | Multi-tenant isolation | No production multi-tenant service boundary is established | Threat-model tenant isolation and test cross-case access |
 | Provider retention | Files API deletion covers a known uploaded file object only | Obtain written provider answers on prompts, logs, backups, derived data, regions, and retention |
@@ -66,7 +66,7 @@ A qualified privacy/legal reviewer should map data categories, processing purpos
 - [ ] Pre-upload privilege and confidentiality screening implemented and tested.
 - [ ] Real OIDC issuer/client configured and integration-tested, including configured acr/amr allow-lists, MFA policy/sign-in logs, group/role claims, disabled-user behavior, callback state/nonce, token expiry, and audit subject.
 - [ ] REVIEWER_AUTH_REQUIRED=on in all production environments; development-only escape hatch disabled.
-- [ ] Case-level RBAC and separation of duties tested.
+- [ ] Real-IdP tests confirm case-level RBAC, maker-checker behavior, matter-specific reviewer assignment, role revocation, and the organization's separation-of-duties policy.
 - [ ] Tamper-evident audit controls and retention policy approved.
 - [ ] Managed secret storage and rotation implemented.
 - [ ] Threat model and independent penetration test completed.
