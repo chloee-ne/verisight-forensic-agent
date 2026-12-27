@@ -34,7 +34,7 @@ This is a proposed minimum study design, not a statistical guarantee. If the dat
 
 Two qualified annotators independently label each selected unit while blinded to VeriSight's answer. A third adjudicator resolves disagreements. Keep both original labels, adjudication rationale, reviewer qualifications and version history.
 
-Use benchmark/independent_validation_annotation_template_v2.csv. Annotate separately:
+Use [the independent annotation codebook](INDEPENDENT_ANNOTATION_CODEBOOK.md) together with benchmark/independent_validation_annotation_template_v2.csv. The codebook defines the required unit-level context, exact label meanings, valid `unknown` values, and adjudication rules. Annotate separately:
 - Page count/order/legibility and exact sampled text.
 - Critical field type, value, currency/unit and exact source page.
 - Document ID, page, quotation and whether the quote matches the source.
