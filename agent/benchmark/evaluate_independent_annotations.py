@@ -108,6 +108,7 @@ def _cohen_kappa(pairs: list[tuple[str, str]]) -> float | None:
     if expected == 1:
         # Expected agreement of 1 leaves the kappa denominator at zero.
         # Report it as undefined even when raw agreement is perfect.
+        return None
     return round((observed - expected) / (1 - expected), 4)
 
 
