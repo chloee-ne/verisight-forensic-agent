@@ -28,6 +28,8 @@ def _path_has_symlink_component(root: Path, path: Path) -> bool:
         if current.is_symlink():
             return True
     return False
+
+
 def _safe_document_id(value: Any) -> bool:
     return (
         isinstance(value, str)
