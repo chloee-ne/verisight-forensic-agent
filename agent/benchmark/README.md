@@ -146,9 +146,13 @@ python -m benchmark.evaluate_independent_annotations ../benchmark/independent_va
 python -m unittest tests.test_independent_annotation_quality -v
 ```
 
-The checker requires a unique `evaluation_unit_id` and type for each row, distinct
-annotator identities, a 64-character source-document SHA-256, and valid page
-numbers. When two annotators disagree or only one supplies a value, a distinct
+The checker requires a unique `evaluation_unit_id` and type for each row, one
+consistent pair of distinct annotators per CSV, a 64-character source-document
+SHA-256, and valid page numbers. Allowed unit types are `page_inventory`,
+`transcription`, `critical_field`, `citation`, `claim_support`,
+`contradiction`, `privilege`, `financial`, `signature`, and `other`.
+Use a separate CSV for each annotator pair so Cohen's kappa is not pooled across
+different pairs. When two annotators disagree or only one supplies a value, a distinct
 adjudicator, a rationale, and the corresponding adjudicated field are required.
 It reports exact agreement for each populated annotation field and unweighted
 Cohen's kappa for categorical fields when computable. Text, quotations and
