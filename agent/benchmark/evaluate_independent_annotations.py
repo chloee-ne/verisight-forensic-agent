@@ -92,7 +92,8 @@ BOOLEAN_FIELDS = {
     "exculpatory_present",
     "restricted_exposure",
 }
-BOOLEAN_VALUES = {"yes", "no", "true", "false", "1", "0"}
+# "unknown" prevents unavailable evidence from being silently coded as "no".
+BOOLEAN_VALUES = {"yes", "no", "true", "false", "1", "0", "unknown"}
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
