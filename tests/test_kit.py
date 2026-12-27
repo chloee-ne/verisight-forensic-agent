@@ -732,6 +732,65 @@ class KitTest(unittest.TestCase):
         ):
             document_text.cached_text(self.root, "DOC-REPORT")
 
+    def test_evidence_provenance_verifier_accepts_bound_fact(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records 21 open severity-one defects.",
+        )
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("verified", result["status"])
+        self.assertEqual(1, result["facts_verified"])
+        self.assertEqual(0, result["facts_failed"])
+        self.assertEqual("verified", result["facts"][0]["status"])
+
+    def test_evidence_provenance_verifier_detects_replaced_source(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+        source = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        source.write_bytes(source.read_bytes() + b"replacement-bytes")
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("failed", result["status"])
+        self.assertIn("source_hash_mismatch", result["facts"][0]["issues"])
+
+    def test_evidence_provenance_verifier_detects_missing_transcript(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+        transcript = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        transcript.unlink()
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("failed", result["status"])
+        self.assertIn("transcript_missing_or_not_regular", result["facts"][0]["issues"])
+
     def test_record_fact_refuses_an_invented_quote_and_reports_progress(self) -> None:
         self.read(["DOC-REPORT"])
         case = self.case()
