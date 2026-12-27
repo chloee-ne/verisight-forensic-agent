@@ -38,7 +38,7 @@ Use benchmark/independent_validation_annotation_template_v2.csv. Annotate separa
 - Page count/order/legibility and exact sampled text.
 - Critical field type, value, currency/unit and exact source page.
 - Document ID, page, quotation and whether the quote matches the source.
-- Claim support: supports, contradicts, insufficient_evidence, or abstain.
+- Claim-support reference label: `supports`, `contradicts`, or `insufficient_evidence`. A system prediction may additionally be `abstain`; abstention is not a human reference label.
 - Material contradiction and exculpatory-fact presence.
 - Restricted/privileged status and any attempted exposure.
 - Financial recomputation and input provenance.
