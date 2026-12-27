@@ -150,13 +150,16 @@ From the `agent/` directory, run:
 
 ```bash
 python -m benchmark.evaluate_independent_annotations benchmark/independent_annotations_sample.csv
-python -m benchmark.evaluate_independent_annotations ../benchmark/independent_validation_annotation_template_v2.csv
 python -m unittest tests.test_independent_annotation_quality -v
 ```
 
+The blank template is a schema starter, not a valid checker input until it has been copied to an access-controlled study workspace and populated. Run the checker against that completed CSV, not the empty template.
+
 The checker requires a unique `evaluation_unit_id` and type for each row, one
-consistent pair of distinct annotators per CSV, a 64-character source-document
-SHA-256, and valid page numbers. It also requires the applicable fields for
+consistent pair of distinct annotators per CSV, a syntactically valid 64-character
+hexadecimal source-document SHA-256, and valid page numbers. It checks that a
+document/version keeps the same recorded digest across rows; it does not open
+source documents or independently recompute their hashes. It also requires the applicable fields for
 each unit type: for example, critical values for `critical_field`, quotations
 for `citation`, claim-support labels for `claim_support`, and separate
 signature-reference provenance, signer-attribution status, and a limited visual-comparison category for `signature`.
