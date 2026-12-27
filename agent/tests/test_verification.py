@@ -250,8 +250,17 @@ class VerifyClaimsFailureTest(unittest.TestCase):
                     "citations": [
                         {"document_id": "DOC-DRAFT", "page": 1, "quote": "Recommendation: NO-GO"}
                     ],
+                    "claim_type": "fact",
+                    "reasoning": "",
+                    "counterevidence": [],
+                    "counterevidence_assessment": "No material counterevidence was identified in the reviewed record.",
                 }
-            ]
+            ],
+            "quality_review": {
+                "cross_finding_review": "Reviewed source dates, scope and status across the available documents.",
+                "limitations": ["timing: recipient knowledge is not established."],
+                "contradictions": [],
+            },
         }
 
     def run_check(self, output_text: str):
@@ -309,7 +318,16 @@ class VerifyClaimsFailureTest(unittest.TestCase):
                     "status": "proven",
                     "summary": "A stated conclusion.",
                     "citations": [citation],
-                }]
+                    "claim_type": "fact",
+                    "reasoning": "",
+                    "counterevidence": [],
+                    "counterevidence_assessment": "No material counterevidence was identified in the reviewed record.",
+                }],
+                "quality_review": {
+                    "cross_finding_review": "Reviewed the available source dates and scopes for conflicts.",
+                    "limitations": ["timing: recipient knowledge is not established."],
+                    "contradictions": [],
+                }
             }
             with self.subTest(citation=citation):
                 result = verify_claims.run_verification(ctx, memo)
@@ -727,7 +745,7 @@ class MemoRulesTest(unittest.TestCase):
             "gaps": "The source records do not reconcile the difference.",
             "quality_review": {
                 "cross_finding_review": "Compared the two source records for date, scope and readiness status.",
-                "limitations": ["not_ready: the open-defect record conflicts with the later readiness statement."],
+                "limitations": ["not_ready: the open-defect record conflicts with the later readiness statement.", "ready_statement: the minutes' readiness statement is not reconciled with the defect report."],
                 "contradictions": [{
                     "items": ["not_ready", "ready_statement"],
                     "description": "One source records open Sev-1 defects while another records a go-live readiness statement.",
@@ -782,7 +800,16 @@ class MemoRulesTest(unittest.TestCase):
                     "status": "not_proven",
                     "summary": "The available records do not prove this point.",
                     "citations": [],
+                    "claim_type": "fact",
+                    "reasoning": "",
+                    "counterevidence": [],
+                    "counterevidence_assessment": "No material counterevidence was identified in the reviewed record.",
                 }],
+                "quality_review": {
+                    "cross_finding_review": "Reviewed all available source dates and scopes for conflicts.",
+                    "limitations": ["not_ready: the available records do not establish this point."],
+                    "contradictions": [],
+                },
             },
         )
         self.assertFalse(result["passed"])
@@ -801,7 +828,16 @@ class MemoRulesTest(unittest.TestCase):
                     "status": "not_proven",
                     "summary": " ",
                     "citations": [],
+                    "claim_type": "fact",
+                    "reasoning": "",
+                    "counterevidence": [],
+                    "counterevidence_assessment": "No material counterevidence was identified in the reviewed record.",
                 }],
+                "quality_review": {
+                    "cross_finding_review": "Reviewed all available source dates and scopes for conflicts.",
+                    "limitations": ["not_ready: the source record remains incomplete."],
+                    "contradictions": [],
+                },
             },
         )
         self.assertFalse(result["passed"])
@@ -822,7 +858,16 @@ class MemoRulesTest(unittest.TestCase):
                         "page": 0,
                         "quote": "A source statement.",
                     }],
+                    "claim_type": "fact",
+                    "reasoning": "",
+                    "counterevidence": [],
+                    "counterevidence_assessment": "No material counterevidence was identified in the reviewed record.",
                 }],
+                "quality_review": {
+                    "cross_finding_review": "Reviewed all available source dates and scopes for conflicts.",
+                    "limitations": ["not_ready: the record is incomplete."],
+                    "contradictions": [],
+                },
             },
         )
         self.assertFalse(result["passed"])
