@@ -126,6 +126,8 @@ def build_retention_report(
         transcript_removed = _purge_count(purge, "transcription_cache_files_removed")
         analysis_removed = _purge_count(purge, "analysis_cache_files_removed")
         rendered_removed = _purge_count(purge, "rendered_page_files_removed")
+        if analysis_removed and purge_status == "complete" and purge_attributable:
+            any_recorded_purge = True
 
         source_path, source_status, current_sha = _source_for(root, current_id)
         modality = (
