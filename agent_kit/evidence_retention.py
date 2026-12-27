@@ -42,6 +42,10 @@ def _case_document_ids(case_data: dict) -> list[str]:
 
 def _source_for(root: Path, document_id: str) -> tuple[Path | None, str, str | None]:
     inbox = root / "workspace" / "inbox"
+    if inbox.is_symlink():
+        return None, "unsafe_inbox_directory", None
+    if not inbox.is_dir():
+        return None, "missing", None
     matches = [
         inbox / f"{document_id}{suffix}"
         for suffix in document_text.DOCUMENT_TYPES
@@ -129,10 +133,12 @@ def build_retention_report(
             transcript_status = "source_unavailable"
             rendered_status = "source_unavailable"
         else:
-            transcript_files = list(
-                (root / "workspace" / "cache" / "text").glob(f"v*-{current_sha}.json")
+            text_dir = root / "workspace" / "cache" / "text"
+            transcript_files = (
+                list(text_dir.glob(f"v*-{current_sha}.json"))
+                if not text_dir.is_symlink() else []
             )
-            if any(path.is_symlink() for path in transcript_files):
+            if text_dir.is_symlink() or any(path.is_symlink() for path in transcript_files):
                 transcript_status = "unsafe_symlink"
             elif any(path.is_file() for path in transcript_files):
                 transcript_status = "present_unverified"
@@ -149,7 +155,8 @@ def build_retention_report(
                 manifest_path = pages_dir / f"{current_id}.render.json"
                 page_images = list(pages_dir.glob(f"{current_id}-p*.png"))
                 if (
-                    manifest_path.is_symlink()
+                    pages_dir.is_symlink()
+                    or manifest_path.is_symlink()
                     or any(path.is_symlink() for path in page_images)
                 ):
                     rendered_status = "present_unverified"
@@ -196,6 +203,16 @@ def build_retention_report(
         )
 
         guidance: list[str] = []
+        if fact_binding == "legacy_unbound":
+            guidance.append(
+                "Current facts do not bind to a source-file version. Do not assume the "
+                "current inbox file is the exact historical version used for those facts."
+            )
+        elif fact_binding == "current_source_differs_from_recorded_fact_hashes":
+            guidance.append(
+                "The current inbox source differs from one or more recorded fact source hashes; "
+                "reconcile the version mismatch before relying on those facts."
+            )
         if flagged:
             guidance.append(
                 "Recovery and re-analysis are blocked while a privilege flag remains active; "
@@ -244,13 +261,19 @@ def build_retention_report(
         if not guidance:
             guidance.append("No recovery action is currently indicated by this local inventory.")
 
+        provider_review_required = bool(
+            retention_flag and retention_flag.get("provider_retention_review_required")
+        )
         provider_pending = (
             provider_file_recorded and provider_deletion_status != "deleted_from_files_api"
+        ) or (
+            provider_review_required and provider_retention_review != "reviewed"
         ) or provider_retention_review == "pending"
         unexplained_local_gap = (
             source_status != "present"
             or transcript_status in {"missing_unattributed", "unsafe_symlink"}
             or rendered_status in {"missing_unattributed", "present_unverified"}
+            or fact_binding == "current_source_differs_from_recorded_fact_hashes"
             or purge_status == "failed"
         )
         any_review_required = any_review_required or unexplained_local_gap or provider_pending
