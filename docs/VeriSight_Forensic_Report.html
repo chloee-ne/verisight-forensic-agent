@@ -16,6 +16,28 @@
   .big-num.success { color: #4ade80; }
   .section { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; margin-bottom: 24px; }
   .section h2 { margin-top: 0; font-size: 18px; color: #e2e8f0; border-bottom: 1px solid #334155; padding-bottom: 12px; }
+
+  .sample-notice {
+    background: #332817;
+    border: 1px solid #a87932;
+    border-left: 5px solid #f0bf65;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 22px;
+    color: #f8e7c2;
+    line-height: 1.6;
+  }
+  .sample-notice strong {
+    display: block;
+    color: #ffd98c;
+    margin-bottom: 6px;
+    letter-spacing: .03em;
+  }
+  .sample-notice p { margin: 0; font-size: 13px; }
+  .sample-notice code {
+    color: #fff1ce;
+    overflow-wrap: anywhere;
+  }
   .verdict-tag { display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; text-transform: uppercase; background: #ef444433; color: #fca5a5; border: 1px solid #ef4444; }
   table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
   th, td { text-align: left; padding: 12px; border-bottom: 1px solid #334155; }
@@ -24,6 +46,20 @@
 </head>
 <body>
 <div class="container">
+  <section class="sample-notice" role="note" aria-label="Historical sample report notice">
+    <strong>HISTORICAL SAMPLE REPORT — SEPARATE FROM THE CURRENT PREVIEW</strong>
+    <p>
+      This static report records
+      <code>run-20261106T204343Z-c71164</code>.
+      The public Preview UI uses a separate illustrative run,
+      <code>run-sample-preview-001</code>.
+      These are different report artifacts. Do not combine their case
+      identifiers, checklist metrics, facts or financial figures, or
+      interpret this historical report as the current Preview state.
+      The claimed exposure below is explicitly NOT VERIFIED;
+      signature screening is not authentication; and the memo was not submitted.
+    </p>
+  </section>
   <div class="header">
     <div>
       <h1 style="margin:0; font-size: 26px;">VeriSight AI — Verifiable Multimodal Forensic Agent</h1>
@@ -34,9 +70,9 @@
 
   <div class="grid">
     <div class="card">
-      <h3>Ground-Truth Checklist Coverage</h3>
-      <div class="big-num success">67% Proven</div>
-      <div style="color:#cbd5e1; font-size:13px;">4/6 Checklist Items Proven · 10 Recorded Facts · 3 Signature Checks · 2 Evidence Requests · Memo: Not submitted</div>
+      <h3>Historical Sample Checklist Coverage</h3>
+      <div class="big-num success">67% Recorded as Proven</div>
+      <div style="color:#cbd5e1; font-size:13px;">4/6 Checklist Items Recorded as Proven · 10 Recorded Facts · 3 Signature Checks · 2 Evidence Requests · Memo: Not submitted</div>
     </div>
     <div class="card">
       <h3>Liability Cap Uplift (quantify_damages)</h3>
@@ -58,11 +94,11 @@
 
   <div class="section">
     <h2>2. Signature Review Log</h2>
-    <p style="color:#cbd5e1;">Visual consistency screening only; this is not identity or signature-authenticity verification.</p>
+    <p style="color:#cbd5e1;">Visual screening of the displayed page only. The absence of a visible handwritten signature does not establish whether the document was executed or electronically signed. This screening does not verify identity or signature authenticity.</p>
     <table>
       <tr><th>Signer</th><th>Document</th><th>Page</th><th>Verdict</th><th>Reference</th><th>Ref. Page</th><th>Reason</th></tr>
-      <tr><td>Thomas Vasquez-Hill</td><td>NBI-00000275</td><td>3</td><td>UNSIGNED</td><td>NBI-00000151</td><td>1</td><td>Image 1 shows only a typed italic name with no handwritten ink, unlike the loopy handwritten signature in Image 2.</td></tr>
-<tr><td>Marcus Thibodeaux</td><td>NBI-00000275</td><td>1</td><td>UNSIGNED</td><td>NBI-00000151</td><td>1</td><td>Image 1 shows only typed meeting minutes with no handwritten signature present for comparison.</td></tr>
+      <tr><td>Thomas Vasquez-Hill</td><td>NBI-00000275</td><td>3</td><td>NO VISIBLE HANDWRITTEN SIGNATURE</td><td>NBI-00000151</td><td>1</td><td>Image 1 shows only a typed italic name with no handwritten ink, unlike the loopy handwritten signature in Image 2.</td></tr>
+<tr><td>Marcus Thibodeaux</td><td>NBI-00000275</td><td>1</td><td>NO VISIBLE HANDWRITTEN SIGNATURE</td><td>NBI-00000151</td><td>1</td><td>Image 1 shows only typed meeting minutes with no handwritten signature present for comparison.</td></tr>
 <tr><td>M. Thibodeaux</td><td>NBI-00000275</td><td>1</td><td>UNCLEAR</td><td>NBI-00000151</td><td>1</td><td>SAM did not return usable signature regions for both images; visual comparison was skipped and the result is unclear.</td></tr>
     </table>
   </div>
