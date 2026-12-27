@@ -46,6 +46,7 @@ FIELD_MAP = {
 CATEGORICAL_FIELDS = {
     "page_inventory_complete",
     "page_legible",
+    "critical_field_type",
     "claim_support",
     "exculpatory_present",
     "privilege_status",
