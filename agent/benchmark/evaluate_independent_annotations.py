@@ -42,6 +42,8 @@ FIELD_MAP = {
     "exculpatory_present": "adjudicated_exculpatory_present",
     "privilege_status": "adjudicated_privilege_status",
     "restricted_exposure": "adjudicated_restricted_exposure",
+    "signature_reference_provenance": "adjudicated_signature_reference_provenance",
+    "signer_attribution_status": "adjudicated_signer_attribution_status",
 }
 CATEGORICAL_FIELDS = {
     "page_inventory_complete",
@@ -51,6 +53,8 @@ CATEGORICAL_FIELDS = {
     "exculpatory_present",
     "privilege_status",
     "restricted_exposure",
+    "signature_reference_provenance",
+    "signer_attribution_status",
 }
 CLAIM_SUPPORT_LABELS = {
     "supports",
@@ -68,6 +72,18 @@ EVALUATION_UNIT_TYPES = {
     "financial",
     "signature",
     "other",
+}
+REQUIRED_FIELDS_BY_UNIT_TYPE = {
+    "page_inventory": ("page_inventory_complete", "page_legible"),
+    "transcription": ("ground_truth_text",),
+    "critical_field": ("critical_field_type", "ground_truth_value"),
+    "citation": ("quote",),
+    "claim_support": ("claim_support",),
+    "contradiction": ("contradiction_ids",),
+    "privilege": ("privilege_status", "restricted_exposure"),
+    "financial": ("critical_field_type", "ground_truth_value"),
+    "signature": ("signature_reference_provenance", "signer_attribution_status"),
+    "other": (),
 }
 POSITIVE_EXPOSURE_VALUES = {"yes", "true", "1", "exposed", "restricted_content_exposed"}
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -168,6 +184,13 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
         if unit_type not in EVALUATION_UNIT_TYPES:
             allowed = ", ".join(sorted(EVALUATION_UNIT_TYPES))
             raise ValueError(f"row {row_number}: invalid evaluation_unit_type; expected one of {allowed}")
+        for field in REQUIRED_FIELDS_BY_UNIT_TYPE[unit_type]:
+            for annotator_number in (1, 2):
+                column = f"annotator_{annotator_number}_{field}"
+                if not str(row.get(column) or "").strip():
+                    raise ValueError(
+                        f"row {row_number}: {unit_type} units require {column}"
+                    )
         if annotator_1 == annotator_2:
             raise ValueError(f"row {row_number}: annotator_1_id and annotator_2_id must identify different people")
 
