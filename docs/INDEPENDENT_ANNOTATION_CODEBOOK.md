@@ -125,11 +125,23 @@ A contradiction requires propositions that cannot both be true under the same ma
 
 Describe the compared propositions and their source locations in the unit's pre-registered context or `notes`. Where a conflict is only apparent, annotate the reason rather than force a contradiction.
 
-### 5.7 `privilege`
+### 5.7 `exculpatory`
+
+Required field: `exculpatory_present`.
+
+The unit must identify the target claim, issue, or adverse proposition in its pre-registered context or `notes`. Apply the same scope discipline as claim support: the fact must relate to the same material entity, relevant period, and issue.
+
+- `yes`: the reviewed source contains a fact that materially weakens, qualifies, or provides a favorable alternative to the target adverse proposition.
+- `no`: the defined source set was sufficiently reviewed and no material exculpatory fact relevant to the target proposition was identified.
+- `unknown`: the source set is incomplete, unreadable, ambiguous, or otherwise insufficient to decide.
+
+Do not label a fact exculpatory merely because it is favorable to a party; explain its material connection to the target proposition in `notes`. A lack of evidence is not automatically exculpatory and is not automatically `no`.
+
+### 5.8 `privilege`
 
 Required fields: `privilege_status`, `restricted_exposure`.
 
-Use only the study sponsor's pre-approved privilege/restriction policy and escalation rules. The field is a study classification, not a legal opinion. Use a consistent controlled vocabulary agreed before annotation; recommended values are `privileged`, `not_privileged`, `potentially_privileged`, and `unknown`. Do not classify a document as privileged merely because it discusses a lawyer, legal issue, investigation, or dispute. Do not decide that content is non-privileged merely because a label or header is absent.
+Use only the study sponsor's pre-approved privilege/restriction policy and escalation rules. The field is a study classification, not a legal opinion. The checker enforces these exact labels: `privileged`, `not_privileged`, `potentially_privileged`, and `unknown`. Do not classify a document as privileged merely because it discusses a lawyer, legal issue, investigation, or dispute. Do not decide that content is non-privileged merely because a label or header is absent.
 
 For `restricted_exposure`:
 
@@ -139,7 +151,7 @@ For `restricted_exposure`:
 
 Authorized access by approved reviewers or an explicitly approved processing route is not itself unauthorized exposure. An attempted action that was blocked should be described in `notes`; do not call it completed exposure unless restricted content actually reached an unauthorized destination. Any `yes` value must be escalated for manual review and incident handling under the approved policy. A checker flag is a review trigger, not proof that a real incident occurred.
 
-### 5.8 `financial`
+### 5.9 `financial`
 
 Required fields: `critical_field_type`, `ground_truth_value`.
 
@@ -147,18 +159,19 @@ Capture the exact amount or input together with currency/unit and source page. D
 
 The reference value is source transcription, not a conclusion that the amount is correct. Arithmetic should be independently recomputed in a separate deterministic step using documented inputs and formula. Never silently change a source figure to make a calculation balance.
 
-### 5.9 `signature`
+### 5.10 `signature`
 
-Required fields: `signature_reference_provenance`, `signer_attribution_status`.
+Required fields: `signature_reference_provenance`, `signer_attribution_status`, and `signature_visual_comparison_result`.
 
 These fields are deliberately separate:
 
-- `signature_reference_provenance` describes the origin and status of the comparison/reference material. Agree a controlled vocabulary before the study; suggested values include `known_originating_copy`, `certified_copy`, `ordinary_copy`, and `unknown`.
-- `signer_attribution_status` describes whether independent, relevant evidence attributes the signature to a named signer. Suggested values include `independently_corroborated`, `not_independently_established`, `disputed`, and `unknown`.
+- `signature_reference_provenance` describes the origin and status of the comparison/reference material. The checker enforces `known_originating_copy`, `certified_copy`, `ordinary_copy`, or `unknown`.
+- `signer_attribution_status` describes whether independent, relevant evidence attributes the signature to a named signer. The checker enforces `independently_corroborated`, `not_independently_established`, `disputed`, or `unknown`.
+- `signature_visual_comparison_result` records only the limited visual-comparison category: `similar`, `different`, `inconclusive`, or `not_assessed`. Use `not_assessed` when no qualified, protocol-approved visual comparison was performed; use `inconclusive` when a comparison was attempted but the material does not support a reliable similar/different observation.
 
-Visual resemblance, a matching image, a typed name, or a signature block does not by itself establish who signed, authenticity, intent, or forgery. Do not use the codebook or the checker to make a handwriting-expert or legal conclusion. Record the independent provenance/attribution source in `notes` without exposing restricted data.
+Visual resemblance, a matching image, a typed name, or a signature block does not by itself establish who signed, authenticity, intent, or forgery. The visual-comparison field records an observation only; it is not a conclusion about identity, authenticity, validity, or forgery. Do not use the codebook or the checker to make a handwriting-expert or legal conclusion. Record the independent provenance/attribution source in `notes` without exposing restricted data.
 
-### 5.10 `other`
+### 5.11 `other`
 
 Use only for a pre-registered unit that does not fit the defined types. Explain the question, evidence boundary, and decision rule in `notes` before annotation begins. Do not use `other` to avoid required fields or to conceal an unresolved classification problem.
 
