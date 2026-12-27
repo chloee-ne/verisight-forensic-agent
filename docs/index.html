@@ -183,6 +183,12 @@
       border-color: var(--cyan);
     }
 
+    button:focus-visible, a:focus-visible, select:focus-visible,
+    input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
     .run-select {
       font-family: var(--mono);
       max-width: 280px;
@@ -690,6 +696,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      max-width: calc(100vw - 36px);
       pointer-events: none;
     }
     .toast {
@@ -699,6 +706,8 @@
       padding: 10px 14px;
       border-radius: var(--radius-sm);
       font-size: 12px;
+      overflow-wrap: anywhere;
+      max-width: 100%;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
       pointer-events: auto;
     }
@@ -710,6 +719,7 @@
     @media (max-width: 640px) {
       .topbar, .banners-wrap, .kpi-strip, .workspace { padding-left: 12px; padding-right: 12px; }
       .run-select { min-width: 150px; max-width: 210px; }
+      .toast-container { left: 12px; right: 12px; bottom: 12px; max-width: none; }
     }
   </style>
 </head>
@@ -805,10 +815,10 @@
           </div>
 
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;" role="group" aria-label="Visual inspection filters">
-            <button class="filter-btn active" data-filter="original">Original</button>
-            <button class="filter-btn" data-filter="contrast">High Contrast</button>
-            <button class="filter-btn" data-filter="invert">Invert / Negative</button>
-            <button class="filter-btn" data-filter="edge">Grayscale Edge</button>
+            <button class="filter-btn active" data-filter="original" aria-pressed="true">Original</button>
+            <button class="filter-btn" data-filter="contrast" aria-pressed="false">High Contrast</button>
+            <button class="filter-btn" data-filter="invert" aria-pressed="false">Invert / Negative</button>
+            <button class="filter-btn" data-filter="edge" aria-pressed="false">Grayscale Edge</button>
           </div>
 
           <span class="honest-note">Visual filter only — not forensic authentication.</span>
@@ -831,15 +841,15 @@
 
       <!-- RIGHT COLUMN (~54%): TABBED INVESTIGATION PANEL -->
       <section class="panel" aria-label="Investigation Panel">
-        <div class="tabs-bar" role="tablist">
-          <button class="tab-btn active" data-tab="checklist" role="tab">Checklist &amp; Facts</button>
-          <button class="tab-btn" data-tab="trace" role="tab">Live Agent Trace</button>
-          <button class="tab-btn" data-tab="signatures" role="tab">Signatures &amp; Damages</button>
-          <button class="tab-btn" data-tab="memo" role="tab">Memo &amp; Review (HITL)</button>
-          <button class="tab-btn" data-tab="schema" role="tab"><span id="schemaTabLabel">API Schema</span></button>
+        <div class="tabs-bar" role="tablist" aria-label="Investigation sections">
+          <button id="tab-checklist" class="tab-btn active" data-tab="checklist" role="tab" aria-selected="true" aria-controls="tabContent" tabindex="0">Checklist &amp; Facts</button>
+          <button id="tab-trace" class="tab-btn" data-tab="trace" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1">Live Agent Trace</button>
+          <button id="tab-signatures" class="tab-btn" data-tab="signatures" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1">Signatures &amp; Damages</button>
+          <button id="tab-memo" class="tab-btn" data-tab="memo" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1">Memo &amp; Review (HITL)</button>
+          <button id="tab-schema" class="tab-btn" data-tab="schema" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1"><span id="schemaTabLabel">API Schema</span></button>
         </div>
 
-        <div id="tabContent" class="tab-content">
+        <div id="tabContent" class="tab-content" role="tabpanel" aria-labelledby="tab-checklist" tabindex="0">
           <!-- Dynamically populated tab views -->
         </div>
       </section>
@@ -847,7 +857,7 @@
   </div>
 
   <!-- ==================== START LIVE RUN MODAL ==================== -->
-  <div id="startRunModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="startRunTitle">
+  <div id="startRunModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="startRunTitle" aria-describedby="startRunDescription">
     <div class="modal">
       <h3 id="startRunTitle">Start New Run</h3>
       <p id="startRunDescription" class="muted" style="font-size:12.5px;margin:0 0 14px;">
@@ -864,7 +874,7 @@
   </div>
 
   <!-- ==================== TOASTS ==================== -->
-  <div id="toastContainer" class="toast-container"></div>
+  <div id="toastContainer" class="toast-container" role="status" aria-live="polite" aria-relevant="additions text"></div>
 
   <!-- ==================== APPLICATION LOGIC ==================== -->
   <script>
@@ -1992,22 +2002,53 @@
       document.querySelectorAll(".filter-btn").forEach(btn => {
         btn.addEventListener("click", () => {
           state.imgFilter = btn.dataset.filter;
-          document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".filter-btn").forEach(b => {
+            const selected = b === btn;
+            b.classList.toggle("active", selected);
+            b.setAttribute("aria-pressed", String(selected));
+          });
           renderDocumentViewer();
         });
       });
 
-      document.querySelectorAll(".tab-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          state.activeTab = btn.dataset.tab;
-          document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-          renderActiveTab();
+      const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
+      const tabPanel = document.getElementById("tabContent");
+      const activateTab = (tab, moveFocus = false) => {
+        state.activeTab = tab.dataset.tab;
+        tabButtons.forEach(button => {
+          const selected = button === tab;
+          button.classList.toggle("active", selected);
+          button.setAttribute("aria-selected", String(selected));
+          button.tabIndex = selected ? 0 : -1;
+        });
+        tabPanel.setAttribute("aria-labelledby", tab.id);
+        if (moveFocus) tab.focus();
+        renderActiveTab();
+      };
+
+      tabButtons.forEach((btn, index) => {
+        btn.addEventListener("click", () => activateTab(btn));
+        btn.addEventListener("keydown", event => {
+          let nextIndex = index;
+          if (event.key === "ArrowRight") nextIndex = (index + 1) % tabButtons.length;
+          else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+          else if (event.key === "Home") nextIndex = 0;
+          else if (event.key === "End") nextIndex = tabButtons.length - 1;
+          else return;
+
+          event.preventDefault();
+          activateTab(tabButtons[nextIndex], true);
         });
       });
 
       // Start Run Modal
       const modal = document.getElementById("startRunModal");
+      let returnFocusTarget = null;
+      const getModalFocusables = () => Array.from(
+        modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+      );
       const openModal = () => {
+        returnFocusTarget = document.activeElement;
         const previewMode = state.mode === "preview";
         document.getElementById("startRunTitle").textContent = previewMode
           ? "Simulate Run (Preview Only)"
@@ -2023,8 +2064,39 @@
           ? "Preview only: the simulation is not sent to the agent and is not saved."
           : `Server status: ${state.health && state.health.live_run_ready ? "ready to run" : "not ready (check server key)"}`;
         modal.classList.remove("hidden");
+        document.getElementById("turnsInput").focus();
       };
-      const closeModal = () => modal.classList.add("hidden");
+      const closeModal = () => {
+        modal.classList.add("hidden");
+        if (returnFocusTarget && typeof returnFocusTarget.focus === "function") {
+          returnFocusTarget.focus();
+        }
+      };
+
+      modal.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeModal();
+          return;
+        }
+        if (event.key !== "Tab") return;
+
+        const focusables = getModalFocusables();
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const focusIsOutside = !modal.contains(document.activeElement);
+        if (event.shiftKey && (document.activeElement === first || focusIsOutside)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || focusIsOutside)) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
 
       document.getElementById("btnStartRun").addEventListener("click", openModal);
       document.getElementById("btnCancelStartRun").addEventListener("click", closeModal);
