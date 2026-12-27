@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -26,8 +27,12 @@ def main() -> int:
         parser.error(f"no case record for {args.run_id}")
 
     try:
-        case = CaseRecord(ROOT, args.run_id)
-        result = build_retention_report(ROOT, case.data, args.document)
+        # Local-only, non-mutating load: no legacy migration or audit lock-file creation.
+        os.environ["AUDIT_REMOTE_REQUIRED"] = "off"
+        case = CaseRecord.load_read_only(ROOT, args.run_id)
+        result = build_retention_report(
+            ROOT, case.data, args.document, audit_integrity=case.audit_integrity
+        )
     except (AuditIntegrityError, OSError, ValueError) as error:
         parser.error(f"evidence retention report failed: {error}")
 
