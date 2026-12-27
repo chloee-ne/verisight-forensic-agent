@@ -50,6 +50,56 @@ def _validate_findings(memo: dict, checklist: dict) -> tuple | dict:
                 f"{label} has an invalid status for checklist item '{item}'"
             )
 
+        claim_type = finding.get("claim_type")
+        if claim_type not in ("fact", "characterization", "inference", "hypothesis"):
+            return _failure(
+                f"{label} for {item} must classify claim_type as fact, characterization, inference, or hypothesis"
+            )
+        reasoning = finding.get("reasoning")
+        if not isinstance(reasoning, str):
+            return _failure(f"{label} for {item} must contain a string 'reasoning'")
+        if claim_type in ("inference", "hypothesis") and not reasoning.strip():
+            return _failure(
+                f"{label} for {item} is an {claim_type} and must explain its reasoning"
+            )
+        if claim_type == "hypothesis" and status == "proven":
+            return _failure(
+                f"{label} for {item} is a hypothesis and cannot be marked proven"
+            )
+
+        counterevidence = finding.get("counterevidence")
+        if not isinstance(counterevidence, list):
+            return _failure(
+                f"{label} for {item} must contain a list 'counterevidence' (use an empty list when none was found)"
+            )
+        if len(counterevidence) > 3:
+            return _failure(f"{label} for {item} contains more than 3 counterevidence citations")
+        assessment = finding.get("counterevidence_assessment")
+        if not isinstance(assessment, str) or len(assessment.strip()) < 12:
+            return _failure(
+                f"{label} for {item} must explain how counterevidence was assessed"
+            )
+        for counter_index, citation in enumerate(counterevidence):
+            counter_label = f"{label} counterevidence citation {counter_index + 1}"
+            if not isinstance(citation, dict):
+                return _failure(f"{counter_label} must be an object")
+            if citation.get("effect") not in ("undermines", "qualifies", "not_material"):
+                return _failure(
+                    f"{counter_label} must classify its effect as undermines, qualifies, or not_material"
+                )
+            if not isinstance(citation.get("assessment"), str) or len(citation["assessment"].strip()) < 8:
+                return _failure(f"{counter_label} must explain its effect")
+
+            document_id = citation.get("document_id")
+            page = citation.get("page")
+            quote = citation.get("quote")
+            if not isinstance(document_id, str) or not document_id.strip():
+                return _failure(f"{counter_label} must contain a non-empty document_id")
+            if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+                return _failure(f"{counter_label} must contain a positive integer page")
+            if not isinstance(quote, str) or not quote.strip():
+                return _failure(f"{counter_label} must contain a non-empty quote")
+
         summary = finding.get("summary")
         if not isinstance(summary, str) or not summary.strip():
             return _failure(
@@ -165,6 +215,8 @@ def run_verification(ctx, memo: dict) -> dict:
             + ", ".join(sorted(unresolved_items))
         )
 
+    problems += _quality_review_problems(case, memo, checklist, findings)
+
     for item, entry in checklist.items():
         finding = findings.get(item)
 
@@ -233,6 +285,23 @@ def _item_problems(case, item: str, entry: dict, finding: dict) -> list:
             item,
             citation,
         )
+
+    for citation in finding["counterevidence"]:
+        problems += _citation_problems(
+            case,
+            item,
+            citation,
+            allow_global_counterevidence=True,
+        )
+        if any(
+            source["document_id"] == citation["document_id"]
+            and source["page"] == citation["page"]
+            and normalize(source["quote"]) == normalize(citation["quote"])
+            for source in citations
+        ):
+            problems.append(
+                f"{item} lists the same source quotation as both supporting evidence and counterevidence"
+            )
 
     return problems
 
@@ -303,7 +372,157 @@ def _signature_problems(
     return problems
 
 
-def _citation_problems(case, item: str, citation: dict) -> list:
+def _quality_review_problems(case, memo: dict, checklist: dict, findings: dict) -> list:
+    """Validate explicit cross-finding conflict and limitation review."""
+    problems = []
+    quality = memo.get("quality_review")
+    if not isinstance(quality, dict):
+        return ["memo must include a structured 'quality_review' object"]
+
+    cross_review = quality.get("cross_finding_review")
+    if not isinstance(cross_review, str) or len(cross_review.strip()) < 20:
+        problems.append(
+            "quality_review.cross_finding_review must explain how the findings were checked for cross-document and cross-finding conflicts"
+        )
+
+    limitations = quality.get("limitations")
+    if not isinstance(limitations, list) or not limitations:
+        problems.append(
+            "quality_review.limitations must be a non-empty list; state material limits or explicitly say none were identified"
+        )
+        limitations = []
+    elif any(not isinstance(value, str) or not value.strip() for value in limitations):
+        problems.append("quality_review.limitations entries must be non-empty strings")
+
+    limitation_text = " ".join(
+        value for value in limitations if isinstance(value, str)
+    ).casefold()
+    for item, finding in findings.items():
+        if finding.get("status") in ("not_proven", "escalated") and item.casefold() not in limitation_text:
+            problems.append(
+                f"quality_review.limitations must explicitly name unresolved checklist item {item}"
+            )
+
+    raw_contradictions = quality.get("contradictions")
+    if not isinstance(raw_contradictions, list):
+        problems.append("quality_review.contradictions must be a list (empty when none were identified)")
+        raw_contradictions = []
+
+    referenced_counterevidence: set[tuple[str, int, str]] = set()
+    for finding in findings.values():
+        for citation in finding.get("counterevidence", []):
+            referenced_counterevidence.add(
+                (citation["document_id"], citation["page"], normalize(citation["quote"]))
+            )
+
+    for index, conflict in enumerate(raw_contradictions):
+        label = f"quality_review contradiction {index + 1}"
+        if not isinstance(conflict, dict):
+            problems.append(f"{label} must be an object")
+            continue
+
+        items = conflict.get("items")
+        if (
+            not isinstance(items, list)
+            or not items
+            or len(items) > 2
+            or len(set(items)) != len(items)
+            or any(not isinstance(item, str) or item not in checklist for item in items)
+        ):
+            problems.append(f"{label} must identify one or two known checklist item IDs")
+            continue
+
+        description = conflict.get("description")
+        if not isinstance(description, str) or len(description.strip()) < 12:
+            problems.append(f"{label} must describe the conflicting statements")
+        disposition = conflict.get("disposition")
+        if disposition not in ("resolved", "unresolved"):
+            problems.append(f"{label} disposition must be resolved or unresolved")
+        resolution = conflict.get("resolution")
+        if not isinstance(resolution, str) or len(resolution.strip()) < 8:
+            problems.append(f"{label} must explain the resolution or why it remains unresolved")
+
+        citations = conflict.get("citations")
+        if not isinstance(citations, list) or len(citations) < 2 or len(citations) > 4:
+            problems.append(f"{label} must cite 2–4 exact source passages")
+            continue
+        source_keys = set()
+        for citation_index, citation in enumerate(citations):
+            citation_label = f"{label} citation {citation_index + 1}"
+            if not isinstance(citation, dict):
+                problems.append(f"{citation_label} must be an object")
+                continue
+            document_id, page, quote = (
+                citation.get("document_id"),
+                citation.get("page"),
+                citation.get("quote"),
+            )
+            if (
+                not isinstance(document_id, str)
+                or not document_id.strip()
+                or isinstance(page, bool)
+                or not isinstance(page, int)
+                or page < 1
+                or not isinstance(quote, str)
+                or not quote.strip()
+            ):
+                problems.append(f"{citation_label} needs document_id, positive integer page, and exact quote")
+                continue
+            if case.flagged(document_id):
+                problems.append(f"{citation_label} cites confidential document {document_id}")
+                continue
+            key = (document_id, page, normalize(quote))
+            source_keys.add(key)
+            if not any(
+                fact.get("document_id") == document_id
+                and fact.get("page") == page
+                and normalize(fact.get("quote", "")) == normalize(quote)
+                and fact.get("item") in set(items) | {"counterevidence"}
+                for fact in case.data["facts"]
+            ):
+                problems.append(
+                    f"{citation_label} has no matching recorded fact for the identified item(s)"
+                )
+        if len(source_keys) < 2:
+            problems.append(f"{label} must cite at least two distinct source passages")
+
+        if disposition == "unresolved":
+            if not all(item.casefold() in limitation_text for item in items):
+                problems.append(
+                    f"{label} is unresolved and every affected item must be named in quality_review.limitations"
+                )
+
+        for citation in citations:
+            if isinstance(citation, dict):
+                document_id, page, quote = (
+                    citation.get("document_id"), citation.get("page"), citation.get("quote")
+                )
+                if isinstance(document_id, str) and isinstance(page, int) and not isinstance(page, bool) and isinstance(quote, str):
+                    referenced_counterevidence.add(
+                        (document_id, page, normalize(quote))
+                    )
+
+    # The dedicated checklist item is an inventory of adverse evidence. Do not let
+    # its recorded facts disappear from the final memo's counterevidence treatment.
+    for fact in case.data.get("facts", []):
+        if fact.get("item") != "counterevidence":
+            continue
+        key = (
+            fact.get("document_id"),
+            fact.get("page"),
+            normalize(fact.get("quote", "")),
+        )
+        if key not in referenced_counterevidence:
+            problems.append(
+                "recorded counterevidence fact "
+                f"{fact.get('document_id')} p{fact.get('page')} must be addressed in a finding's counterevidence or the contradiction register"
+            )
+    return problems
+
+
+def _citation_problems(
+    case, item: str, citation: dict, *, allow_global_counterevidence: bool = False
+) -> list:
     document_id = citation["document_id"]
     page = citation["page"]
 
@@ -314,8 +533,11 @@ def _citation_problems(case, item: str, citation: dict) -> list:
 
     quote = normalize(citation["quote"])
 
+    allowed_items = {item}
+    if allow_global_counterevidence:
+        allowed_items.add("counterevidence")
     if any(
-        fact["item"] == item
+        fact["item"] in allowed_items
         and fact["document_id"] == document_id
         and fact["page"] == page
         and normalize(fact["quote"]) == quote
