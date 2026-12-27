@@ -43,3 +43,16 @@ When a valid PDF render manifest exists, the page-image hash identifies the exac
 The local journal uses a SHA-256 hash chain. HMAC authentication depends on a separately supplied secret and is not enabled by default in development. Local hashes alone do not protect against a privileged attacker who can rewrite both case files and the journal. The remote S3 Object Lock backend is optional and is not active until an organization provisions and configures its AWS resources. This repository's CI does not perform a live AWS deployment or cloud write test.
 
 Human reviewers must inspect material evidence against the original source where the stakes require it. Do not describe a traceable transcript quote as independently authenticated source evidence.
+
+
+## Offline fact verification command
+
+After a case has recorded facts, run \`./helper evidence-verify RUN_ID\` from the application directory. The command performs no API or cloud calls. It first validates the case snapshot and audit journal, then checks each provenance-bound fact against the currently available source file, transcript cache, page quote, optional rendered-page image, and its \`fact_recorded\` audit metadata.
+
+Possible overall statuses are:
+
+- \`verified\`: all facts carry provenance and all available consistency checks pass.
+- \`partial\`: no bound fact failed, but one or more legacy facts lack provenance fields. Use \`--strict\` to return a non-zero exit code for legacy facts.
+- \`failed\`: at least one current provenance check failed. Do not rely on the affected fact until its source and derived artifacts are reconciled.
+
+The check is intentionally local. Missing source/transcript artifacts are reported rather than recreated, and no historical fact is retroactively assigned the hash of the current inbox file. A verified result establishes byte/hash and transcript consistency only; it does not prove source authenticity, transcription accuracy, semantic support, or legal admissibility.
