@@ -164,6 +164,26 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positive integer"):
             evaluate_rows([row])
 
+    def test_unit_type_requires_its_specific_annotation_fields(self) -> None:
+        row = make_row()
+        row["annotator_1_claim_support"] = ""
+        row["annotator_2_claim_support"] = ""
+        with self.assertRaisesRegex(ValueError, "requires annotator_1_claim_support"):
+            evaluate_rows([row])
+
+    def test_signature_units_require_provenance_and_attribution_status(self) -> None:
+        row = make_row()
+        row["evaluation_unit_type"] = "signature"
+        row["annotator_1_signature_reference_provenance"] = "known_originating_copy"
+        row["annotator_2_signature_reference_provenance"] = "known_originating_copy"
+        row["annotator_1_signer_attribution_status"] = "not_independently_established"
+        row["annotator_2_signer_attribution_status"] = "not_independently_established"
+        result = evaluate_rows([row])
+        self.assertEqual(
+            1.0,
+            result["fields"]["signature_reference_provenance"]["exact_agreement_rate"],
+        )
+
     def test_claim_support_labels_are_controlled(self) -> None:
         for invalid_label in (
             "looks-good",
