@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from agent_kit import settings
 from agent_kit.case_record import CaseRecord
-from agent_kit.progress import new_run
+from agent_kit.progress import branch as branch_run, new_run, save_progress
 from agent_kit.tools.submit_memo import run as submit_memo
 from legal_agent.loop import drive, run_agent
 
@@ -194,6 +194,107 @@ class ExternalProcessingAuthorizationTests(unittest.TestCase):
 
                 with self.assertRaisesRegex(PermissionError, "active privilege flag"):
                     submit_memo(ctx, memo_args)
+
+    def test_branch_blocks_source_history_with_active_privilege_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.dict(
+                os.environ,
+                {
+                    "EXTERNAL_DATA_PROCESSING_AUTHORIZED": "on",
+                    "CASE_APPROVAL_REQUIRED": "off",
+                    "AUDIT_REMOTE_REQUIRED": "off",
+                    "AUDIT_LOG_HMAC_REQUIRED": "off",
+                },
+                clear=False,
+            ):
+                source_run_id = new_run(
+                    root, instructions="synthetic", objective="synthetic source run"
+                )
+                source_case = CaseRecord(root, source_run_id)
+                source_case.mark_read(["DOC-PRIVILEGED"])
+
+                flagging_case = CaseRecord(root, "flagging-run")
+                flagging_case.data["flags"].append({
+                    "kind": "privileged",
+                    "document_id": "DOC-PRIVILEGED",
+                    "review": "pending",
+                })
+                flagging_case._save(
+                    "synthetic_privilege_flag",
+                    "test",
+                    {"document_id": "DOC-PRIVILEGED"},
+                )
+
+                with self.assertRaisesRegex(PermissionError, "active privilege flag"):
+                    branch_run(SimpleNamespace(), root, source_run_id)
+
+                run_ids = {
+                    path.name for path in (root / "workspace" / "runs").iterdir()
+                }
+                self.assertEqual({source_run_id}, run_ids)
+
+    def test_branch_carries_source_document_references_into_new_case(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.dict(
+                os.environ,
+                {
+                    "EXTERNAL_DATA_PROCESSING_AUTHORIZED": "on",
+                    "CASE_APPROVAL_REQUIRED": "off",
+                    "AUDIT_REMOTE_REQUIRED": "off",
+                    "AUDIT_LOG_HMAC_REQUIRED": "off",
+                },
+                clear=False,
+            ):
+                source_run_id = new_run(
+                    root, instructions="synthetic", objective="synthetic source run"
+                )
+                source_case = CaseRecord(root, source_run_id)
+                source_case.mark_read(["DOC-TRACKED"])
+                checklist_call = {
+                    "type": "function_call",
+                    "name": "set_checklist",
+                    "call_id": "call-checklist",
+                    "arguments": "{}",
+                }
+                save_progress(root, source_run_id, [checklist_call], status="answered")
+
+                with patch("agent_kit.tools.run", return_value={"checklist": []}):
+                    branched_run_id = branch_run(
+                        SimpleNamespace(), root, source_run_id
+                    )
+
+                inherited_case = CaseRecord.load_read_only(root, branched_run_id)
+                self.assertIn(
+                    "DOC-TRACKED", inherited_case.referenced_document_ids()
+                )
+
+                flagging_case = CaseRecord(root, "later-flagging-run")
+                flagging_case.data["flags"].append({
+                    "kind": "privileged",
+                    "document_id": "DOC-TRACKED",
+                    "review": "pending",
+                })
+                flagging_case._save(
+                    "synthetic_privilege_flag",
+                    "test",
+                    {"document_id": "DOC-TRACKED"},
+                )
+                client = SimpleNamespace(
+                    responses=SimpleNamespace(create=Mock())
+                )
+                result = drive(
+                    client,
+                    root,
+                    branched_run_id,
+                    [],
+                    0,
+                    1,
+                )
+                self.assertEqual("paused", result["status"])
+                self.assertIn("DOC-TRACKED", result["note"])
+                client.responses.create.assert_not_called()
 
     def test_verification_defaults_on_and_can_be_explicitly_disabled(self) -> None:
         with patch.dict(os.environ, {}, clear=False):
