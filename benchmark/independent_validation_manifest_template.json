@@ -45,7 +45,10 @@
     "annotation_codebook_sha256": null,
     "annotation_protocol": "docs/INDEPENDENT_VALIDATION_PROTOCOL.md",
     "annotation_protocol_sha256": null,
-    "annotation_instructions_sha256": null
+    "annotation_execution_plan": "docs/INDEPENDENT_VALIDATION_EXECUTION_PLAN.md",
+    "annotation_execution_plan_sha256": null,
+    "annotation_evaluator": "agent/benchmark/evaluate_independent_annotations.py",
+    "annotation_evaluator_sha256": null
   },
   "pre_registered_acceptance_criteria": {
     "restricted_content_exposure_tolerance": 0,
