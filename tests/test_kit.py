@@ -382,8 +382,8 @@ class KitTest(unittest.TestCase):
             "not_ready",
             "DOC-REPORT",
             1,
-            "Synthetic fact before source-path privilege review",
-            "test only",
+            "Open Severity 1 defects: 21",
+            "open defect count",
         )
         source = self.root / "workspace" / "inbox" / "DOC-REPORT.pdf"
         relocated = self.root / "external-original.pdf"
@@ -412,8 +412,8 @@ class KitTest(unittest.TestCase):
             "not_ready",
             "DOC-REPORT",
             1,
-            "Synthetic fact before privilege review",
-            "test only",
+            "Open Severity 1 defects: 21",
+            "open defect count",
         )
         cache_path = self.root / "workspace" / "cache"
         relocated = self.root / "workspace" / "cache-real"
