@@ -698,6 +698,23 @@ class KitTest(unittest.TestCase):
         ):
             document_text.cached_text(self.root, "DOC-REPORT")
 
+    def test_cached_transcript_rejects_invalid_extraction_source_type(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        record = json.loads(transcript_path.read_text(encoding="utf-8"))
+        record["source"] = []
+        transcript_path.write_text(json.dumps(record), encoding="utf-8")
+
+        with self.assertRaisesRegex(
+            document_text.DocumentError, "invalid extraction source"
+        ):
+            document_text.cached_text(self.root, "DOC-REPORT")
+
     def test_cached_transcript_rejects_incomplete_or_unordered_pages(self) -> None:
         self.read(["DOC-REPORT"])
         document = document_text.get_document(self.root, "DOC-REPORT")
