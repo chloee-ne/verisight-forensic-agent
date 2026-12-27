@@ -426,8 +426,8 @@ def _quality_review_problems(case, memo: dict, checklist: dict, findings: dict) 
             not isinstance(items, list)
             or not items
             or len(items) > 2
-            or len(set(items)) != len(items)
             or any(not isinstance(item, str) or item not in checklist for item in items)
+            or len(set(items)) != len(items)
         ):
             problems.append(f"{label} must identify one or two known checklist item IDs")
             continue
