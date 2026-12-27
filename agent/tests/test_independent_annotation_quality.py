@@ -68,6 +68,19 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         self.assertEqual(1, result["rows_requiring_adjudication"])
         self.assertEqual(1, result["rows_with_adjudication_record"])
 
+    def test_critical_text_values_preserve_case(self) -> None:
+        row = make_row()
+        row["annotator_1_ground_truth_value"] = "INV-ABC"
+        row["annotator_2_ground_truth_value"] = "inv-abc"
+        row["adjudicator_id"] = "reviewer-C"
+        row["adjudication_rationale"] = "Identifier case is material."
+        row["adjudicated_value"] = "INV-ABC"
+        result = evaluate_rows([row])
+        self.assertEqual(
+            0.0,
+            result["fields"]["ground_truth_value"]["exact_agreement_rate"],
+        )
+
     def test_duplicate_evaluation_unit_id_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "duplicate evaluation_unit_id"):
             evaluate_rows([make_row(), make_row()])
