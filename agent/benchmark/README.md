@@ -158,6 +158,10 @@ SHA-256, and valid page numbers. It also requires the applicable fields for
 each unit type: for example, critical values for `critical_field`, quotations
 for `citation`, claim-support labels for `claim_support`, and separate
 signature-reference provenance and signer-attribution status for `signature`.
+Page inventory, legibility, exculpatory presence and restricted exposure fields
+accept only `yes`, `no`, `true`, `false`, `1` or `0`. Claim-support
+reference labels are exactly `supports`, `contradicts` and
+`insufficient_evidence`; `abstain` is reserved for a system prediction.
 Allowed unit types are `page_inventory`, `transcription`, `critical_field`,
 `citation`, `claim_support`, `contradiction`, `privilege`, `financial`,
 `signature`, and `other`. Use a separate CSV for each annotator pair so
