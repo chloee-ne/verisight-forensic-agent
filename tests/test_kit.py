@@ -454,6 +454,49 @@ class KitTest(unittest.TestCase):
         self.assertTrue(any("HMAC authentication is not configured" in item for item in result["audit_warnings"]))
         self.assertTrue(any("Remote audit is configured but was not contacted" in item for item in result["audit_warnings"]))
 
+    def test_legacy_privilege_flag_reports_unknown_provider_retention_and_remaining_renders(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        source = self.root / "workspace" / "inbox" / "DOC-REPORT.pdf"
+        page_image = self.root / "workspace" / "inbox" / "pages" / "DOC-REPORT-p1.png"
+        self.assertTrue(source.is_file())
+        self.assertTrue(page_image.is_file())
+        page_image.write_bytes(page_image.read_bytes() + b"synthetic-tamper")
+
+        # Simulate an older privilege flag that predates purge/provider metadata fields.
+        case.data["flags"].append({
+            "kind": "privileged",
+            "document_id": "DOC-REPORT",
+            "reason": "legacy privilege marker",
+            "review": "pending",
+            "at": "2026-01-01T00:00:00Z",
+        })
+        case._save("legacy_privilege_flag_seeded", "test", {})
+
+        result = build_retention_report(
+            self.root,
+            case.data,
+            audit_integrity=case.audit_integrity,
+        )
+        item = result["documents"][0]
+        provider = item["provider_retention"]
+        guidance = " ".join(item["recovery_guidance"])
+
+        self.assertEqual("blocked_by_privilege_review", result["status"])
+        self.assertEqual("not_recorded", item["local_purge"]["status"])
+        self.assertEqual("present_unverified", item["rendered_pages"]["status"])
+        self.assertFalse(provider["file_id_recorded"])
+        self.assertIsNone(provider["external_processing_may_have_occurred"])
+        self.assertEqual("selected_run_record_only", provider["assessment_scope"])
+        self.assertIn("No local cache purge is recorded", guidance)
+        self.assertIn("Rendered page assets remain present but are unverified", guidance)
+        self.assertIn("older run", guidance)
+        self.assertIn("non-file model request", guidance)
+        self.assertIn("shared analysis-cache directory is not inspected", guidance)
+
+
     def test_evidence_retention_report_identifies_available_local_artifacts(self) -> None:
         from agent_kit.evidence_retention import build_retention_report
 
