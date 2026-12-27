@@ -388,6 +388,26 @@ class KitTest(unittest.TestCase):
         )
         self.assertTrue(any("differs from" in message for message in result["documents"][0]["recovery_guidance"]))
 
+    def test_evidence_retention_report_does_not_attribute_purge_without_verified_audit(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        case.flag_privileged("DOC-REPORT", "synthetic retention audit test")
+
+        result = build_retention_report(
+            self.root, case.data, audit_integrity="legacy_unanchored"
+        )
+        item = result["documents"][0]
+
+        self.assertEqual("legacy_unanchored", result["case_audit_integrity"])
+        self.assertEqual("blocked_by_privilege_review", result["status"])
+        self.assertEqual("missing_unattributed", item["transcript_cache"]["status"])
+        self.assertEqual("global_purge_reported_unverified", item["analysis_cache"]["status"])
+        self.assertFalse(item["analysis_cache"]["attributed_to_this_document"])
+        self.assertTrue(any("audit is not verified" in message for message in item["recovery_guidance"]))
+
     def test_privileged_flag_purges_local_derivatives_but_records_remote_review_gap(self) -> None:
         self.read(["DOC-REPORT"], "read source for cache purge test")
         case = self.case()
