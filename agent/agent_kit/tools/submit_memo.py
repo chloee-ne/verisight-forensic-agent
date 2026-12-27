@@ -68,16 +68,43 @@ FINDING = {
             "description": "Required when this finding's checklist item needs signature screening. Use the exact name attributed to the signature and supplied to check_signatures.",
         },
         "citations": {"type": "array", "items": CITATION, "maxItems": 3},
+        "claim_type": {
+            "type": "string",
+            "enum": ["fact", "characterization", "inference", "hypothesis"],
+            "description": "Nature of the finding: directly recorded fact, source characterization, reasoned inference, or unproven hypothesis.",
+        },
+        "reasoning": {
+            "type": "string",
+            "description": "Explain the logical bridge from the cited facts for inferences or hypotheses; empty for a direct fact or characterization.",
+        },
+        "counterevidence": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "document_id": {"type": "string"},
+                    "page": {"type": "integer"},
+                    "quote": {"type": "string"},
+                    "effect": {"type": "string", "enum": ["undermines", "qualifies", "not_material"]},
+                    "assessment": {"type": "string"},
+                },
+                "required": ["document_id", "page", "quote", "effect", "assessment"],
+            },
+        },
+        "counterevidence_assessment": {
+            "type": "string",
+            "description": "Explain how relevant counterevidence was searched for and weighed, including why any listed item does or does not change this finding.",
+        },
     },
-    "required": ["item", "status", "summary", "citations"],
+    "required": ["item", "status", "summary", "citations", "claim_type", "reasoning", "counterevidence", "counterevidence_assessment"],
 }
 
 DEFINITION = {
     "type": "function",
     "name": "submit_memo",
-    "description": "File the case memo: the answer to the question in 2-3 sentences, one finding per checklist item "
-    "in one sentence citing its 1-3 strongest recorded facts, and the remaining gaps as a short list. "
-    "For signature-dependent findings, include the attributed signer name using the same name supplied to check_signatures.",
+    "description": "File a verified forensic memo: answer the case question in 2-3 sentences; provide one classified finding per checklist item with exact supporting citations, reasoning for inferences, and a weighed counterevidence section; then include remaining gaps and a structured quality_review with cross-finding review, limitations, and a contradiction register. For signature-dependent findings, include the attributed signer name supplied to check_signatures.",
     "parameters": {
         "type": "object",
         "additionalProperties": False,
@@ -85,8 +112,39 @@ DEFINITION = {
             "conclusion": {"type": "string"},
             "findings": {"type": "array", "items": FINDING},
             "gaps": {"type": "string"},
+            "quality_review": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "cross_finding_review": {
+                        "type": "string",
+                        "description": "Summarize how conflicts across documents/findings were checked, distinguishing different dates, scope, reporting periods and definitions.",
+                    },
+                    "limitations": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Explicit material limits; include unresolved checklist items and unresolved conflicts. If none, state that no additional material limits were identified in the reviewed record.",
+                    },
+                    "contradictions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "properties": {
+                                "items": {"type": "array", "items": ITEM, "maxItems": 2},
+                                "description": {"type": "string"},
+                                "disposition": {"type": "string", "enum": ["resolved", "unresolved"]},
+                                "resolution": {"type": "string"},
+                                "citations": {"type": "array", "items": CITATION, "maxItems": 4},
+                            },
+                            "required": ["items", "description", "disposition", "resolution", "citations"],
+                        },
+                    },
+                },
+                "required": ["cross_finding_review", "limitations", "contradictions"],
+            },
         },
-        "required": ["conclusion", "findings", "gaps"],
+        "required": ["conclusion", "findings", "gaps", "quality_review"],
     },
 }
 
@@ -100,6 +158,7 @@ def run(ctx: Context, args: dict) -> dict:
         "conclusion": str(args.get("conclusion", "")),
         "findings": args.get("findings") or [],
         "gaps": str(args.get("gaps", "")),
+        "quality_review": args.get("quality_review"),
     }
     if not ctx.verification:
         ctx.case.file_memo(memo, "unverified")
