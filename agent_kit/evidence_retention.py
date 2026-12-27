@@ -286,11 +286,10 @@ def build_retention_report(
                     "Whether external processing occurred is unknown from this flag's record. "
                     "Absence of a recorded file ID or read marker is not proof that no disclosure occurred."
                 )
-            if analysis_removed == 0:
-                guidance.append(
-                    "The shared analysis-cache directory was not inspected by this report; "
-                    "its current contents and document-level presence are unknown."
-                )
+            guidance.append(
+                "The shared analysis-cache directory is not inspected by this report; "
+                "its current contents and document-level presence are unknown."
+            )
         if source_status != "present":
             guidance.append(
                 "The original source is not safely available in the inbox. Restore it only "
