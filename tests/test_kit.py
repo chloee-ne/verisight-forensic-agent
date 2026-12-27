@@ -215,6 +215,21 @@ class KitTest(unittest.TestCase):
         self.assertEqual(original_case, case.path.read_bytes())
         self.assertFalse(lock_path.exists())
 
+    def test_case_record_read_only_loader_rejects_mismatched_run_id(self) -> None:
+        case = self.case()
+        original = case.path.read_text(encoding="utf-8")
+        data = json.loads(original)
+        data["run_id"] = "another-run"
+        case.path.write_text(json.dumps(data), encoding="utf-8")
+        journal_bytes = case.audit_journal.path.read_bytes()
+
+        with self.assertRaisesRegex(
+            case_record.AuditIntegrityError, "run ID does not match"
+        ):
+            CaseRecord.load_read_only(self.root, self.run_id)
+
+        self.assertEqual(journal_bytes, case.audit_journal.path.read_bytes())
+
     def test_case_record_read_only_loader_does_not_migrate_legacy_case(self) -> None:
         legacy_root = self.root / "legacy-readonly"
         case_dir = legacy_root / "workspace" / "case_records"
