@@ -5,12 +5,22 @@
 A material factual proposition must be traceable to:
 
 - Stable document or file identifier.
-- Page number, paragraph, section, timestamp, or row identifier.
+- Verified page number, paragraph, section, timestamp, or row identifier. For an unverified PDF page mapping, write **page not verified** and include a confirmed alternative locator when possible.
 - Exact quotation or exact structured field value.
 - Document date and relevant event/reporting date, if different.
 - Source type and author/sender where known.
 
 Do not cite a search snippet when the underlying page or file can be read. If a quote is normalized for display, preserve the original wording and explain the normalization.
+
+## PDF page mapping and scans
+
+- For a PDF, record the one-based physical PDF page index. Also record the printed page label visible on the page, if any, as a separate field. Do not substitute one for the other.
+- A page number is verified only when the agent can map the quotation to a specific source page using page-aware extraction or by checking the rendered page.
+- If the agent returns extracted text without a reliable page anchor, state **page not verified**. Use a verified section/heading or a short locator instead; never infer the page from a document's total length or nearby context.
+- Record the extraction method: native PDF text layer, OCR, page image review, or human transcription. OCR output is an extraction aid, not proof that the text was read correctly.
+- For scanned, rotated, faint, handwritten, multi-column, table-heavy, stamped, or complex pages, request a rendered-page or human check for material quotations and values.
+- If page-level extraction or page rendering is unavailable, say so. Do not claim comprehensive reading or exact page-level citations.
+- PDF page mapping, scan interpretation, OCR quality, and table extraction vary by the buyer's agent, model, and tools. This Skill makes no universal accuracy guarantee.
 
 ## 2. Keep evidence and interpretation separate
 

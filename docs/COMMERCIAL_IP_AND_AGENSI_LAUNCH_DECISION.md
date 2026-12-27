@@ -1,6 +1,6 @@
 # VeriSight intellectual-property and Agensi launch decision
 
-**Assessment date:** 2026-12-26
+**Assessment date:** 2026-12-27
 **Current repository status:** LICENSE_STATUS.md states no open-source license is granted; public visibility does not grant reuse rights.
 **Decision:** no paid marketplace listing or public reuse license until ownership and distribution rights are confirmed by the rights holder.
 
@@ -64,7 +64,11 @@ Re-check the live terms immediately before submission; platform terms may change
 2. Organize source quotations and document/page references into an evidence ledger, timeline and contradiction review.
 3. Draft a structured working memo that separates documented facts, inferences, unresolved evidence and human-review questions; perform arithmetic-only exposure calculations when the inputs are supplied and source-checked.
 
-**Limitations to disclose:** This is an instruction-led Skill, not the full VeriSight Python application. It does not independently authenticate a source, prove a signature, determine fraud/liability, give legal advice, or replace counsel/auditors/forensic accountants. The buyer's connected agent must have suitable authorized file-reading capabilities. Output requires qualified human review.
+**Limitations to disclose:** This is an instruction-led Skill, not the full VeriSight Python application. It does not independently authenticate a source, determine fraud/liability, provide legal advice, or replace counsel/auditors/forensic accountants. It does not authenticate signatures or identify signers. The buyer's connected agent must have suitable authorized file-reading capabilities. PDF page citation and scan quality are agent-dependent; unverified page mapping must be labelled, not guessed. Output requires qualified human review.
+
+**Tools and data flow:** The package requires no Agensi tool and the intended listing should select none. The buyer supplies documents to their own connected agent; the agent/model provider processes the Skill, prompts, and document content under its own terms. The included calculator is a standalone Python script with no network calls. If a buyer separately enables an external tool, the agent may send the necessary prompt, file, link, search, or extracted content to that tool provider and any underlying model/data provider. Tool-free does not mean local-only, and the buyer must approve the model/file/tool path under their organization's rules.
+
+**Agent compatibility:** Agensi seller support identifies Claude, ChatGPT, Claude Code, Cursor, and Codex as target clients. We have not independently tested all five for PDF reading, page mapping, reference retrieval, or script execution; describe them as intended Agensi-connected environments, not universally validated clients.
 
 Do not include external repository, website, checkout, download, trial or off-platform service links in listing text. The final listing must describe only functionality that the exact ZIP contains.
 
@@ -76,13 +80,33 @@ Do not include external repository, website, checkout, download, trial or off-pl
 - [ ] Upload to a test listing and confirm Agensi parses frontmatter and all required files.
 - [ ] Agensi eight-point scan result reviewed; all warnings resolved or explicitly addressed.
 - [ ] Manual platform review approved; listing is live only after approval.
-- [ ] Test in at least two supported agent environments with synthetic data.
-- [ ] Buyer-side file permissions and connected model/provider boundaries explained.
+- [ ] Test in the selected buyer-agent clients with synthetic data; record which clients actually pass file-reading, PDF-page mapping, reference retrieval, and calculator execution.
+- [ ] Buyer-agent execution, model-provider processing, Agensi skill-load metadata, and optional external-tool data flows explained plainly.
 - [ ] Listing copy has three accurate capabilities and clear limitations.
 - [ ] Listing contains no prohibited off-platform links or upsells.
 - [ ] Creator account eligibility and payout onboarding completed by the rights holder.
 - [ ] Pricing, refund, chargeback, tax and support responsibilities reviewed.
-- [ ] Privacy and data-processing warning is visible to operators and buyers.
+- [ ] Privacy disclosure explains that tool-free is not necessarily local-only and that model-provider retention is governed separately.
+
+## 6A. Proposed Agensi listing copy — working draft
+
+**Title:** VeriSight Case Evidence Review
+
+**Summary:** A human-reviewed evidence workflow for organizing buyer-supplied documents into source-linked ledgers, timelines, issue checklists, contradiction reviews, and draft investigation memos.
+
+**Description:**
+
+VeriSight Case Evidence Review runs inside your own connected AI agent. Give your agent the documents you are authorized to use, and the Skill guides it to create a neutral investigation checklist, evidence ledger, chronology, contradiction analysis, evidence-gap requests, arithmetic-only financial comparisons, and a draft memo for qualified human review.
+
+**Tools and data:** No Agensi tools are required or selected for this Skill. The included calculator is a standalone Python script that reads only its input values and makes no network calls. Your agent reads files using its own document-reading capability or file connection. Your agent's model provider may process the Skill, prompts, and document content under its own privacy, retention, and data-location terms. Tool-free use is not necessarily local-only. If you separately enable an external tool, the prompt, file, link, or extracted text sent in that tool call may be processed by the tool provider and its underlying model/data provider.
+
+**PDF limitations:** Page-level citations depend on your specific agent and document reader. The Skill records a page reference only when the page mapping can be checked; otherwise it labels the page as not verified. Scanned or complex PDFs may require page rendering, OCR, or human review. Exact page citation and scan accuracy are not guaranteed.
+
+**Scope:** This Skill does not provide legal advice, does not authenticate signatures or identify signers, and does not make final legal, audit, expert, or forensic findings. It is not the full VeriSight application. Have a qualified professional review all material outputs.
+
+**Intended agent clients:** Agensi-connected Claude, ChatGPT, Claude Code, Cursor, and Codex. File-reading and script-execution capabilities vary; test your chosen agent before relying on the workflow.
+
+No model-specific claim or Agensi tool name should be added unless the exact capability is confirmed and deliberately configured.
 
 ## 7. Decision record
 
