@@ -119,7 +119,7 @@ def assert_no_active_privilege_flags(root: Path, document_ids: list[str]) -> Non
             if flag.get("review") != "rejected":
                 document_id = flag.get("document_id")
                 raise CaseError(
-                    f"{document_id} is blocked by an active privilege flag in case {path.stem}; "
+                    f"{document_id} is flagged as confidential/privileged by an active flag in case {path.stem}; "
                     "complete human privilege review before processing"
                 )
 
