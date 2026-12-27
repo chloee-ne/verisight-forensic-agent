@@ -164,8 +164,7 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
         if annotator_1 == annotator_2:
             raise ValueError(f"row {row_number}: annotator_1_id and annotator_2_id must identify different people")
 
-        if study_id in study_ids or not study_ids:
-            study_ids.add(study_id)
+        study_ids.add(study_id)
         if len(study_ids) > 1:
             raise ValueError("one CSV may contain annotations for only one study_id")
         if unit_id in unit_ids:
@@ -273,7 +272,7 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
         ),
         "study_id": next(iter(study_ids)),
         "annotation_units": len(rows),
-        "unique_documents": len(document_hashes),
+        "document_versions": len(document_hashes),
         "independent_annotator_pairs": [
             {"annotator_1_id": pair[0], "annotator_2_id": pair[1]}
             for pair in sorted(annotator_pairs)
