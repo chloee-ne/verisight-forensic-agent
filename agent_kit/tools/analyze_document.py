@@ -126,8 +126,18 @@ def _analyze_one(client: OpenAI, root: Path, document_id: str, request: str) -> 
         if cached_sha == document["sha256"]:
             if cached_result.get("document_id") != document_id:
                 raise DocumentError("analysis cache document binding does not match its cache key")
-            if not isinstance(cached_result.get("evidence"), list):
+            cached_evidence = cached_result.get("evidence")
+            if not isinstance(cached_evidence, list):
                 raise DocumentError("analysis cache evidence payload is invalid")
+            for item in cached_evidence:
+                if not isinstance(item, dict) or item.get("document_id") != document_id:
+                    raise DocumentError("analysis cache contains an invalid document binding")
+                page = item.get("page")
+                quote = item.get("quote")
+                if isinstance(page, bool) or not isinstance(page, int) or not isinstance(quote, str):
+                    raise DocumentError("analysis cache contains an invalid page or quotation")
+                page_source = document_text.page_text(root, document_id, page) or ""
+                item["verified"] = document_text.quote_on_page(quote, page_source)
             return cached_result
         if cached_sha is not None:
             raise DocumentError("analysis cache source hash does not match the current document")
