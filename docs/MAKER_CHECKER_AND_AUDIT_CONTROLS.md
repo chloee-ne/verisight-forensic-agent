@@ -38,7 +38,7 @@ Each case now has two linked records:
 - Case snapshot: `workspace/case_records/RUN_ID.json`
 - Journal: `workspace/audit/RUN_ID.jsonl`
 
-Each journal event includes a monotonically increasing sequence, previous-event hash, actor, action, timestamp, a digest of the event detail and a SHA-256 digest of the case state (excluding the embedded audit array). The journal entry itself is hashed. The case JSON stores the sequence and hash of each corresponding journal event. Opening a case verifies the chain, each case-to-journal reference, and the latest state digest before permitting further work.
+Each journal event includes a monotonically increasing integer sequence (booleans are rejected), previous-event hash, actor, action, timestamp, a canonical lowercase SHA-256 digest of the event detail and an optional canonical lowercase SHA-256 digest of the case state (excluding the embedded audit array). The verifier checks hexadecimal digest shape before comparing hashes and HMAC values. The journal entry itself is hashed. The case JSON stores the sequence and hash of each corresponding journal event. Opening a case verifies the chain, each case-to-journal reference, and the latest state digest before permitting further work.
 
 The journal is appended and fsynced before the replacement case snapshot is written. A crash or failed snapshot write can therefore leave a detectable journal/snapshot mismatch. The application fails closed rather than silently repairing an inconsistent case. Restore the matching case snapshot and journal from a known-good backup; do not delete or regenerate the journal to make the error disappear.
 
@@ -46,7 +46,7 @@ The application also applies restrictive local file/directory permissions where 
 
 ## 3. Production HMAC configuration
 
-The sample production configuration sets:
+The zero-cost local-first `.env.example` intentionally sets HMAC as optional and remote audit off. A separate production deployment profile must explicitly set:
 
 ```dotenv
 AUDIT_LOG_HMAC_REQUIRED=on
@@ -61,7 +61,7 @@ Before opening or migrating a production case:
 - Keep the same authorized key available to verify the case journal. A missing or incorrect key causes verification to fail closed.
 - The current implementation does not provide transparent key rotation or multi-key verification. Do not rotate the secret on an active case without a documented migration/re-anchoring procedure and retained old-key custody.
 
-For automated offline tests, the CI workflow explicitly sets `AUDIT_LOG_HMAC_REQUIRED=off`. The tests still exercise HMAC signing and wrong-key detection. That test-only setting must not be copied into production.
+For no-cost local development, keep `AUDIT_REMOTE_REQUIRED=off`; HMAC can remain off unless a separately controlled key is available. For a production deployment, require HMAC and use the protected secret-delivery procedure above. For automated offline tests, the CI workflow explicitly sets `AUDIT_LOG_HMAC_REQUIRED=off`. The tests still exercise HMAC signing and wrong-key detection. That test-only setting must not be copied into production.
 
 ## 4. Verify a case
 
