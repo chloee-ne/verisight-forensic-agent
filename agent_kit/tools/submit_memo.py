@@ -104,9 +104,7 @@ FINDING = {
 DEFINITION = {
     "type": "function",
     "name": "submit_memo",
-    "description": "File the case memo: the answer to the question in 2-3 sentences, one finding per checklist item "
-    "in one sentence citing its 1-3 strongest recorded facts, and the remaining gaps as a short list. "
-    "For signature-dependent findings, include the attributed signer name using the same name supplied to check_signatures.",
+    "description": "File a verified forensic memo: answer the case question in 2-3 sentences; provide one classified finding per checklist item with exact supporting citations, reasoning for inferences, and a weighed counterevidence section; then include remaining gaps and a structured quality_review with cross-finding review, limitations, and a contradiction register. For signature-dependent findings, include the attributed signer name supplied to check_signatures.",
     "parameters": {
         "type": "object",
         "additionalProperties": False,
