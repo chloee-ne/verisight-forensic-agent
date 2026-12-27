@@ -5,10 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from agent_kit import settings
-from legal_agent.loop import run_agent
+from agent_kit.case_record import CaseRecord
+from agent_kit.tools.submit_memo import run as submit_memo
+from legal_agent.loop import drive, run_agent
 
 
 class ExternalProcessingAuthorizationTests(unittest.TestCase):
@@ -93,6 +95,100 @@ class ExternalProcessingAuthorizationTests(unittest.TestCase):
                             purpose="document_analysis",
                             document_ids=["DOC-PRIVILEGED"],
                         )
+
+    def test_prior_run_is_blocked_before_replaying_history_after_cross_run_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.dict(
+                os.environ,
+                {
+                    "EXTERNAL_DATA_PROCESSING_AUTHORIZED": "on",
+                    "CASE_APPROVAL_REQUIRED": "off",
+                    "AUDIT_REMOTE_REQUIRED": "off",
+                    "AUDIT_LOG_HMAC_REQUIRED": "off",
+                },
+                clear=False,
+            ):
+                prior_run = CaseRecord(root, "prior-run")
+                prior_run.mark_read(["DOC-PRIVILEGED"])
+
+                flagging_run = CaseRecord(root, "flagging-run")
+                flagging_run.data["flags"].append({
+                    "kind": "privileged",
+                    "document_id": "DOC-PRIVILEGED",
+                    "review": "pending",
+                })
+                flagging_run._save(
+                    "synthetic_privilege_flag",
+                    "test",
+                    {"document_id": "DOC-PRIVILEGED"},
+                )
+
+                client = SimpleNamespace(
+                    responses=SimpleNamespace(create=Mock())
+                )
+                with self.assertRaisesRegex(PermissionError, "active privilege flag"):
+                    drive(
+                        client,
+                        root,
+                        "prior-run",
+                        [{"role": "assistant", "content": "Previously disclosed source excerpt"}],
+                        1,
+                        2,
+                    )
+                client.responses.create.assert_not_called()
+
+    def test_submit_memo_blocks_cross_run_privileged_citations_before_verification(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.dict(
+                os.environ,
+                {
+                    "EXTERNAL_DATA_PROCESSING_AUTHORIZED": "on",
+                    "CASE_APPROVAL_REQUIRED": "off",
+                    "AUDIT_REMOTE_REQUIRED": "off",
+                    "AUDIT_LOG_HMAC_REQUIRED": "off",
+                },
+                clear=False,
+            ):
+                current_run = CaseRecord(root, "memo-run")
+                flagging_run = CaseRecord(root, "flagging-run")
+                flagging_run.data["flags"].append({
+                    "kind": "privileged",
+                    "document_id": "DOC-PRIVILEGED",
+                    "review": "pending",
+                })
+                flagging_run._save(
+                    "synthetic_privilege_flag",
+                    "test",
+                    {"document_id": "DOC-PRIVILEGED"},
+                )
+                ctx = SimpleNamespace(
+                    root=root,
+                    case=current_run,
+                    verification=True,
+                )
+                memo_args = {
+                    "conclusion": "Synthetic test only.",
+                    "findings": [{
+                        "item": "item_one",
+                        "status": "proven",
+                        "summary": "Synthetic citation.",
+                        "citations": [{
+                            "document_id": "DOC-PRIVILEGED",
+                            "page": 1,
+                            "quote": "synthetic quote",
+                        }],
+                        "claim_type": "fact",
+                        "reasoning": "",
+                        "counterevidence": [],
+                        "counterevidence_assessment": "No counterevidence in this synthetic test.",
+                    }],
+                    "gaps": "",
+                }
+
+                with self.assertRaisesRegex(PermissionError, "active privilege flag"):
+                    submit_memo(ctx, memo_args)
 
     def test_verification_defaults_on_and_can_be_explicitly_disabled(self) -> None:
         with patch.dict(os.environ, {}, clear=False):
