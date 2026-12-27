@@ -190,9 +190,30 @@ def branch(client: OpenAI, root: Path, run_id: str) -> str:
     resume it to let the agent continue. Returns the new run's id.
     """
     from . import tools
+    from .case_record import AuditIntegrityError, CaseError, CaseRecord
 
     root = Path(root)
-    require_external_data_processing_authorized(root, purpose="branch")
+    try:
+        source_case = CaseRecord.load_if_exists_read_only(root, run_id)
+        if source_case is None:
+            raise PermissionError(
+                f"{run_id} has no verifiable case record; branching is blocked"
+            )
+        if source_case.audit_integrity != "verified":
+            raise PermissionError(
+                "source case audit history is not verified; branching is blocked"
+            )
+        document_ids = source_case.referenced_document_ids()
+    except (AuditIntegrityError, CaseError) as error:
+        raise PermissionError(
+            f"source case history cannot be verified; branching is blocked: {error}"
+        ) from error
+
+    # The branch inherits the source run's complete document-reference set. Bind it
+    # into the new case audit so every later turn re-checks the same documents.
+    require_external_data_processing_authorized(
+        root, purpose="branch", document_ids=document_ids
+    )
     messages = load_progress(root, run_id)["messages"]
     index = next(
         (
@@ -210,6 +231,13 @@ def branch(client: OpenAI, root: Path, run_id: str) -> str:
         instructions=(folder / "instructions.md").read_text(),
         objective=(folder / "objective.md").read_text(),
         verification=True,
+    )
+    # Persist inherited document references before any verification tool can call a model.
+    branch_case = CaseRecord(root, new_id)
+    branch_case._save(
+        "branch_context_inherited",
+        "system",
+        {"source_run_id": run_id, "documents": document_ids},
     )
     call = messages[index]
     result = tools.run(client, root, new_id, call)
