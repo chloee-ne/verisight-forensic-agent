@@ -18,7 +18,7 @@ For each document referenced by the selected case record, the command reports:
 - Whether one unambiguous, regular source file is present in the local inbox.
 - Whether a transcript cache appears to exist for the *current* source-file hash. Transcript contents are not opened or displayed; presence does not mean the transcript is valid or accurate.
 - Whether a PDF render manifest and all page images pass the existing local integrity check, appear present but unverified, or are missing.
-- The local purge counts and status recorded on the latest applicable privilege flag in this case record.
+- The local purge counts and status recorded on the latest applicable privilege flag in this case record. Transcription and rendered-page counts are document-specific; analysis-cache purge counts refer to the shared analysis-cache directory and are not attributed to a single document.
 - Whether a provider Files API upload ID is recorded and the deletion / retention-review statuses recorded by a human workflow.
 - A source-binding summary for current facts. Legacy facts without a recorded source hash remain unbound.
 
@@ -30,7 +30,7 @@ For each document referenced by the selected case record, the command reports:
 - `blocked_by_privilege_review`: a privilege flag remains active. Do not regenerate derivatives or re-analyze the document until the required human review is complete.
 - `no_documents`: the selected run has no document IDs to inspect.
 
-Artifact-level `purged_by_recorded_privilege_action` means only that this run's case record reports a completed cleanup and a positive removal count for that artifact category. Attribution is limited to this run's recorded privilege flags. A purge recorded in another run may therefore appear as `missing_unattributed` here. If the case audit is not verified, purge metadata is treated as untrusted and is never used to attribute a missing artifact.
+Artifact-level `purged_by_recorded_privilege_action` means only that this run's verified audit and case record report a completed cleanup and a positive removal count for that artifact category. Analysis-cache cleanup is reported separately as `global_purge_recorded`: the underlying purge routine clears the shared analysis-cache directory, so its file count must not be read as the count for the selected document. Attribution is limited to this run's recorded privilege flags. A purge recorded in another run may therefore appear as `missing_unattributed` here. Analysis-cache purge counts are explicitly scoped to the shared cache directory and are never claimed as document-specific. If the case audit is not verified, purge metadata is treated as untrusted and is never used to attribute a missing artifact.
 
 ## Recovery boundaries
 
