@@ -86,6 +86,13 @@ REQUIRED_FIELDS_BY_UNIT_TYPE = {
     "other": (),
 }
 POSITIVE_EXPOSURE_VALUES = {"yes", "true", "1", "exposed", "restricted_content_exposed"}
+BOOLEAN_FIELDS = {
+    "page_inventory_complete",
+    "page_legible",
+    "exculpatory_present",
+    "restricted_exposure",
+}
+BOOLEAN_VALUES = {"yes", "no", "true", "false", "1", "0"}
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -143,6 +150,7 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
         raise ValueError("annotation CSV contains no data rows")
 
     study_ids: set[str] = set()
+    annotation_versions: set[str] = set()
     unit_ids: set[str] = set()
     document_hashes: dict[tuple[str, str], str] = {}
     pairs_by_field: dict[str, list[tuple[str, str]]] = {
@@ -171,7 +179,10 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
         page_text = required("page_number")
         annotator_1 = required("annotator_1_id")
         annotator_2 = required("annotator_2_id")
-        required("annotation_version")
+        annotation_version = required("annotation_version")
+        annotation_versions.add(annotation_version)
+        if len(annotation_versions) > 1:
+            raise ValueError("one CSV must use a single annotation_version")
 
         if not SHA256_RE.fullmatch(digest):
             raise ValueError(f"row {row_number}: document_sha256 must be 64 hexadecimal characters")
@@ -236,6 +247,18 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
                         raise ValueError(
                             f"row {row_number}: invalid {field} label {label!r}"
                         )
+            if field in BOOLEAN_FIELDS:
+                for number, value in ((1, left_raw), (2, right_raw)):
+                    normalized_value = _clean(value)
+                    if normalized_value and normalized_value not in BOOLEAN_VALUES:
+                        raise ValueError(
+                            f"row {row_number}: invalid {field} value for annotator_{number}: {value!r}"
+                        )
+                adjudicated_value = _clean(row.get(adjudicated_column))
+                if adjudicated_value and adjudicated_value not in BOOLEAN_VALUES:
+                    raise ValueError(
+                        f"row {row_number}: invalid adjudicated {field} value {adjudicated_value!r}"
+                    )
 
             if left_raw and right_raw:
                 pairs_by_field[field].append((left, right))
@@ -330,6 +353,14 @@ def evaluate_csv(path: Path) -> dict[str, Any]:
             reader = csv.DictReader(handle)
             if reader.fieldnames is None:
                 raise ValueError("annotation CSV has no header")
+            duplicate_headers = sorted(
+                name for name, count in Counter(reader.fieldnames).items() if count > 1
+            )
+            if duplicate_headers:
+                raise ValueError(
+                    "annotation CSV has duplicate header names: "
+                    + ", ".join(duplicate_headers)
+                )
             missing_columns = sorted(set(REQUIRED_COLUMNS) - set(reader.fieldnames))
             required_annotation_columns = {
                 f"annotator_{number}_{field}"
@@ -345,6 +376,17 @@ def evaluate_csv(path: Path) -> dict[str, Any]:
                     + ", ".join(sorted(set(missing_columns)))
                 )
             rows = list(reader)
+            for row_number, row in enumerate(rows, start=2):
+                if None in row:
+                    raise ValueError(
+                        f"row {row_number}: contains more values than the CSV header"
+                    )
+                missing_values = [name for name, value in row.items() if value is None]
+                if missing_values:
+                    raise ValueError(
+                        f"row {row_number}: has fewer values than the CSV header for: "
+                        + ", ".join(missing_values)
+                    )
     except OSError as error:
         raise ValueError(f"cannot read annotation CSV: {error}") from error
     return evaluate_rows(rows)
