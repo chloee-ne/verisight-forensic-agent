@@ -22,16 +22,27 @@ def main() -> int:
     parser.add_argument("run_id", help="case run ID to inspect")
     parser.add_argument("--document", help="inspect one document ID only")
     args = parser.parse_args()
-    case_path = ROOT / "workspace" / "case_records" / f"{args.run_id}.json"
-    if not case_path.is_file():
-        parser.error(f"no case record for {args.run_id}")
+    if (
+        not args.run_id
+        or Path(args.run_id).name != args.run_id
+        or args.run_id in {".", ".."}
+    ):
+        parser.error("invalid run ID")
 
     try:
-        # Local-only, non-mutating load: no legacy migration or audit lock-file creation.
-        os.environ["AUDIT_REMOTE_REQUIRED"] = "off"
+        # Local-only, non-mutating load: never initialize or contact a remote backend.
+        remote_audit_configured = (
+            os.environ.get("AUDIT_REMOTE_REQUIRED", "off").strip().lower()
+            in {"1", "true", "yes", "on"}
+        )
         case = CaseRecord.load_read_only(ROOT, args.run_id)
         result = build_retention_report(
-            ROOT, case.data, args.document, audit_integrity=case.audit_integrity
+            ROOT,
+            case.data,
+            args.document,
+            audit_integrity=case.audit_integrity,
+            audit_hmac_authenticated=case.audit_journal.key is not None,
+            remote_audit_configured=remote_audit_configured,
         )
     except (AuditIntegrityError, OSError, ValueError) as error:
         parser.error(f"evidence retention report failed: {error}")
