@@ -179,6 +179,27 @@ class CaseRecord:
             self.audit_integrity = "verified"
 
     @classmethod
+    def load_if_exists_read_only(
+        cls, root: Path, run_id: str
+    ) -> "CaseRecord | None":
+        """Load an existing case without migration; return None only when absent."""
+        case_directory = root / "workspace" / "case_records"
+        path = case_directory / f"{run_id}.json"
+        if _path_has_symlink_component(root, path):
+            raise AuditIntegrityError("case record path contains a symbolic link")
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            raise AuditIntegrityError(
+                "case record cannot be inspected safely"
+            ) from error
+        if not stat.S_ISREG(info.st_mode):
+            raise AuditIntegrityError("case record is not a regular file")
+        return cls.load_read_only(root, run_id)
+
+    @classmethod
     def load_read_only(cls, root: Path, run_id: str) -> "CaseRecord":
         """Load and verify a case without migration, lock-file creation, or remote access."""
         if (
@@ -513,6 +534,111 @@ class CaseRecord:
         if new:
             read += new
             self._save("documents_read", "agent", {"documents": new})
+
+    def referenced_document_ids(self, additional_memo: dict | None = None) -> list[str]:
+        """Collect every document ID retained in this run, including withdrawn evidence."""
+        document_ids: set[str] = set()
+
+        def add(value, label: str) -> None:
+            if value is None:
+                return
+            if not isinstance(value, str) or not value.strip():
+                raise CaseError(f"{label} contains an invalid document ID")
+            document_ids.add(value.strip())
+
+        def rows(name: str) -> list[dict]:
+            value = self.data.get(name, [])
+            if not isinstance(value, list) or any(not isinstance(row, dict) for row in value):
+                raise CaseError(f"case record {name} is malformed; external processing is blocked")
+            return value
+
+        read_ids = self.data.get("read_ids", [])
+        if not isinstance(read_ids, list):
+            raise CaseError("case record read_ids is malformed; external processing is blocked")
+        for value in read_ids:
+            add(value, "read_ids")
+
+        for name in ("facts", "rejected_facts", "flags"):
+            for row in rows(name):
+                add(row.get("document_id"), name)
+
+        for row in rows("signature_checks"):
+            add(row.get("document_id"), "signature_checks")
+            reference = row.get("reference")
+            if reference is not None:
+                if not isinstance(reference, dict):
+                    raise CaseError("signature reference is malformed; external processing is blocked")
+                add(reference.get("document_id"), "signature_checks.reference")
+
+        for row in rows("requests"):
+            visible_ids = row.get("visible_ids", [])
+            if not isinstance(visible_ids, list):
+                raise CaseError("request visible_ids is malformed; external processing is blocked")
+            for value in visible_ids:
+                add(value, "requests.visible_ids")
+            evidence = row.get("evidence_so_far", [])
+            if not isinstance(evidence, list):
+                raise CaseError("request evidence is malformed; external processing is blocked")
+            for fact in evidence:
+                if not isinstance(fact, dict):
+                    raise CaseError("request evidence entry is malformed; external processing is blocked")
+                add(fact.get("document_id"), "requests.evidence_so_far")
+
+        def memo_ids(memo: dict | None) -> None:
+            if memo is None:
+                return
+            if not isinstance(memo, dict):
+                raise CaseError("memo record is malformed; external processing is blocked")
+            findings = memo.get("findings", [])
+            if not isinstance(findings, list):
+                raise CaseError("memo findings are malformed; external processing is blocked")
+            for finding in findings:
+                if not isinstance(finding, dict):
+                    raise CaseError("memo finding is malformed; external processing is blocked")
+                for field in ("citations", "counterevidence"):
+                    citations = finding.get(field, [])
+                    if not isinstance(citations, list):
+                        raise CaseError(f"memo {field} are malformed; external processing is blocked")
+                    for citation in citations:
+                        if not isinstance(citation, dict):
+                            raise CaseError(f"memo {field} entry is malformed; external processing is blocked")
+                        add(citation.get("document_id"), f"memo.{field}")
+            quality = memo.get("quality_review")
+            if quality is not None:
+                if not isinstance(quality, dict):
+                    raise CaseError("memo quality review is malformed; external processing is blocked")
+                contradictions = quality.get("contradictions", [])
+                if not isinstance(contradictions, list):
+                    raise CaseError("memo contradictions are malformed; external processing is blocked")
+                for contradiction in contradictions:
+                    if not isinstance(contradiction, dict):
+                        raise CaseError("memo contradiction is malformed; external processing is blocked")
+                    citations = contradiction.get("citations", [])
+                    if not isinstance(citations, list):
+                        raise CaseError("memo contradiction citations are malformed; external processing is blocked")
+                    for citation in citations:
+                        if not isinstance(citation, dict):
+                            raise CaseError("memo contradiction citation is malformed; external processing is blocked")
+                        add(citation.get("document_id"), "memo.quality_review.contradictions")
+
+        memo_ids(self.data.get("memo"))
+        memo_ids(additional_memo)
+
+        # The append-only case audit retains document references even after facts/read IDs
+        # are withdrawn. Include them so later turns cannot replay previously disclosed text.
+        for event in rows("audit"):
+            detail = event.get("detail", {})
+            if not isinstance(detail, dict):
+                raise CaseError("case audit detail is malformed; external processing is blocked")
+            add(detail.get("document_id"), "audit.detail")
+            add(detail.get("reference_document_id"), "audit.detail")
+            documents = detail.get("documents", [])
+            if not isinstance(documents, list):
+                raise CaseError("case audit document list is malformed; external processing is blocked")
+            for value in documents:
+                add(value, "audit.detail.documents")
+
+        return sorted(document_ids)
 
     def progress(self) -> dict:
         """Where the checklist stands: proven, escalated and open items, and what to do next."""
