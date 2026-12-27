@@ -48,6 +48,7 @@ Artifact-level `purged_by_recorded_privilege_action` means only that this run's 
 
 The command reports document IDs referenced by the selected run's case record (`read_ids`, facts, or privilege flags). It is not a complete inventory of every document in the case source folder or of artifacts stored outside the local workspace.
 Symlink checks are a defensive inventory control against paths already linked when checked; they are not a race-free filesystem sandbox against a concurrent process that can modify the workspace.
+
 ## Recovery boundaries
 
 The report never writes files, restores the original source, regenerates page images, recreates transcripts, reads transcript text, scans analysis-cache contents, or contacts a model provider, AWS, S3, or another remote service.
