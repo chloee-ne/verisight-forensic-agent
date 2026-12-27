@@ -105,6 +105,7 @@ A successful benchmark applies only to the tested build, model version, dataset 
 The detailed execution sequence, proposed minimum sampling design, candidate acceptance criteria, governance controls and reporting requirements are in [INDEPENDENT_VALIDATION_EXECUTION_PLAN.md](INDEPENDENT_VALIDATION_EXECUTION_PLAN.md).
 
 New study assets:
+- [Independent annotation codebook](INDEPENDENT_ANNOTATION_CODEBOOK.md): operational definitions for each evaluation-unit type, blind annotation, uncertainty, restricted exposure, signature provenance and adjudication.
 - [Independent annotation template v2](../benchmark/independent_validation_annotation_template_v2.csv): captures two blind annotators and separate adjudication with a unique evaluation-unit ID.
 - [Study manifest template](../benchmark/independent_validation_manifest_template.json): freezes build, model, dataset governance, pre-registration and results. The commit SHA is intentionally null until a specific release is frozen.
 - `benchmark.evaluate_independent_annotations`: offline CSV structure, adjudication-completeness and inter-annotator-agreement checker. It does not score model outputs or establish that the ground truth is correct.
