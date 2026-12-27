@@ -52,6 +52,71 @@ def _path_has_symlink_component(root: Path, path: Path) -> bool:
     return False
 
 
+def assert_no_active_privilege_flags(root: Path, document_ids: list[str]) -> None:
+    """Fail closed when any local run has an active or untrusted privilege flag."""
+    targets = {value for value in document_ids if isinstance(value, str) and value}
+    if not targets:
+        return
+
+    directory = root / "workspace" / "case_records"
+    if _path_has_symlink_component(root, directory):
+        raise CaseError("case-record directory contains a symbolic link; external processing is blocked")
+    if not directory.exists():
+        return
+    if not directory.is_dir():
+        raise CaseError("case-record path is not a directory; external processing is blocked")
+
+    try:
+        record_paths = sorted(directory.glob("*.json"))
+    except OSError as error:
+        raise CaseError("case records cannot be safely enumerated; external processing is blocked") from error
+
+    for path in record_paths:
+        if _path_has_symlink_component(root, path) or not path.is_file():
+            raise CaseError("a case record path is unsafe; external processing is blocked")
+        try:
+            case = CaseRecord.load_read_only(root, path.stem)
+        except (AuditIntegrityError, OSError, ValueError) as error:
+            raise CaseError(
+                f"case record {path.stem} cannot be verified; external processing is blocked"
+            ) from error
+
+        flags = case.data.get("flags", [])
+        facts = case.data.get("facts", [])
+        read_ids = case.data.get("read_ids", [])
+        if not isinstance(flags, list) or not isinstance(facts, list) or not isinstance(read_ids, list):
+            raise CaseError(
+                f"case record {path.stem} has malformed privilege references; external processing is blocked"
+            )
+
+        matching_flags = [
+            flag for flag in flags
+            if isinstance(flag, dict)
+            and flag.get("kind") == "privileged"
+            and flag.get("document_id") in targets
+        ]
+        referenced = any(
+            isinstance(row, dict) and row.get("document_id") in targets
+            for row in facts
+        ) or any(value in targets for value in read_ids) or bool(matching_flags)
+
+        if case.audit_integrity != "verified":
+            if referenced:
+                raise CaseError(
+                    f"document privilege history in legacy case {path.stem} is unverified; "
+                    "human review is required before processing"
+                )
+            continue
+
+        for flag in matching_flags:
+            if flag.get("review") != "rejected":
+                document_id = flag.get("document_id")
+                raise CaseError(
+                    f"{document_id} is blocked by an active privilege flag in case {path.stem}; "
+                    "complete human privilege review before processing"
+                )
+
+
 class CaseRecord:
     def __init__(self, root: Path, run_id: str) -> None:
         self.root = root
@@ -492,6 +557,7 @@ class CaseRecord:
                 + self.progress()["summary"]
             )
         try:
+            assert_no_active_privilege_flags(self.root, [document_id])
             page = int(page)
             if not claim or not str(claim).strip():
                 raise CaseError("claim must be non-empty")
