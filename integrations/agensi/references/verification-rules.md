@@ -9,6 +9,10 @@ For each citation, confirm:
 3. The referenced page/section exists.
 4. The quotation is present on that page/section and matches the source.
 5. The source is the document actually being cited, not a summary or similarly named file.
+6. For PDFs, the one-based physical PDF page index maps to the page containing the quotation.
+7. The printed page label, if present, is recorded separately from the physical PDF page index.
+8. The quotation has been checked against page-aware extraction or the rendered source page. If not, label the citation **page not verified**.
+9. The extraction method (native text layer, OCR, rendered page, or human transcription) and relevant limitations are disclosed.
 
 A traceable quotation is necessary but not sufficient. It may still fail to support the finding.
 
@@ -42,7 +46,7 @@ A calculation verifies only the arithmetic on supplied inputs. It does not valid
 
 ## 5. Interpret benchmark results narrowly
 
-A deterministic citation-traceability benchmark can test whether a citation points to an existing non-privileged document page and whether a normalized quotation appears there. It does not establish semantic support, source authenticity, completeness, OCR accuracy, signature authenticity, or legal/forensic correctness.
+A deterministic citation-traceability benchmark can test whether a citation points to an existing non-privileged document page and whether a normalized quotation appears there. It does not establish semantic support, source authenticity, completeness, OCR accuracy, signature authenticity, or legal/forensic correctness. A test of page labels or extracted text does not establish that every scanned or complex page was read correctly.
 
 A label-agreement benchmark measures agreement with the supplied reference labels. It does not prove those labels are correct, nor that the underlying claim is true. Synthetic examples are software fixtures, not live-model validation.
 

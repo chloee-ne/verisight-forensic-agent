@@ -31,6 +31,18 @@ The default ZIP output is `dist/verisight-skill.zip`. The builder validates the
 manifest, `name` and `description` metadata, script size, archive contents,
 and ZIP integrity.
 
+## Buyer runtime, tools, and data flow
+
+The Skill is loaded and run in the buyer's connected agent. It uses documents that the buyer supplies to that agent or exposes through a file connection the buyer has authorized.
+
+- The package contains no built-in Agensi tool configuration and does not require an Agensi tool. The intended listing should select no Agensi tools.
+- The only bundled script is a standalone arithmetic helper. It makes no network calls and reads only the command-line values passed to it.
+- The buyer's own agent/model provider processes the Skill content, prompts, and document content under that provider's terms and privacy/retention settings. Tool-free use is not necessarily local-only.
+- If the buyer separately connects an external tool, the agent may send the necessary prompt, file, link, or extracted content to that tool and its underlying model/data provider. The buyer must review that processing path before use.
+- Agensi's published privacy materials describe the platform's Skill-load/usage records and separate handling of Agensi tool requests/results. Do not describe this package as a private workspace or promise that providers do not retain data.
+
+Agensi's seller support identifies Claude, ChatGPT, Claude Code, Cursor, and Codex as buyer agent clients. The Skill is designed for loading through the Agensi connector in those environments, but this repository has not independently verified file reading, page mapping, reference retrieval, and script execution in every client. State this as intended compatibility, not universal testing.
+
 ## Product boundary
 
 The Skill guides an AI agent through document inventory, factual checklists,
@@ -53,7 +65,8 @@ require review by an appropriately qualified human.
 
 Do not submit privileged, confidential, personal, regulated, or commercially
 sensitive material to an external provider without authorization and suitable
-contractual, privacy, and security safeguards.
+contractual, privacy, and security safeguards. Tool-free use is not local-only:
+the buyer's connected model provider may process prompts and document content.
 
 Status: experimental / pre-release. Package tests verify structure and
 arithmetic only; they do not establish independent forensic accuracy or

@@ -1,6 +1,6 @@
 ---
 name: verisight-case-evidence-review
-description: Evidence-first review of legal, financial, compliance, and commercial documents. Use when a user needs a traceable evidence ledger, issue checklist, timeline, contradiction analysis, financial cap-and-claim arithmetic, or a structured investigation memo grounded in source documents. Requires access to the user's documents through the current agent or an explicitly connected file/MCP tool. Does not provide legal advice, authenticate signatures, or make final professional findings.
+description: Evidence-first review of legal, financial, compliance, and commercial documents. Use when a user needs a traceable evidence ledger, issue checklist, timeline, contradiction analysis, financial cap-and-claim arithmetic, or a structured investigation memo grounded in source documents. Requires authorized document access through the buyer's own agent. PDF page citations and scan interpretation depend on that agent's reading capabilities and must be marked unverified when page mapping cannot be confirmed. This Skill does not provide legal advice and does not authenticate signatures or make final professional findings.
 ---
 
 # VeriSight Evidence Review
@@ -9,10 +9,25 @@ description: Evidence-first review of legal, financial, compliance, and commerci
 
 Use this skill to organize and test documentary evidence. The output is an evidence-supported working analysis for a qualified human reviewer, not a legal opinion, audit opinion, expert report, authenticity determination, or substitute for counsel or a forensic accountant.
 
+This Skill does not provide legal advice and does not authenticate signatures.
+
+## Runtime, tools, and data-flow disclosure
+
+This is an instruction package that runs inside the buyer's connected AI agent. It is not a hosted VeriSight application or a remote case-management service.
+
+- **Documents:** The buyer supplies documents to their own agent or makes them available through a file connection they control. This Skill does not itself upload or transmit those files.
+- **Agensi tools:** This package does not require or configure any Agensi tool. The intended Agensi listing should have no Agensi tools selected. The buyer may separately connect tools, but this Skill does not call them automatically.
+- **Included script:** The only script is a standalone financial-arithmetic helper. It runs in the execution environment provided by the buyer's agent, uses the Python standard library, reads only its command-line arguments, and makes no network calls.
+- **AI model/provider:** The buyer's agent processes the Skill instructions, prompts, and any document content supplied to the model. The agent's model provider handles that content under its own terms, privacy policy, retention rules, region, and training settings. The Skill creator does not control those practices. Tool-free use does not mean local-only processing.
+- **Optional external tools:** If the buyer separately enables a file, MCP, or other external tool and the agent calls it, the buyer's agent may send the specific prompt, file, link, extracted text, or other input needed for that call to the tool provider and any underlying model/data provider. Review those providers' terms, data locations, and retention before sending case material.
+- **Agensi platform:** Agensi records connection and skill-use events under its published privacy terms. Agensi states that the Skill content is passed to the buyer's connected agent and its AI provider, while the rest of the conversation remains with that provider. Its separate tool-data rules apply if an Agensi tool is used.
+
+For privileged, confidential, personal, regulated, or commercially sensitive records, use only an agent, model provider, file path, and any optional tool path approved by the buyer's organization. A no-Agensi-tool configuration does not by itself make a cloud agent or model provider local, private, or approved.
+
 Follow these rules throughout:
 
 1. **Evidence before conclusions.** Separate what a source states, what can be inferred, and what remains unknown. Never convert an AI interpretation into a fact.
-2. **Source traceability.** Every material factual statement must point to a document identifier, page (or a precise section/paragraph for non-paginated files), and an exact source quotation or clearly identified structured field.
+2. **Source traceability.** Every material factual statement must point to a document identifier, a verified page or precise section/paragraph, and an exact source quotation or clearly identified structured field. If a PDF page cannot be verified, explicitly label it **page not verified** and give only a confirmed alternative locator.
 3. **No invented access.** Use only documents actually supplied or accessible through tools connected to the current agent and authorized for this task. Discover the actual available tool names and schemas from the MCP/tool inventory. Never invent tool names, tool results, document IDs, page counts, recipients, or file contents.
 4. **Confidentiality first.** Before uploading, forwarding, searching externally, or invoking a third-party tool on case material, confirm the user's authority and the applicable confidentiality, privilege, privacy, and data-processing constraints. Do not send privileged, attorney work-product, personal, financial, or otherwise restricted material to an external service unless the user has explicitly confirmed that this is authorized and permitted. When in doubt, keep analysis local to the approved environment and escalate.
 5. **Human accountability.** Stop and request human input when essential evidence is unavailable, a privilege decision is needed, a signature/reference is uncertain, or a consequential conclusion requires professional judgment.
@@ -49,6 +64,11 @@ Before substantive analysis, load the supporting text files from the Skill packa
 - Identify duplicates, drafts, final versions, post-event records, and records whose provenance is unclear.
 - Screen for attorney-client privilege, attorney work product, settlement communications, personal data, and confidentiality markings. Use an available privilege/confidentiality mechanism where provided. Exclude flagged material from the public-facing evidence ledger and citations unless a qualified reviewer expressly authorizes another treatment.
 - If a PDF or image cannot be read through the available tools, do not infer its contents from its filename or metadata. Request an accessible transcription, page rendering, or approved extraction route.
+- **PDF page citations are conditional, not guaranteed.** Record the one-based PDF page index and, separately, the printed page label visible on the page where available. Do not treat those numbering systems as interchangeable.
+- Verify a quoted passage against a page-specific extraction or the rendered source page when the agent can do so. Record whether text came from a native text layer, OCR, a page image, or a human transcription.
+- Scanned, rotated, faint, handwritten, multi-column, table-heavy, or otherwise complex pages can be misread or mapped to the wrong page. Request page rendering or a human check when needed; do not imply OCR is complete or accurate.
+- If the agent cannot confirm which source page contains a quote, write **page not verified** and identify the section, heading, nearby text, or other location that can actually be supported. Do not invent or estimate a page number.
+- State when a citation relies on agent-generated extraction rather than a visual check against the source PDF. Reliability depends on the buyer's specific agent, model, reader, and scripts; this Skill cannot guarantee exact page citations or scan accuracy.
 
 ### 2. Define the questions to resolve
 
@@ -78,7 +98,9 @@ Prioritize primary contemporaneous records over later summaries, advocacy letter
 Use the available document-reading tools; do not assume a specific vendor's tool names. For each relevant document:
 
 - Read the complete relevant page or section, not just a search snippet.
-- Capture exact quotations with page references; do not silently correct spelling or wording.
+- For PDFs, confirm the page mapping before citing. Record the one-based PDF page index and the printed page label separately when they differ.
+- Capture exact quotations with a verified page reference only when the agent can confirm the source page. Otherwise label the page **not verified** and use a confirmed section or heading as the location.
+- For scanned or complex pages, identify OCR/page-image extraction and request a visual or human check for critical quotations, table values, handwritten content, rotated pages, stamps, or ambiguous layouts.
 - Identify who created the record, who received it, whether it was internal or distributed externally, and whether distribution is actually evidenced.
 - Distinguish a fact recorded at the time from a planned action, forecast, proposal, target, later recollection, or disputed assertion.
 - Record both supporting evidence and contradictory or qualifying evidence.
@@ -90,7 +112,7 @@ Use `templates/evidence-ledger.md`.
 
 - Record one proposition per row.
 - Keep source wording separate from interpretation.
-- Use the exact document ID and page.
+- Use the exact document ID and a verified page reference. If the PDF page mapping cannot be confirmed, use **page not verified** with a confirmed section/heading locator instead of guessing.
 - Record the source date and the event/reporting dates separately.
 - Identify whether the evidence is direct, a party assertion, a summary of another record, or an inference.
 - Use a connected case-management tool to record facts only when available and authorized. If no such tool exists, maintain the ledger in the response or an approved text file; do not pretend that a fact was stored in a case system.
@@ -162,7 +184,7 @@ Cite only ledger entries that can be traced to the source. State limitations and
 
 ## Available tools and MCP discipline
 
-At the beginning of a task, inspect the connected tool inventory and map capabilities to the workflow (document listing/search/read, page rendering or transcription, secure file handling, case/fact recording, financial calculation, evidence request, and human review). Use the exact tool names and required arguments advertised by the active connection. If a required capability is missing, state the limitation and continue with a safe manual alternative where possible.
+At the beginning of a task, inspect the connected tool inventory and map available capabilities to the workflow. The package itself has no built-in or required Agensi tool dependencies. The buyer's agent may expose document listing/search/read, page rendering or transcription, secure file handling, case/fact recording, financial calculation, evidence-request, and human-review capabilities. Use exact tool names and arguments advertised by the active connection; if a capability is missing, state the limitation. If a required capability is missing, state the limitation and continue with a safe manual alternative where possible.
 
 Scripts in this package are standalone helpers. They must not attempt to call MCP tools, obtain credentials, access environment variables, make network requests, or read sibling files from the ZIP. The agent itself uses the connected MCP tools through its normal tool interface.
 
