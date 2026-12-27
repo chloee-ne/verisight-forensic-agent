@@ -61,6 +61,20 @@ def run_verification(ctx, memo: dict) -> dict:
     if not isinstance(raw_findings, list):
         return _failure("Claims verification failed: memo findings must be a list.")
 
+    # Refuse local quote validation too when any referenced document has an active
+    # privilege flag elsewhere in this workspace.
+    case = getattr(ctx, "case", None)
+    document_ids = (
+        case.referenced_document_ids(memo)
+        if case is not None
+        else []
+    )
+    settings.require_external_data_processing_authorized(
+        getattr(ctx, "root", None),
+        purpose="verification",
+        document_ids=document_ids,
+    )
+
     findings = []
     seen_items = set()
     has_proven_findings = False
@@ -238,8 +252,18 @@ def run_verification(ctx, memo: dict) -> dict:
         .replace("&", r"\u0026")
     )
 
+    # Recheck immediately before the external model request in case another run
+    # added a privilege flag while local validation was in progress.
+    case = getattr(ctx, "case", None)
+    document_ids = (
+        case.referenced_document_ids(memo)
+        if case is not None
+        else []
+    )
     settings.require_external_data_processing_authorized(
-        getattr(ctx, "root", None), purpose="verification"
+        getattr(ctx, "root", None),
+        purpose="verification",
+        document_ids=document_ids,
     )
     try:
         response = ctx.client.responses.create(

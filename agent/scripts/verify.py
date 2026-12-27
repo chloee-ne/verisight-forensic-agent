@@ -98,8 +98,15 @@ def main() -> None:
     if not (ROOT / "workspace/runs" / args.run_id / "progress.json").is_file():
         sys.exit(f"no such run: {args.run_id}")
     try:
+        case = CaseRecord.load_if_exists_read_only(ROOT, args.run_id)
+        document_ids = (
+            case.referenced_document_ids()
+            if args.memo and case is not None
+            else []
+        )
+        # This gate runs before local quote verification can read any cited source.
         settings.require_external_data_processing_authorized(
-            ROOT, purpose="verification"
+            ROOT, purpose="verification", document_ids=document_ids
         )
         with contextlib.redirect_stdout(sys.stderr):  # stdout carries only the result
             ctx = context(make_client(), ROOT, args.run_id)

@@ -518,12 +518,17 @@ class AuditJournal:
         "hmac_sha256",
     }
 
-    def __init__(self, root: Path, run_id: str) -> None:
+    def __init__(
+        self, root: Path, run_id: str, create: bool = True, enable_remote: bool = True
+    ) -> None:
         self.directory = Path(root) / "workspace" / "audit"
         self.path = self.directory / f"{run_id}.jsonl"
         self.lock_path = self.directory / f"{run_id}.lock"
         self.hmac_required = _enabled(os.environ.get("AUDIT_LOG_HMAC_REQUIRED", "off"))
-        self.remote_required = _enabled(os.environ.get("AUDIT_REMOTE_REQUIRED", "off"))
+        self.remote_required = (
+            _enabled(os.environ.get("AUDIT_REMOTE_REQUIRED", "off"))
+            if enable_remote else False
+        )
         if self.remote_required and not self.hmac_required:
             raise AuditIntegrityError(
                 "AUDIT_REMOTE_REQUIRED is on; AUDIT_LOG_HMAC_REQUIRED must also be on"
@@ -544,11 +549,12 @@ class AuditJournal:
             if self.remote_required
             else None
         )
-        self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-        try:
-            os.chmod(self.directory, 0o700)
-        except OSError:
-            pass
+        if create:
+            self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            try:
+                os.chmod(self.directory, 0o700)
+            except OSError:
+                pass
 
     @contextmanager
     def _locked(self) -> Iterator[None]:
@@ -686,6 +692,14 @@ class AuditJournal:
             entries.append(record)
             previous_hash = expected_hash
         return entries
+
+    def verify_read_only(self) -> list[dict[str, Any]]:
+        """Verify the local chain without creating a lock file or contacting a remote sink."""
+        if self.remote_sink is not None:
+            raise AuditIntegrityError(
+                "read-only audit verification refuses remote backends"
+            )
+        return self._read_unlocked()
 
     def verify(self) -> list[dict[str, Any]]:
         """Return verified entries or raise AuditIntegrityError."""

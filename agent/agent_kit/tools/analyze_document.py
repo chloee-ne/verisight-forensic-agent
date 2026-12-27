@@ -120,8 +120,27 @@ def _analyze_one(client: OpenAI, root: Path, document_id: str, request: str) -> 
         f"analysis-prompt-{PROMPT_VERSION}|{document['sha256']}|{request}".encode()
     ).hexdigest()[:24]
     cached = document_text.cache(root) / "analysis" / f"{key}.json"
-    if cached.is_file():
-        return json.loads(cached.read_text())
+    cached_result = document_text.read_cache_json(root, cached)
+    if cached_result is not None:
+        cached_sha = cached_result.get("source_document_sha256")
+        if cached_sha == document["sha256"]:
+            if cached_result.get("document_id") != document_id:
+                raise DocumentError("analysis cache document binding does not match its cache key")
+            cached_evidence = cached_result.get("evidence")
+            if not isinstance(cached_evidence, list):
+                raise DocumentError("analysis cache evidence payload is invalid")
+            for item in cached_evidence:
+                if not isinstance(item, dict) or item.get("document_id") != document_id:
+                    raise DocumentError("analysis cache contains an invalid document binding")
+                page = item.get("page")
+                quote = item.get("quote")
+                if isinstance(page, bool) or not isinstance(page, int) or not isinstance(quote, str):
+                    raise DocumentError("analysis cache contains an invalid page or quotation")
+                page_source = document_text.page_text(root, document_id, page) or ""
+                item["verified"] = document_text.quote_on_page(quote, page_source)
+            return cached_result
+        if cached_sha is not None:
+            raise DocumentError("analysis cache source hash does not match the current document")
     pages_text = "\n\n".join(f"[page {p['page']}]\n{p['text']}" for p in text["pages"])
     document_payload = json.dumps(
         {
@@ -177,8 +196,9 @@ def _analyze_one(client: OpenAI, root: Path, document_id: str, request: str) -> 
         )
     result = {
         "document_id": document_id,
+        "source_document_sha256": document["sha256"],
         "evidence": evidence,
         "note": str(parsed.get("note", "")),
     }
-    cached.write_text(json.dumps(result, indent=1))
+    document_text.write_cache_json(root, cached, result)
     return result

@@ -47,6 +47,18 @@ def require_external_data_processing_authorized(
             "processing approvals; then set EXTERNAL_DATA_PROCESSING_AUTHORIZED=on only "
             "if disclosure to the configured external model provider is permitted."
         )
+    if document_ids:
+        if root is None:
+            raise PermissionError(
+                "A project root is required to check workspace-wide privilege flags before processing."
+            )
+        from .case_record import CaseError, assert_no_active_privilege_flags
+
+        try:
+            assert_no_active_privilege_flags(Path(root), document_ids)
+        except CaseError as error:
+            raise PermissionError(str(error)) from error
+
     if case_approval_required():
         if root is None:
             raise PermissionError(
