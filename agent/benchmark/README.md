@@ -159,7 +159,7 @@ consistent pair of distinct annotators per CSV, a 64-character source-document
 SHA-256, and valid page numbers. It also requires the applicable fields for
 each unit type: for example, critical values for `critical_field`, quotations
 for `citation`, claim-support labels for `claim_support`, and separate
-signature-reference provenance and signer-attribution status for `signature`.
+signature-reference provenance, signer-attribution status, and a limited visual-comparison category for `signature`.
 Page inventory, legibility, exculpatory presence and restricted exposure fields
 accept `yes`, `no`, `true`, `false`, `1`, `0` or `unknown`. Use
 `unknown` when the available evidence cannot establish a yes/no answer; never
@@ -168,8 +168,8 @@ code unresolved evidence as `no`. Claim-support reference labels are exactly
 reserved for a system prediction.
 Allowed unit types are `page_inventory`, `transcription`, `critical_field`,
 `citation`, `claim_support`, `contradiction`, `privilege`, `financial`,
-`signature`, and `other`. Use a separate CSV for each annotator pair so
-Cohen's kappa is not pooled across different pairs. When two annotators disagree or only one supplies a value, a distinct
+`signature`, `exculpatory`, and `other`. Use a separate CSV for each annotator pair so
+Cohen's kappa is not pooled across different pairs. The `signature` type requires provenance, signer-attribution, and visual-comparison fields; the visual categories are `similar`, `different`, `inconclusive`, and `not_assessed`, and none establishes authenticity or identity. Privilege and signature categories are validated against the codebook's controlled labels. When two annotators disagree or only one supplies a value, a distinct
 adjudicator, a rationale, and the corresponding adjudicated field are required.
 It reports exact agreement for each populated annotation field and unweighted
 Cohen's kappa for categorical fields when computable. Text, quotations and
