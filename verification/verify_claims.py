@@ -63,6 +63,7 @@ def run_verification(ctx, memo: dict) -> dict:
 
     findings = []
     seen_items = set()
+    has_proven_findings = False
     for index, finding in enumerate(raw_findings):
         label = f"memo finding {index + 1}"
         if not isinstance(finding, dict):
@@ -85,6 +86,25 @@ def run_verification(ctx, memo: dict) -> dict:
             )
         seen_items.add(item)
 
+        if status != "proven":
+            summary = finding.get("summary", "")
+            if not isinstance(summary, str) or not summary.strip():
+                return _failure(
+                    f"Claims verification failed: summary for {label} must be a non-empty string."
+                )
+            findings.append({
+                "item": item,
+                "status": status,
+                "claim_type": finding.get("claim_type"),
+                "claim": summary,
+                "reasoning": finding.get("reasoning", ""),
+                "citations": [],
+                "counterevidence": finding.get("counterevidence", []),
+                "counterevidence_assessment": finding.get("counterevidence_assessment", ""),
+            })
+            continue
+
+        has_proven_findings = True
         citations = finding.get("citations")
         if not isinstance(citations, list):
             return _failure(
@@ -193,7 +213,7 @@ def run_verification(ctx, memo: dict) -> dict:
             }
         )
 
-    if not findings:
+    if not has_proven_findings:
         return {"passed": True, "skipped": True, "feedback": []}
 
     quality_review = memo.get("quality_review")
