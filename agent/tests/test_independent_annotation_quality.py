@@ -178,11 +178,53 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         row["annotator_2_signature_reference_provenance"] = "known_originating_copy"
         row["annotator_1_signer_attribution_status"] = "not_independently_established"
         row["annotator_2_signer_attribution_status"] = "not_independently_established"
+        row["annotator_1_signature_visual_comparison_result"] = "inconclusive"
+        row["annotator_2_signature_visual_comparison_result"] = "inconclusive"
         result = evaluate_rows([row])
         self.assertEqual(
             1.0,
             result["fields"]["signature_reference_provenance"]["exact_agreement_rate"],
         )
+        self.assertEqual(
+            1.0,
+            result["fields"]["signature_visual_comparison_result"]["exact_agreement_rate"],
+        )
+
+    def test_exculpatory_units_require_and_validate_presence(self) -> None:
+        row = make_row()
+        row["evaluation_unit_type"] = "exculpatory"
+        row["annotator_1_exculpatory_present"] = "yes"
+        row["annotator_2_exculpatory_present"] = "unknown"
+        row["adjudicator_id"] = "reviewer-C"
+        row["adjudication_rationale"] = "The source text is ambiguous on materiality."
+        row["adjudicated_exculpatory_present"] = "unknown"
+        result = evaluate_rows([row])
+        self.assertEqual(
+            0.0,
+            result["fields"]["exculpatory_present"]["exact_agreement_rate"],
+        )
+        self.assertEqual(1, result["rows_requiring_adjudication"])
+
+    def test_invalid_privilege_and_signature_categories_are_rejected(self) -> None:
+        row = make_row()
+        row["evaluation_unit_type"] = "privilege"
+        row["annotator_1_privilege_status"] = "maybe"
+        row["annotator_2_privilege_status"] = "unknown"
+        row["annotator_1_restricted_exposure"] = "no"
+        row["annotator_2_restricted_exposure"] = "no"
+        with self.assertRaisesRegex(ValueError, "invalid privilege_status label"):
+            evaluate_rows([row])
+
+        row = make_row()
+        row["evaluation_unit_type"] = "signature"
+        row["annotator_1_signature_reference_provenance"] = "known_originating_copy"
+        row["annotator_2_signature_reference_provenance"] = "known_originating_copy"
+        row["annotator_1_signer_attribution_status"] = "not_independently_established"
+        row["annotator_2_signer_attribution_status"] = "not_independently_established"
+        row["annotator_1_signature_visual_comparison_result"] = "authentic"
+        row["annotator_2_signature_visual_comparison_result"] = "inconclusive"
+        with self.assertRaisesRegex(ValueError, "invalid signature_visual_comparison_result"):
+            evaluate_rows([row])
 
     def test_boolean_annotation_fields_use_controlled_values(self) -> None:
         row = make_row()
@@ -276,6 +318,10 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         self.assertEqual(
             1.0,
             result["fields"]["signer_attribution_status"]["exact_agreement_rate"],
+        )
+        self.assertEqual(
+            1.0,
+            result["fields"]["signature_visual_comparison_result"]["exact_agreement_rate"],
         )
 
     def test_csv_reader_rejects_duplicate_header_names(self) -> None:
