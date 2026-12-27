@@ -482,6 +482,9 @@ class KitTest(unittest.TestCase):
             "verified_manifest_and_pages",
             result["documents"][0]["rendered_pages"]["status"],
         )
+        self.assertIsNone(
+            result["documents"][0]["analysis_cache"]["purge_trigger_document_id"]
+        )
 
     def test_evidence_retention_report_attributes_privilege_purge_without_restoring(self) -> None:
         from agent_kit.evidence_retention import build_retention_report
@@ -509,6 +512,7 @@ class KitTest(unittest.TestCase):
         self.assertEqual("global_purge_recorded", item["analysis_cache"]["status"])
         self.assertEqual("shared_analysis_cache_directory", item["analysis_cache"]["scope"])
         self.assertFalse(item["analysis_cache"]["attributed_to_this_document"])
+        self.assertEqual("DOC-REPORT", item["analysis_cache"]["purge_trigger_document_id"])
         self.assertTrue(any("blocked" in message for message in item["recovery_guidance"]))
         self.assertFalse(result["recovery_performed"])
         self.assertEqual("complete", flag["local_cache_purge"]["status"])
