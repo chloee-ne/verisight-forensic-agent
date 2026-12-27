@@ -45,8 +45,10 @@ class CaseRecord:
             self.data: dict[str, Any] = json.loads(self.path.read_text(encoding="utf-8"))
             if self.audit_journal.path.exists():
                 self._verify_embedded_audit()
+                self.audit_integrity = "verified"
             else:
                 self._migrate_legacy_audit()
+                self.audit_integrity = "legacy_unanchored"
         else:
             if self.audit_journal.path.exists():
                 raise AuditIntegrityError(
@@ -70,6 +72,43 @@ class CaseRecord:
                 "audit": [],
             }
             self._save("created", "runtime", {})
+            self.audit_integrity = "verified"
+
+    @classmethod
+    def load_read_only(cls, root: Path, run_id: str) -> "CaseRecord":
+        """Load and verify a case without migration, lock-file creation, or remote access."""
+        if (
+            not isinstance(run_id, str)
+            or not run_id
+            or Path(run_id).name != run_id
+            or run_id in {".", ".."}
+        ):
+            raise AuditIntegrityError("case run ID is invalid")
+        path = root / "workspace" / "case_records" / f"{run_id}.json"
+        if path.is_symlink() or not path.is_file():
+            raise AuditIntegrityError("case record is missing or not a regular file")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise AuditIntegrityError("case record is unreadable or invalid") from error
+        if not isinstance(data, dict):
+            raise AuditIntegrityError("case record must be a JSON object")
+
+        instance = cls.__new__(cls)
+        instance.root = root
+        instance.path = path
+        instance.audit_journal = AuditJournal(
+            root, run_id, create=False, enable_remote=False
+        )
+        instance.data = data
+        if instance.audit_journal.directory.is_symlink():
+            raise AuditIntegrityError("audit directory must not be a symbolic link")
+        if instance.audit_journal.path.exists() or instance.audit_journal.path.is_symlink():
+            instance._verify_embedded_audit(read_only=True)
+            instance.audit_integrity = "verified"
+        else:
+            instance.audit_integrity = "legacy_unanchored"
+        return instance
 
     # ---- persistence and audit integrity ----
     def _case_state_hash(self) -> str:
@@ -106,8 +145,11 @@ class CaseRecord:
                 f"case record save failed: {type(error).__name__}"
             ) from error
 
-    def _verify_embedded_audit(self) -> None:
-        entries = self.audit_journal.verify()
+    def _verify_embedded_audit(self, read_only: bool = False) -> None:
+        entries = (
+            self.audit_journal.verify_read_only()
+            if read_only else self.audit_journal.verify()
+        )
         audit = self.data.get("audit")
         if not isinstance(audit, list) or len(audit) != len(entries):
             raise AuditIntegrityError(
