@@ -12,7 +12,7 @@ from pathlib import Path
 
 import openai
 from agent_kit import settings, tools
-from agent_kit.case_record import CaseRecord
+from agent_kit.case_record import AuditIntegrityError, CaseError, CaseRecord
 from agent_kit.progress import load_progress, new_run, resume, save_progress
 from openai import OpenAI
 
@@ -41,11 +41,21 @@ def drive(
     while status == "running":
         # Revalidate every document retained by this run before replaying its full
         # conversation. Another run may have added a privilege flag since this run read it.
-        case = CaseRecord.load_if_exists_read_only(root, run_id)
-        document_ids = case.referenced_document_ids() if case is not None else []
-        settings.require_external_data_processing_authorized(
-            root, purpose="investigation", document_ids=document_ids
-        )
+        try:
+            case = CaseRecord.load_if_exists_read_only(root, run_id)
+            document_ids = case.referenced_document_ids() if case is not None else []
+            settings.require_external_data_processing_authorized(
+                root, purpose="investigation", document_ids=document_ids
+            )
+        except (PermissionError, AuditIntegrityError, CaseError) as error:
+            note = f"External processing is blocked pending privilege/audit review: {error}"
+            save_progress(root, run_id, messages, status="paused", error=note)
+            return {
+                "run_id": run_id,
+                "status": "paused",
+                "turn": turn,
+                "note": note,
+            }
         turn += 1
         if turn == last_turn:
             messages.append(
@@ -96,11 +106,8 @@ def resume_run(*, root: Path, run_id: str, client: OpenAI, turns: int = 15) -> d
     step = resume(root, run_id)
     if step["message"] is None:
         return {"run_id": run_id, "status": step["status"], "note": step["note"]}
-    case = CaseRecord.load_if_exists_read_only(root, run_id)
-    document_ids = case.referenced_document_ids() if case is not None else []
-    settings.require_external_data_processing_authorized(
-        root, purpose="resume", document_ids=document_ids
-    )
+    # The drive loop rechecks the complete run history immediately before any
+    # external turn. Loading progress here is local-only and does not disclose content.
     progress = load_progress(root, run_id)
     messages = progress["messages"] + [user(step["message"])]
     return drive(
