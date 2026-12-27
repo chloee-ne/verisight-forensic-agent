@@ -59,6 +59,41 @@ class ExternalProcessingAuthorizationTests(unittest.TestCase):
                         document_ids=["DOC-PRIVILEGED"],
                     )
 
+    def test_case_record_scan_permission_error_fails_closed(self) -> None:
+        from agent_kit.case_record import CaseRecord
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case = CaseRecord(root, "synthetic-scan-error-run")
+            case.data["flags"].append({
+                "kind": "privileged",
+                "document_id": "DOC-PRIVILEGED",
+                "review": "pending",
+            })
+            case._save("synthetic_privilege_flag", "test", {})
+
+            with patch.dict(
+                os.environ,
+                {
+                    "EXTERNAL_DATA_PROCESSING_AUTHORIZED": "on",
+                    "CASE_APPROVAL_REQUIRED": "off",
+                },
+                clear=False,
+            ):
+                # The registry exists, but the operating system refuses to enumerate it.
+                with patch(
+                    "agent_kit.case_record.os.scandir",
+                    side_effect=PermissionError("synthetic permission denial"),
+                ):
+                    with self.assertRaisesRegex(
+                        PermissionError, "case records cannot be safely enumerated"
+                    ):
+                        settings.require_external_data_processing_authorized(
+                            root,
+                            purpose="document_analysis",
+                            document_ids=["DOC-PRIVILEGED"],
+                        )
+
     def test_verification_defaults_on_and_can_be_explicitly_disabled(self) -> None:
         with patch.dict(os.environ, {}, clear=False):
             os.environ.pop("VERIFICATION", None)
