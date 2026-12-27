@@ -9,7 +9,7 @@ Verification is enabled for runs with `VERIFICATION=on` in `.env`. The checks li
 | `set_checklist` | `verification/verify_checklist.py` | Compares the agent checklist with the case's facilitator-only ground truth. Muse Spark assesses coverage; code calculates the score. | Returns feedback without exposing the ground-truth checklist. After the configured retry limit, the draft may be accepted with the score retained for human review. |
 | `request_evidence` | `verification/verify_evidence_request.py` | Checks that the request concerns an unresolved checklist item and that all visible, non-confidential documents have been reviewed. | Refuses the request with the reason. |
 | `submit_memo` | `verification/verify_memo.py` | Checks that every checklist item has a finding; proven findings cite recorded facts; citations match the recorded document, page, and quote; confidential documents are not cited; signature-dependent findings have a consistent visual screening result and a human-confirmed reference provenance record; and no evidence request remains open. | Refuses the memo with the identified problems. |
-| `submit_memo` | `verification/verify_claims.py` | Uses a model check to assess whether each finding is supported by its cited quotations. | Refuses unsupported claims. |
+| `submit_memo` | `verification/verify_claims.py` | Before using the model, requires every `proven` finding to have a non-empty summary and 1–3 fully located citations (`document_id`, positive integer `page`, non-empty `quote`). The model then assesses whether each claim is supported by those exact source citations. | Refuses malformed or unsupported claims; malformed model output and API failure fail closed. |
 | After repeated memo refusals | `agent_kit/tools/submit_memo.py` | Escalates a repeatedly refused memo when one affected checklist item can be identified unambiguously. | Escalates to a human; otherwise returns the unresolved refusal rather than guessing. |
 | After checks pass | `agent_kit/tools/submit_memo.py` | Files the memo as awaiting attorney sign-off. | The memo is not automatically approved. A human reviewer must approve or reject it. |
 
@@ -81,3 +81,8 @@ These are offline automated tests using the repository's fake model. They do not
 ## Reviewing completed work
 
 `./helper verify RUN_ID --memo` and `./helper verify RUN_ID --checklist` run checks on a completed run without changing that run. `./helper branch RUN_ID` starts a new run from the prior checklist with verification enabled.
+
+
+## Structural verification guarantees
+
+The memo rules are deterministic for source linkage and required memo structure. The model-based claims check is supplemental: it receives the finding summary and each citation's document ID, page number and exact quotation. It does not replace source extraction, exact quote matching, privileged-document screening, human review or independent validation. A missing citation is never treated as a successful claims check.
