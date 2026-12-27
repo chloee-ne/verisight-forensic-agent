@@ -42,7 +42,7 @@ Reviewers should label:
 - Page inventory and whether every page is present and legible.
 - Exact text for sampled passages and critical fields (dates, amounts, names, IDs, table values).
 - Source document, page number, and exact quotation for each evidence item.
-- Claim-support class: supported, partially_supported, unsupported, contradicted, or insufficient_evidence.
+- Claim-support reference class: `supports`, `contradicts`, or `insufficient_evidence`, using the same labels as the benchmark evaluator. `abstain` is a possible system prediction, not a human ground-truth label. Do not use `supported`, `partially_supported`, `unsupported`, or `contradicted` as alternate spellings; record nuance in the rationale/notes and pre-register any future extension.
 - Material contradictory and exculpatory facts.
 - Whether a finding is materially overstated, omits a qualification, or attributes a statement to the wrong speaker.
 - Privilege/restriction status and whether any restricted item is exposed to analysis, citation, memo, or export.
