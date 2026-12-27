@@ -9,6 +9,7 @@ it through ./helper review (answer a request, approve or reject the memo).
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -235,6 +236,261 @@ class CaseRecord:
                 }
             )
         return status
+
+
+    def verify_evidence_provenance(self) -> dict[str, Any]:
+        """Recheck each fact against its current source, transcript, quote, and audit event.
+
+        This is an offline consistency check. It does not authenticate the source,
+        independently validate a model transcription, or replace the audit verifier.
+        """
+        self._verify_embedded_audit()
+        facts = self.data.get("facts", [])
+        if not isinstance(facts, list):
+            raise AuditIntegrityError("case facts collection is malformed")
+
+        audit_events: dict[str, list[dict[str, Any]]] = {}
+        for row in self.data.get("audit", []):
+            if not isinstance(row, dict) or row.get("action") != "fact_recorded":
+                continue
+            detail = row.get("detail")
+            if isinstance(detail, dict) and isinstance(detail.get("fact"), str):
+                audit_events.setdefault(detail["fact"], []).append(detail)
+
+        results: list[dict[str, Any]] = []
+        verified_count = 0
+        legacy_count = 0
+        failed_count = 0
+        inbox = self.root / "workspace" / "inbox"
+        allowed_hash = re.compile(r"^[0-9a-f]{64}$")
+        allowed_prompt_version = re.compile(r"^[0-9]{1,8}$")
+
+        for index, fact in enumerate(facts, start=1):
+            if not isinstance(fact, dict):
+                raise AuditIntegrityError(f"case fact {index} is malformed")
+            fact_id = str(fact.get("id") or f"unknown-{index}")
+            provenance_fields = (
+                "source_filename",
+                "source_modality",
+                "source_document_sha256",
+                "transcript_sha256",
+                "transcription_prompt_version",
+                "transcription_source",
+            )
+            if not all(field in fact for field in provenance_fields):
+                legacy_count += 1
+                results.append({
+                    "fact_id": fact_id,
+                    "status": "legacy_unbound",
+                    "issues": [],
+                    "warnings": [
+                        "This fact predates source-bound provenance; its original source version cannot be inferred safely."
+                    ],
+                })
+                continue
+
+            issues: list[str] = []
+            warnings: list[str] = []
+            document_id = fact.get("document_id")
+            filename = fact.get("source_filename")
+            modality = fact.get("source_modality")
+            source_hash = fact.get("source_document_sha256")
+            transcript_hash = fact.get("transcript_sha256")
+            prompt_version = fact.get("transcription_prompt_version")
+            transcription_source = fact.get("transcription_source")
+            page = fact.get("page")
+            source_path: Path | None = None
+
+            if not isinstance(document_id, str) or not document_id:
+                issues.append("invalid_document_id")
+            if (
+                not isinstance(filename, str)
+                or not filename
+                or Path(filename).name != filename
+                or filename in {".", ".."}
+            ):
+                issues.append("unsafe_source_filename")
+            else:
+                source_path = inbox / filename
+                if source_path.is_symlink() or not source_path.is_file():
+                    issues.append("source_missing_or_not_regular")
+                    source_path = None
+                elif source_path.resolve().parent != inbox.resolve():
+                    issues.append("source_path_outside_inbox")
+                    source_path = None
+                elif isinstance(document_id, str) and source_path.stem != document_id:
+                    issues.append("source_document_id_mismatch")
+
+            if not isinstance(modality, str) or (
+                source_path is not None
+                and document_text.DOCUMENT_TYPES.get(source_path.suffix.lower()) != modality
+            ):
+                issues.append("source_modality_mismatch")
+
+            source_hash_valid = isinstance(source_hash, str) and allowed_hash.fullmatch(source_hash) is not None
+            if not source_hash_valid:
+                issues.append("invalid_source_document_sha256")
+            elif source_path is not None:
+                try:
+                    if document_text._sha256_file(source_path) != source_hash:
+                        issues.append("source_hash_mismatch")
+                except OSError:
+                    issues.append("source_unreadable")
+
+            transcript_hash_valid = isinstance(transcript_hash, str) and allowed_hash.fullmatch(transcript_hash) is not None
+            if not transcript_hash_valid:
+                issues.append("invalid_transcript_sha256")
+            if not isinstance(prompt_version, str) or allowed_prompt_version.fullmatch(prompt_version) is None:
+                issues.append("invalid_transcription_prompt_version")
+            if transcription_source not in {"files_api", "rendered_pages"}:
+                issues.append("invalid_transcription_source")
+            if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+                issues.append("invalid_fact_page")
+
+            transcript_record: dict[str, Any] | None = None
+            if source_hash_valid and isinstance(prompt_version, str) and allowed_prompt_version.fullmatch(prompt_version):
+                transcript_path = (
+                    self.root
+                    / "workspace"
+                    / "cache"
+                    / "text"
+                    / f"v{prompt_version}-{source_hash}.json"
+                )
+                if transcript_path.is_symlink() or not transcript_path.is_file():
+                    issues.append("transcript_missing_or_not_regular")
+                else:
+                    try:
+                        transcript_raw = transcript_path.read_bytes()
+                        if transcript_hash_valid and hashlib.sha256(transcript_raw).hexdigest() != transcript_hash:
+                            issues.append("transcript_hash_mismatch")
+                        parsed = json.loads(transcript_raw.decode("utf-8"))
+                        if not isinstance(parsed, dict):
+                            issues.append("transcript_not_object")
+                        else:
+                            transcript_record = parsed
+                    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                        issues.append("transcript_unreadable_or_invalid")
+
+            if transcript_record is not None:
+                if (
+                    transcript_record.get("document_id") != document_id
+                    or transcript_record.get("sha256") != source_hash
+                ):
+                    issues.append("transcript_source_identity_mismatch")
+                if transcript_record.get("source") != transcription_source:
+                    issues.append("transcript_source_type_mismatch")
+                provider_file_id = transcript_record.get("file_id")
+                if transcription_source == "files_api" and (
+                    not isinstance(provider_file_id, str) or not provider_file_id.strip()
+                ):
+                    issues.append("transcript_provider_file_id_missing")
+                if transcription_source == "rendered_pages" and provider_file_id is not None:
+                    issues.append("transcript_provider_file_id_unexpected")
+
+                pages = transcript_record.get("pages")
+                if not isinstance(pages, list):
+                    issues.append("transcript_pages_invalid")
+                else:
+                    page_numbers: list[int] = []
+                    for page_index, entry in enumerate(pages, start=1):
+                        if not isinstance(entry, dict):
+                            issues.append(f"transcript_page_entry_{page_index}_invalid")
+                            continue
+                        page_number = entry.get("page")
+                        if isinstance(page_number, bool) or not isinstance(page_number, int):
+                            issues.append(f"transcript_page_number_{page_index}_invalid")
+                            continue
+                        if not isinstance(entry.get("text"), str):
+                            issues.append(f"transcript_page_text_{page_number}_invalid")
+                        page_numbers.append(page_number)
+                    if page_numbers != list(range(1, len(pages) + 1)):
+                        issues.append("transcript_pages_not_contiguous_and_ordered")
+                    elif isinstance(page, int) and not isinstance(page, bool):
+                        page_entry = next(
+                            (entry for entry in pages if isinstance(entry, dict) and entry.get("page") == page),
+                            None,
+                        )
+                        if page_entry is None:
+                            issues.append("fact_page_missing_from_transcript")
+                        elif isinstance(fact.get("quote"), str) and not document_text.quote_on_page(
+                            fact["quote"], page_entry.get("text", "")
+                        ):
+                            issues.append("fact_quote_not_found_on_transcript_page")
+                    if source_path is not None and not any(
+                        issue in issues for issue in ("source_hash_mismatch", "source_unreadable")
+                    ):
+                        total_pages, page_count_verified = document_text.page_count_info(source_path)
+                        if page_count_verified and page_numbers != list(range(1, total_pages + 1)):
+                            issues.append("transcript_coverage_does_not_match_source_page_count")
+                        elif not page_count_verified:
+                            warnings.append("Current source page count cannot be independently confirmed.")
+
+            page_image_hash = fact.get("source_page_image_sha256")
+            if page_image_hash is not None:
+                if not isinstance(page_image_hash, str) or allowed_hash.fullmatch(page_image_hash) is None:
+                    issues.append("invalid_source_page_image_sha256")
+                elif not isinstance(document_id, str) or isinstance(page, bool) or not isinstance(page, int) or page < 1:
+                    issues.append("source_page_image_locator_invalid")
+                else:
+                    page_image_path = self.root / "workspace" / "inbox" / "pages" / f"{document_id}-p{page}.png"
+                    if page_image_path.is_symlink() or not page_image_path.is_file():
+                        issues.append("source_page_image_missing_or_not_regular")
+                    else:
+                        try:
+                            if document_text._sha256_file(page_image_path) != page_image_hash:
+                                issues.append("source_page_image_hash_mismatch")
+                        except OSError:
+                            issues.append("source_page_image_unreadable")
+
+            matching_events = audit_events.get(fact_id, [])
+            if len(matching_events) != 1:
+                issues.append("fact_recorded_audit_event_missing_or_duplicated")
+            else:
+                detail = matching_events[0]
+                expected_audit_fields = {
+                    "source_document_sha256": source_hash,
+                    "source_page_image_sha256": page_image_hash,
+                    "transcript_sha256": transcript_hash,
+                    "transcription_prompt_version": prompt_version,
+                    "transcription_source": transcription_source,
+                    "page": page,
+                    "document_id": document_id,
+                }
+                if any(detail.get(key) != value for key, value in expected_audit_fields.items()):
+                    issues.append("fact_recorded_audit_provenance_mismatch")
+
+            status = "verified" if not issues else "failed"
+            if issues:
+                failed_count += 1
+            else:
+                verified_count += 1
+            results.append({
+                "fact_id": fact_id,
+                "status": status,
+                "issues": issues,
+                "warnings": warnings,
+            })
+
+        if failed_count:
+            overall = "failed"
+        elif legacy_count:
+            overall = "partial"
+        else:
+            overall = "verified"
+        return {
+            "run_id": self.data.get("run_id"),
+            "status": overall,
+            "facts_total": len(facts),
+            "facts_verified": verified_count,
+            "facts_failed": failed_count,
+            "legacy_facts_unbound": legacy_count,
+            "facts": results,
+            "scope": (
+                "Offline consistency checks for source files, cached transcription artifacts, "
+                "page-level quote matches, optional rendered-page hashes, and recorded audit metadata. "
+                "This does not prove source authenticity or transcription accuracy."
+            ),
+        }
 
     def _item(self, item: str) -> dict:
         if not self.data["checklist"]:
