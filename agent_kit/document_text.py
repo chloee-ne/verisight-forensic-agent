@@ -291,21 +291,124 @@ def purge_local_document_caches(root: Path, document: dict) -> dict:
     }
 
 
+def _load_cached_text(root: Path, document: dict) -> tuple[dict, bytes] | None:
+    """Load a transcription only when its identity and full page sequence match the source."""
+    path = (
+        cache(root)
+        / "text"
+        / f"v{TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+    )
+    if not path.is_file():
+        return None
+    try:
+        raw = path.read_bytes()
+        record = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise DocumentError("cached transcription is unreadable or invalid") from error
+
+    if not isinstance(record, dict):
+        raise DocumentError("cached transcription must be a JSON object")
+    if (
+        record.get("document_id") != document["id"]
+        or record.get("sha256") != document["sha256"]
+    ):
+        raise DocumentError(
+            "cached transcription identity or source SHA-256 does not match the current document"
+        )
+    source = record.get("source")
+    if source not in {"files_api", "rendered_pages"}:
+        raise DocumentError("cached transcription has an invalid extraction source")
+    file_id = record.get("file_id")
+    if source == "files_api" and (not isinstance(file_id, str) or not file_id.strip()):
+        raise DocumentError("Files API transcription has no provider file ID")
+    if source == "rendered_pages" and file_id is not None:
+        raise DocumentError("rendered-page transcription must not contain a provider file ID")
+
+    pages = record.get("pages")
+    if not isinstance(pages, list):
+        raise DocumentError("cached transcription pages must be a list")
+    expected_pages = list(range(1, int(document["pages"]) + 1))
+    actual_pages: list[int] = []
+    for index, entry in enumerate(pages, start=1):
+        if not isinstance(entry, dict):
+            raise DocumentError(f"cached transcription page entry {index} is malformed")
+        page_number = entry.get("page")
+        if isinstance(page_number, bool) or not isinstance(page_number, int):
+            raise DocumentError(f"cached transcription page entry {index} has an invalid page number")
+        if not isinstance(entry.get("text"), str):
+            raise DocumentError(f"cached transcription page {page_number} has non-text content")
+        actual_pages.append(page_number)
+    if actual_pages != expected_pages:
+        raise DocumentError(
+            "cached transcription does not contain the complete ordered page sequence "
+            "for the current source document"
+        )
+    return record, raw
+
+
 def cached_text(root: Path, document_id: str) -> dict | None:
-    """The saved transcription for a document, or None if not extracted yet."""
+    """The validated saved transcription for a document, or None if not extracted yet."""
     document = get_document(root, document_id)
-    path = cache(root) / "text" / f"v{TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
-    return json.loads(path.read_text()) if path.is_file() else None
+    loaded = _load_cached_text(root, document)
+    return loaded[0] if loaded is not None else None
+
+
+def page_evidence(root: Path, document_id: str, page: int) -> dict | None:
+    """Return a validated page transcript and source-bound hashes for one evidence unit.
+
+    The transcript hash identifies the exact cached artifact. A rendered-page hash is
+    included only when a complete source-bound PDF render manifest is still valid.
+    """
+    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+        raise DocumentError("page must be a positive integer")
+    document = get_document(root, document_id)
+    loaded = _load_cached_text(root, document)
+    if loaded is None:
+        return None
+    record, raw = loaded
+    page_entry = next(
+        (entry for entry in record["pages"] if entry["page"] == page),
+        None,
+    )
+    if page_entry is None:
+        raise DocumentError(
+            f"page {page} is outside the validated page sequence for {document_id}"
+        )
+
+    source_path = root / "workspace/inbox" / document["file"]
+    if _sha256_file(source_path) != document["sha256"]:
+        raise DocumentError(
+            f"source document {document_id} changed during evidence verification; "
+            "reanalyze it before recording a fact"
+        )
+
+    rendered_page_sha256 = None
+    if document["modality"] == "pdf":
+        manifest = _verified_render_manifest(source_path)
+        if manifest is not None:
+            rendered_page_sha256 = manifest["pages"][page - 1]["sha256"]
+
+    # Recheck after manifest/page-image validation to narrow the source-file TOCTOU window.
+    if _sha256_file(source_path) != document["sha256"]:
+        raise DocumentError(
+            f"source document {document_id} changed while evidence was being verified; "
+            "reanalyze it before recording a fact"
+        )
+
+    return {
+        "document": document,
+        "text": page_entry["text"],
+        "transcript_sha256": hashlib.sha256(raw).hexdigest(),
+        "transcription_prompt_version": TRANSCRIPTION_PROMPT_VERSION,
+        "transcription_source": record["source"],
+        "rendered_page_sha256": rendered_page_sha256,
+    }
 
 
 def page_text(root: Path, document_id: str, page: int) -> str | None:
-    text = cached_text(root, document_id)
-    if text is None:
-        return None
-    for entry in text["pages"]:
-        if entry["page"] == page:
-            return entry["text"]
-    return ""
+    """Return validated transcription text for a page, or None before extraction."""
+    evidence = page_evidence(root, document_id, page)
+    return evidence["text"] if evidence is not None else None
 
 
 def _file_id(client: OpenAI, root: Path, document: dict) -> str:
