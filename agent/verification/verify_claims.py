@@ -204,6 +204,8 @@ def run_verification(ctx, memo: dict) -> dict:
             return _failure(f"Claims verification failed: quality_review is missing '{key}'.")
     findings_payload = {
         "findings": findings,
+        "memo_conclusion": memo.get("conclusion", ""),
+        "memo_gaps": memo.get("gaps", ""),
         "quality_review": quality_review,
     }
 
