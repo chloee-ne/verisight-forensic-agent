@@ -624,6 +624,507 @@ class KitTest(unittest.TestCase):
         self.assertEqual("F2", second["id"])
         self.assertEqual(["F2"], case.data["checklist"]["not_ready"]["facts"])
 
+    def test_case_record_read_only_loader_verifies_without_creating_lock_file(self) -> None:
+        case = self.case()
+        lock_path = case.audit_journal.lock_path
+        lock_path.unlink(missing_ok=True)
+        original_case = case.path.read_bytes()
+
+        loaded = CaseRecord.load_read_only(self.root, self.run_id)
+
+        self.assertEqual("verified", loaded.audit_integrity)
+        self.assertEqual(original_case, case.path.read_bytes())
+        self.assertFalse(lock_path.exists())
+
+    def test_case_record_read_only_loader_rejects_mismatched_run_id(self) -> None:
+        case = self.case()
+        original = case.path.read_text(encoding="utf-8")
+        data = json.loads(original)
+        data["run_id"] = "another-run"
+        case.path.write_text(json.dumps(data), encoding="utf-8")
+        journal_bytes = case.audit_journal.path.read_bytes()
+
+        with self.assertRaisesRegex(
+            case_record.AuditIntegrityError, "run ID does not match"
+        ):
+            CaseRecord.load_read_only(self.root, self.run_id)
+
+        self.assertEqual(journal_bytes, case.audit_journal.path.read_bytes())
+
+    def test_case_record_read_only_loader_does_not_migrate_legacy_case(self) -> None:
+        legacy_root = self.root / "legacy-readonly"
+        case_dir = legacy_root / "workspace" / "case_records"
+        case_dir.mkdir(parents=True)
+        legacy_path = case_dir / "legacy-run.json"
+        legacy_payload = {
+            "run_id": "legacy-run",
+            "facts": [],
+            "flags": [],
+            "read_ids": [],
+            "audit": [],
+        }
+        original = json.dumps(legacy_payload).encode("utf-8")
+        legacy_path.write_bytes(original)
+
+        loaded = CaseRecord.load_read_only(legacy_root, "legacy-run")
+
+        self.assertEqual("legacy_unanchored", loaded.audit_integrity)
+        self.assertEqual(original, legacy_path.read_bytes())
+        self.assertFalse((legacy_root / "workspace" / "audit").exists())
+
+    def test_workspace_wide_privilege_flag_blocks_new_runs_and_fact_recording(self) -> None:
+        self.read(["DOC-REPORT"])
+        privileged_case = self.case()
+        privileged_case.flag_privileged(
+            "DOC-REPORT", "synthetic workspace-wide privilege test"
+        )
+
+        other_run = new_run(
+            self.root, instructions="i", objective="o", verification=False
+        )
+        other_case = CaseRecord(self.root, other_run)
+        other_case.set_checklist(support.CHECKLIST_ITEMS)
+
+        with self.assertRaisesRegex(
+            CaseError, "active privilege flag"
+        ):
+            case_record.assert_no_active_privilege_flags(
+                self.root, ["DOC-REPORT"]
+            )
+
+        with self.assertRaisesRegex(CaseError, "active privilege flag"):
+            other_case.record_fact(
+                "not_ready",
+                "DOC-REPORT",
+                1,
+                "Synthetic quotation from a privileged document",
+                "must not be recorded",
+            )
+        self.assertEqual([], other_case.data["facts"])
+
+    def test_case_record_read_only_loader_rejects_symlinked_workspace_ancestor(self) -> None:
+        self.case()
+        workspace = self.root / "workspace"
+        relocated = self.root / "workspace-real"
+        workspace.rename(relocated)
+        try:
+            workspace.symlink_to(relocated, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(workspace)
+            self.skipTest(f"directory symlinks are unavailable: {type(error).__name__}")
+        try:
+            with self.assertRaisesRegex(case_record.AuditIntegrityError, "symbolic link"):
+                CaseRecord.load_read_only(self.root, self.run_id)
+        finally:
+            workspace.unlink(missing_ok=True)
+            relocated.rename(workspace)
+
+    def test_evidence_retention_report_rejects_symlinked_cache_ancestor(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        cache_root = self.root / "workspace" / "cache"
+        relocated = self.root / "workspace" / "cache-real"
+        cache_root.rename(relocated)
+        try:
+            cache_root.symlink_to(relocated, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(cache_root)
+            self.skipTest(f"directory symlinks are unavailable: {type(error).__name__}")
+        try:
+            result = build_retention_report(
+                self.root, case.data, audit_integrity=case.audit_integrity
+            )
+            self.assertEqual("unsafe_symlink", result["documents"][0]["transcript_cache"]["status"])
+        finally:
+            cache_root.unlink(missing_ok=True)
+            relocated.rename(cache_root)
+
+    def test_document_inventory_rejects_symlinked_source_documents(self) -> None:
+        inbox = self.root / "workspace" / "inbox"
+        external = self.root / "external-source.pdf"
+        external.write_bytes(b"synthetic external source")
+        linked = inbox / "DOC-LINKED.pdf"
+        try:
+            linked.symlink_to(external)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"file symlinks are unavailable: {type(error).__name__}")
+        with self.assertRaisesRegex(document_text.DocumentError, "symbolic link"):
+            document_text.list_documents(self.root)
+
+    def test_document_cache_rejects_symlinked_cache_directory(self) -> None:
+        cache_path = self.root / "workspace" / "cache"
+        relocated = self.root / "workspace" / "cache-real"
+        document_text.cache(self.root)
+        cache_path.rename(relocated)
+        try:
+            cache_path.symlink_to(relocated, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(cache_path)
+            self.skipTest(f"directory symlinks are unavailable: {type(error).__name__}")
+        try:
+            with self.assertRaisesRegex(document_text.DocumentError, "symbolic link"):
+                document_text.cache(self.root)
+        finally:
+            cache_path.unlink(missing_ok=True)
+            relocated.rename(cache_path)
+
+    def test_transcript_cache_rejects_symlinked_cache_file(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        cache_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        external = self.root / "external-transcript.json"
+        external.write_text(
+            json.dumps({
+                "document_id": "DOC-REPORT",
+                "sha256": document["sha256"],
+                "pages": [{"page": 1, "text": "external"}],
+            }),
+            encoding="utf-8",
+        )
+        cache_path.unlink()
+        try:
+            cache_path.symlink_to(external)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"file symlinks are unavailable: {type(error).__name__}")
+        with self.assertRaisesRegex(document_text.DocumentError, "symbolic link"):
+            document_text.cached_text(self.root, "DOC-REPORT")
+
+    def test_privilege_flag_is_recorded_when_source_path_is_unsafe(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "open defect count",
+        )
+        source = self.root / "workspace" / "inbox" / "DOC-REPORT.pdf"
+        relocated = self.root / "external-original.pdf"
+        source.rename(relocated)
+        try:
+            source.symlink_to(relocated)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(source)
+            self.skipTest(f"file symlinks are unavailable: {type(error).__name__}")
+        try:
+            flag = case.flag_privileged(
+                "DOC-REPORT", "synthetic source-path privilege screening test"
+            )
+            self.assertEqual("failed", flag["local_cache_purge"]["status"])
+            self.assertTrue(case.flagged("DOC-REPORT"))
+            self.assertEqual([], case.data["facts"])
+            self.assertNotIn("DOC-REPORT", case.data["read_ids"])
+        finally:
+            source.unlink(missing_ok=True)
+            relocated.rename(source)
+
+    def test_privilege_flag_is_recorded_when_cache_path_is_unsafe(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "open defect count",
+        )
+        cache_path = self.root / "workspace" / "cache"
+        relocated = self.root / "workspace" / "cache-real"
+        cache_path.rename(relocated)
+        try:
+            cache_path.symlink_to(relocated, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(cache_path)
+            self.skipTest(f"directory symlinks are unavailable: {type(error).__name__}")
+        try:
+            flag = case.flag_privileged(
+                "DOC-REPORT", "synthetic privilege screening test"
+            )
+            self.assertEqual("failed", flag["local_cache_purge"]["status"])
+            self.assertTrue(case.flagged("DOC-REPORT"))
+            self.assertEqual([], case.data["facts"])
+        finally:
+            cache_path.unlink(missing_ok=True)
+            relocated.rename(cache_path)
+
+
+    def test_evidence_retention_report_discloses_local_audit_assurance(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        case = self.case()
+        result = build_retention_report(
+            self.root,
+            case.data,
+            audit_integrity="verified",
+            audit_hmac_authenticated=False,
+            remote_audit_configured=True,
+        )
+        self.assertEqual("local_chain_only", result["audit_verification"]["scope"])
+        self.assertEqual("not_configured", result["audit_verification"]["hmac_authentication_status"])
+        self.assertEqual("not_checked", result["audit_verification"]["remote_anchor_status"])
+        self.assertTrue(result["audit_verification"]["remote_audit_configured"])
+        self.assertEqual(2, len(result["audit_warnings"]))
+        self.assertTrue(any("HMAC authentication is not configured" in item for item in result["audit_warnings"]))
+        self.assertTrue(any("Remote audit is configured but was not contacted" in item for item in result["audit_warnings"]))
+
+    def test_legacy_privilege_flag_reports_unknown_provider_retention_and_remaining_renders(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        source = self.root / "workspace" / "inbox" / "DOC-REPORT.pdf"
+        page_image = self.root / "workspace" / "inbox" / "pages" / "DOC-REPORT-p1.png"
+        self.assertTrue(source.is_file())
+        self.assertTrue(page_image.is_file())
+        page_image.write_bytes(page_image.read_bytes() + b"synthetic-tamper")
+
+        # Simulate an older privilege flag that predates purge/provider metadata fields.
+        case.data["flags"].append({
+            "kind": "privileged",
+            "document_id": "DOC-REPORT",
+            "reason": "legacy privilege marker",
+            "review": "pending",
+            "at": "2026-01-01T00:00:00Z",
+        })
+        case._save("legacy_privilege_flag_seeded", "test", {})
+
+        result = build_retention_report(
+            self.root,
+            case.data,
+            audit_integrity=case.audit_integrity,
+        )
+        item = result["documents"][0]
+        provider = item["provider_retention"]
+        guidance = " ".join(item["recovery_guidance"])
+
+        self.assertEqual("blocked_by_privilege_review", result["status"])
+        self.assertEqual("not_recorded", item["local_purge"]["status"])
+        self.assertEqual("present_unverified", item["rendered_pages"]["status"])
+        self.assertFalse(provider["file_id_recorded"])
+        self.assertIsNone(provider["external_processing_may_have_occurred"])
+        self.assertEqual("selected_run_record_only", provider["assessment_scope"])
+        self.assertIn("No local cache purge is recorded", guidance)
+        self.assertIn("Rendered page assets remain present but are unverified", guidance)
+        self.assertIn("older run", guidance)
+        self.assertIn("non-file model request", guidance)
+        self.assertIn("shared analysis-cache directory is not inspected", guidance)
+
+
+    def test_evidence_retention_report_identifies_available_local_artifacts(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
+
+        self.assertEqual("verified", result["case_audit_integrity"])
+        self.assertEqual("available", result["status"])
+        self.assertTrue(result["read_only"])
+        self.assertFalse(result["remote_checks_performed"])
+        self.assertFalse(result["recovery_performed"])
+        self.assertEqual("present", result["documents"][0]["source"]["status"])
+        self.assertEqual(
+            "present_unverified",
+            result["documents"][0]["transcript_cache"]["status"],
+        )
+        self.assertEqual(
+            "verified_manifest_and_pages",
+            result["documents"][0]["rendered_pages"]["status"],
+        )
+        self.assertIsNone(
+            result["documents"][0]["analysis_cache"]["purge_trigger_document_id"]
+        )
+
+    def test_evidence_retention_report_attributes_privilege_purge_without_restoring(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        flag = case.flag_privileged("DOC-REPORT", "synthetic privilege retention test")
+
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
+
+        item = result["documents"][0]
+        self.assertEqual("blocked_by_privilege_review", result["status"])
+        self.assertEqual("active", item["privilege"]["status"])
+        self.assertEqual("present", item["source"]["status"])
+        self.assertEqual(
+            "purged_by_recorded_privilege_action",
+            item["transcript_cache"]["status"],
+        )
+        self.assertEqual(
+            "purged_by_recorded_privilege_action",
+            item["rendered_pages"]["status"],
+        )
+        self.assertEqual("complete", item["local_purge"]["status"])
+        self.assertEqual("global_purge_recorded", item["analysis_cache"]["status"])
+        self.assertEqual("shared_analysis_cache_directory", item["analysis_cache"]["scope"])
+        self.assertFalse(item["analysis_cache"]["attributed_to_this_document"])
+        self.assertEqual("DOC-REPORT", item["analysis_cache"]["purge_trigger_document_id"])
+        self.assertTrue(any("blocked" in message for message in item["recovery_guidance"]))
+        self.assertFalse(result["recovery_performed"])
+        self.assertEqual("complete", flag["local_cache_purge"]["status"])
+
+    def test_evidence_retention_report_distinguishes_unattributed_missing_transcript(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        transcript.unlink()
+
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
+
+        self.assertEqual("review_required", result["status"])
+        self.assertEqual(
+            "missing_unattributed",
+            result["documents"][0]["transcript_cache"]["status"],
+        )
+        self.assertTrue(any("does not call an API" in message for message in result["documents"][0]["recovery_guidance"]))
+
+    def test_evidence_retention_report_never_claims_a_missing_source_can_be_rebuilt_from_hash(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        source = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        source.unlink()
+
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
+
+        self.assertEqual("review_required", result["status"])
+        self.assertEqual("missing", result["documents"][0]["source"]["status"])
+        self.assertTrue(any("hash cannot reconstruct file bytes" in message for message in result["documents"][0]["recovery_guidance"]))
+
+    def test_evidence_retention_report_rejects_unsafe_document_ids(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        with self.assertRaisesRegex(ValueError, "document ID is invalid"):
+            build_retention_report(self.root, self.case().data, "../DOC-REPORT")
+
+    def test_evidence_retention_report_marks_unhashed_facts_as_legacy(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+
+        # Simulate a historical fact created before source-bound provenance.
+        # record_fact() now correctly creates provenance, so remove those fields
+        # only from the legacy snapshot passed to the retention report.
+        provenance_fields = {
+            "source_filename",
+            "source_modality",
+            "source_document_sha256",
+            "source_page_image_sha256",
+            "transcript_sha256",
+            "transcription_prompt_version",
+            "transcription_source",
+        }
+
+        legacy_case_data = dict(case.data)
+        legacy_case_data["facts"] = [
+            {
+                key: value
+                for key, value in fact.items()
+                if key not in provenance_fields
+            }
+            for fact in case.data["facts"]
+        ]
+
+        self.assertEqual(1, len(legacy_case_data["facts"]))
+        for field in provenance_fields:
+            self.assertNotIn(field, legacy_case_data["facts"][0])
+
+        result = build_retention_report(
+            self.root,
+            legacy_case_data,
+            audit_integrity=case.audit_integrity,
+        )
+
+        self.assertEqual(
+            "legacy_unbound",
+            result["documents"][0]["facts"]["source_binding"],
+        )
+
+    def test_evidence_retention_report_returns_no_documents_for_empty_run(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        case = self.case()
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
+
+        self.assertEqual("no_documents", result["status"])
+        self.assertEqual(0, result["document_count"])
+        self.assertEqual([], result["documents"])
+
+    def test_evidence_retention_report_detects_current_source_hash_mismatch(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+        case.data["facts"][0]["source_document_sha256"] = "f" * 64
+        case._save("test_seed_bound_source_hash", "test", {})
+
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
+
+        self.assertEqual("review_required", result["status"])
+        self.assertEqual(
+            "current_source_differs_from_recorded_fact_hashes",
+            result["documents"][0]["facts"]["source_binding"],
+        )
+        self.assertTrue(any("differs from" in message for message in result["documents"][0]["recovery_guidance"]))
+
+    def test_evidence_retention_report_does_not_attribute_purge_without_verified_audit(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        case.flag_privileged("DOC-REPORT", "synthetic retention audit test")
+
+        result = build_retention_report(
+            self.root, case.data, audit_integrity="legacy_unanchored"
+        )
+        item = result["documents"][0]
+
+        self.assertEqual("legacy_unanchored", result["case_audit_integrity"])
+        self.assertEqual("blocked_by_privilege_review", result["status"])
+        self.assertEqual("missing_unattributed", item["transcript_cache"]["status"])
+        self.assertEqual("global_purge_reported_unverified", item["analysis_cache"]["status"])
+        self.assertFalse(item["analysis_cache"]["attributed_to_this_document"])
+        self.assertTrue(any("audit is not verified" in message for message in item["recovery_guidance"]))
+
     def test_privileged_flag_purges_local_derivatives_but_records_remote_review_gap(self) -> None:
         self.read(["DOC-REPORT"], "read source for cache purge test")
         case = self.case()

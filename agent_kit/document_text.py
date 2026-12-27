@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -44,6 +45,83 @@ class DocumentError(ValueError):
     pass
 
 
+def _assert_no_symlink_components(root: Path, path: Path) -> None:
+    """Fail closed if any existing path component below root is a symlink."""
+    try:
+        relative = path.relative_to(root)
+    except ValueError as error:
+        raise DocumentError("workspace path escapes the configured root") from error
+    current = root
+    if current.is_symlink():
+        raise DocumentError("workspace root must not be a symbolic link")
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise DocumentError(f"workspace path contains a symbolic link: {current.name}")
+
+
+def _ensure_directory(root: Path, path: Path) -> None:
+    """Create a workspace directory only after validating every existing ancestor."""
+    _assert_no_symlink_components(root, path)
+    path.mkdir(parents=True, exist_ok=True)
+    _assert_no_symlink_components(root, path)
+    if not path.is_dir():
+        raise DocumentError("workspace path is not a directory")
+
+
+def _read_cache_json_with_bytes(
+    root: Path,
+    path: Path,
+) -> tuple[dict, bytes] | None:
+    """Read one validated JSON cache file and retain its exact source bytes."""
+    _assert_no_symlink_components(root, path)
+
+    if not path.exists():
+        return None
+
+    if not path.is_file():
+        raise DocumentError("cache entry is not a regular file")
+
+    try:
+        raw = path.read_bytes()
+        data = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise DocumentError("cache entry is unreadable or invalid") from error
+
+    if not isinstance(data, dict):
+        raise DocumentError("cache entry must be a JSON object")
+
+    return data, raw
+
+
+def read_cache_json(root: Path, path: Path) -> dict | None:
+    """Read one regular JSON cache file without following workspace symlinks."""
+    loaded = _read_cache_json_with_bytes(root, path)
+    return loaded[0] if loaded is not None else None
+
+
+def write_cache_json(root: Path, path: Path, value: dict) -> None:
+    """Atomically write a JSON cache entry without following a pre-existing symlink."""
+    _ensure_directory(root, path.parent)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    _assert_no_symlink_components(root, temporary)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(temporary, flags, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+            json.dump(value, stream, indent=2, ensure_ascii=False, allow_nan=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        _assert_no_symlink_components(root, path)
+        os.replace(temporary, path)
+        _assert_no_symlink_components(root, path)
+    except (OSError, TypeError, ValueError) as error:
+        raise DocumentError(f"cache write failed: {type(error).__name__}") from error
+
+
+
 def normalize(text: str) -> str:
     return _SPACE.sub(" ", (text or "").translate(_QUOTES)).strip().lower()
 
@@ -70,8 +148,11 @@ def _sha256_file(path: Path) -> str:
 
 def _verified_render_manifest(path: Path) -> dict | None:
     """Return a complete render manifest only when it still matches the PDF and images."""
-    manifest_path = path.parent / "pages" / f"{path.stem}.render.json"
+    pages_dir = path.parent / "pages"
+    manifest_path = pages_dir / f"{path.stem}.render.json"
     try:
+        if path.is_symlink() or path.parent.is_symlink() or pages_dir.is_symlink() or manifest_path.is_symlink():
+            return None
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict):
             return None
@@ -100,8 +181,8 @@ def _verified_render_manifest(path: Path) -> dict | None:
             expected_name = f"{path.stem}-p{entry['page']}.png"
             if filename != expected_name or not isinstance(image_sha256, str):
                 return None
-            image_path = path.parent / "pages" / filename
-            if not image_path.is_file() or _sha256_file(image_path) != image_sha256:
+            image_path = pages_dir / filename
+            if image_path.is_symlink() or not image_path.is_file() or _sha256_file(image_path) != image_sha256:
                 return None
 
         return manifest
@@ -148,11 +229,15 @@ def page_count_info(path: Path) -> tuple[int, bool]:
         return pdfinfo_total, True
 
     # Retain a display estimate for inventory, but do not use it to approve extraction.
-    rendered = [
-        int(match.group(1))
-        for image in (path.parent / "pages").glob(f"{path.stem}-p*.png")
-        if (match := re.search(r"-p(\d+)\.png$", image.name))
-    ]
+    pages_dir = path.parent / "pages"
+    rendered = []
+    if not pages_dir.is_symlink():
+        rendered = [
+            int(match.group(1))
+            for image in pages_dir.glob(f"{path.stem}-p*.png")
+            if not image.is_symlink()
+            and (match := re.search(r"-p(\d+)\.png$", image.name))
+        ]
     try:
         token_estimate = len(_PDF_PAGE.findall(path.read_bytes()))
     except OSError:
@@ -168,11 +253,19 @@ def page_count(path: Path) -> int:
 def list_documents(root: Path) -> list:
     """List inbox documents and whether each PDF's total page count is verified."""
     inbox = root / "workspace/inbox"
+    _assert_no_symlink_components(root, inbox)
     if not inbox.exists():
         return []
+    if not inbox.is_dir():
+        raise DocumentError("inbox path is not a directory")
     documents = []
     for path in sorted(inbox.iterdir()):
-        if not path.is_file() or path.suffix.lower() not in DOCUMENT_TYPES:
+        if path.suffix.lower() not in DOCUMENT_TYPES:
+            continue
+        _assert_no_symlink_components(root, path)
+        if path.is_symlink():
+            raise DocumentError(f"source document {path.name} is a symbolic link")
+        if not path.is_file():
             continue
         pages, verified = page_count_info(path)
         documents.append({
@@ -206,7 +299,8 @@ def page_image(root: Path, document_id: str, page: int) -> Path:
         if page < 1 or page > len(manifest["pages"]):
             raise DocumentError(f"page {page} is outside {document_id}'s verified page range")
     path = root / "workspace/inbox/pages" / f"{document_id}-p{page}.png"
-    if not path.is_file():
+    _assert_no_symlink_components(root, path)
+    if path.is_symlink() or not path.is_file():
         raise DocumentError(f"no page image for {document_id} page {page}")
     return path
 
@@ -225,9 +319,11 @@ def ask(client: OpenAI, content: list) -> str:
 
 
 def cache(root: Path) -> Path:
+    """Return the cache root after safely creating its known subdirectories."""
     path = root / "workspace/cache"
-    (path / "text").mkdir(parents=True, exist_ok=True)
-    (path / "analysis").mkdir(parents=True, exist_ok=True)
+    _ensure_directory(root, path)
+    _ensure_directory(root, path / "text")
+    _ensure_directory(root, path / "analysis")
     return path
 
 
@@ -263,7 +359,10 @@ def purge_local_document_caches(root: Path, document: dict) -> dict:
         path.unlink(missing_ok=True)
 
     pages_dir = root / "workspace/inbox/pages"
-    rendered_images = list(pages_dir.glob(f"{document_id}-p*.png"))
+    _assert_no_symlink_components(root, pages_dir)
+    if pages_dir.exists() and not pages_dir.is_dir():
+        raise DocumentError("rendered-pages path is not a directory")
+    rendered_images = list(pages_dir.glob(f"{document_id}-p*.png")) if pages_dir.is_dir() else []
     render_manifest = pages_dir / f"{document_id}.render.json"
     manifest_existed = render_manifest.is_file()
     for path in rendered_images:
@@ -271,14 +370,8 @@ def purge_local_document_caches(root: Path, document: dict) -> dict:
     render_manifest.unlink(missing_ok=True)
 
     registry_path = cache_root / "files.json"
-    provider_file_id = None
-    if registry_path.is_file():
-        try:
-            registry = json.loads(registry_path.read_text(encoding="utf-8"))
-            if isinstance(registry, dict):
-                provider_file_id = registry.get(sha)
-        except (OSError, json.JSONDecodeError):
-            provider_file_id = None
+    registry = read_cache_json(root, registry_path)
+    provider_file_id = registry.get(sha) if registry is not None else None
 
     return {
         "transcription_cache_files_removed": len(transcription_files),
@@ -298,16 +391,11 @@ def _load_cached_text(root: Path, document: dict) -> tuple[dict, bytes] | None:
         / "text"
         / f"v{TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
     )
-    if not path.is_file():
+    loaded = _read_cache_json_with_bytes(root, path)
+    if loaded is None:
         return None
-    try:
-        raw = path.read_bytes()
-        record = json.loads(raw.decode("utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise DocumentError("cached transcription is unreadable or invalid") from error
 
-    if not isinstance(record, dict):
-        raise DocumentError("cached transcription must be a JSON object")
+    record, raw = loaded
     if (
         record.get("document_id") != document["id"]
         or record.get("sha256") != document["sha256"]
@@ -415,18 +503,34 @@ def _file_id(client: OpenAI, root: Path, document: dict) -> str:
     registry_path = cache(root) / "files.json"
 
     def registry() -> dict:
-        return json.loads(registry_path.read_text()) if registry_path.is_file() else {}
+        value = read_cache_json(root, registry_path)
+        return value if value is not None else {}
 
     with _REGISTRY_LOCK:
         known = registry().get(document["sha256"])
     if known:
         return known
-    with (root / "workspace/inbox" / document["file"]).open("rb") as stream:
+    source_path = root / "workspace/inbox" / document["file"]
+    _assert_no_symlink_components(root, source_path)
+    if source_path.is_symlink() or not source_path.is_file():
+        raise DocumentError("source document is not a regular file")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(source_path, flags)
+    except OSError as error:
+        raise DocumentError("could not safely open the source document") from error
+    with os.fdopen(descriptor, "rb") as stream:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        if digest.hexdigest() != document["sha256"]:
+            raise DocumentError("source document changed after its inventory hash was calculated")
+        stream.seek(0)
         file_id = client.files.create(file=stream, purpose="user_data").id
     with _REGISTRY_LOCK:
         current = registry()
         current[document["sha256"]] = file_id
-        registry_path.write_text(json.dumps(current, indent=2))
+        write_cache_json(root, registry_path, current)
     return file_id
 
 
@@ -434,15 +538,10 @@ def provider_file_id(root: Path, document_id: str) -> str | None:
     """Return the exact Meta Files API ID recorded for this source PDF, if any."""
     document = get_document(root, document_id)
     registry_path = cache(root) / "files.json"
-    if not registry_path.is_file():
+    with _REGISTRY_LOCK:
+        registry = read_cache_json(root, registry_path)
+    if registry is None:
         return None
-    try:
-        with _REGISTRY_LOCK:
-            registry = json.loads(registry_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise DocumentError("provider file registry is unreadable; refusing to guess a file ID") from error
-    if not isinstance(registry, dict):
-        raise DocumentError("provider file registry is invalid; refusing to guess a file ID")
     value = registry.get(document["sha256"])
     return value if isinstance(value, str) and value.strip() else None
 
@@ -453,22 +552,14 @@ def clear_provider_file_id(
     """Remove a SHA-256 mapping only when it still points to the deleted provider file."""
     document = get_document(root, document_id)
     registry_path = cache(root) / "files.json"
-    if not registry_path.is_file():
-        return False
-
     with _REGISTRY_LOCK:
-        try:
-            registry = json.loads(registry_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            raise DocumentError("provider file registry is unreadable; cannot clear deleted ID") from error
-        if not isinstance(registry, dict):
-            raise DocumentError("provider file registry is invalid; cannot clear deleted ID")
+        registry = read_cache_json(root, registry_path)
+        if registry is None:
+            return False
         if registry.get(document["sha256"]) != expected_file_id:
             return False
         registry.pop(document["sha256"], None)
-        temporary = registry_path.with_suffix(registry_path.suffix + ".tmp")
-        temporary.write_text(json.dumps(registry, indent=2), encoding="utf-8")
-        temporary.replace(registry_path)
+        write_cache_json(root, registry_path, registry)
     return True
 
 
@@ -555,15 +646,21 @@ def _rendered_page_content(
                 "re-render the PDF before using visual fallback"
             )
         pages_dir = root / "workspace/inbox/pages"
+        _assert_no_symlink_components(root, pages_dir)
         page_paths = [
             pages_dir / f"{document['id']}-p{page}.png"
             for page in range(start_page, end_page + 1)
         ]
+        for page_path in page_paths:
+            _assert_no_symlink_components(root, page_path)
+            if page_path.is_symlink() or not page_path.is_file():
+                raise DocumentError(f"rendered page {page_path.name} is not a regular file")
     else:
         if total_pages != 1 or start_page != 1 or end_page != 1:
             raise DocumentError("non-PDF image fallback supports exactly page 1")
         image_path = root / "workspace/inbox/pages" / f"{document['id']}-p1.png"
-        if not image_path.is_file():
+        _assert_no_symlink_components(root, image_path)
+        if image_path.is_symlink() or not image_path.is_file():
             raise DocumentError(f"no page image for {document['id']} page 1")
         page_paths = [image_path]
 
@@ -764,7 +861,5 @@ def _save_text(
         "pages": pages,
     }
     destination = cache(root) / "text" / f"v{TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
-    temporary = destination.with_suffix(destination.suffix + ".tmp")
-    temporary.write_text(json.dumps(record, indent=1), encoding="utf-8")
-    temporary.replace(destination)
+    write_cache_json(root, destination, record)
     return record

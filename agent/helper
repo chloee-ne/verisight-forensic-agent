@@ -79,6 +79,10 @@ case "$COMMAND" in
     load_env
     "$PYTHON" scripts/verify_audit.py "$@"
     ;;
+  evidence-status)
+    load_env
+    "$PYTHON" scripts/evidence_retention_status.py "$@"
+    ;;
   approval-request)
     load_env
     "$PYTHON" scripts/case_approval.py request "$@"
@@ -136,6 +140,7 @@ Usage: ./helper COMMAND
   review RUN_ID --accept-preparation --notes "Reviewed the complete memo and cited evidence"
   audit-verify RUN_ID                    verify the case snapshot and local audit chain
   evidence-verify RUN_ID              recheck facts against source/transcript hashes
+  evidence-status RUN_ID [--document DOC_ID]  inspect local evidence/retention state (read-only)
   approval-request [--purpose PURPOSE]  create an unsigned case-bound approval request
   approval-sign --private-key PATH --approver-sub SUB --approver-name NAME --approver-role ROLE --approver-issuer ISSUER
   approval-verify                       verify the signed approval against current case/document hashes

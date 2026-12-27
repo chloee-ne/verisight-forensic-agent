@@ -11,7 +11,7 @@ cp .env.example .env      # add MODEL_API_KEY; CASE_DIR names the case
 ./helper setup            # creates .venv (OpenAI Python SDK), copies the case's documents into the inbox, checks the key
 ```
 
-**Important data boundary:** the API key check during `./helper setup` only checks model availability; it does not transmit the case files. Running, resuming, branching, document analysis, signature screening, memo verification, or remote verification requires both `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on` and an unexpired signed approval bound to the exact case objective, inbox document hashes, provider/model, and processing purpose. Keep the global switch off until the responsible organization has approved the provider, terms, region, retention, and disclosure basis. See ../docs/CASE_APPROVAL.md.
+**Important data boundary:** the API key check during `./helper setup` only checks model availability; it does not transmit the case files. Running, resuming, branching, document analysis, signature screening, memo verification, or remote verification requires both `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on` and an unexpired signed approval bound to the exact case objective, inbox document hashes, provider/model, and processing purpose. Before every model turn or resume, VeriSight re-checks the document IDs retained in the run's history, facts, flags, signature checks, evidence requests, memo citations, and audit details against active/untrusted privilege flags across workspace case records. If a referenced document is flagged, the entire run pauses rather than replaying a conversation that may contain its text; memo submission and direct memo verification also re-check citations. This does not replace pre-intake privilege classification, is not race-free against concurrent workspace changes, and is not a multi-tenant security boundary. Keep the global switch off until the responsible organization has approved the provider, terms, region, retention, and disclosure basis. See ../docs/CASE_APPROVAL.md and ../docs/SECURITY_PRIVACY_REVIEW.md.
 
 The agent talks to the Meta Model API with the official OpenAI Python SDK (`base_url=https://api.meta.ai/v1`). `./helper` selects `.venv/Scripts/python.exe` on Windows or `.venv/bin/python` on macOS/Linux.
 
@@ -38,6 +38,15 @@ CASE_DIR=../cases/other ./helper setup # work on a different case
 ./helper reset [--clear-runs]
 ```
 
+
+## Local evidence retention status
+
+Inspect the local source, derived-artifact availability, recorded privilege cleanup, and provider-retention metadata without changing files or contacting external services:
+
+    ./helper evidence-status RUN_ID
+    ./helper evidence-status RUN_ID --document DOC-REPORT
+
+This is a read-only local inventory. It does not restore originals, recreate transcripts, render pages, inspect transcript contents, or call the model provider/AWS. A missing original must be restored from an authorized records system; a hash is not a backup. See ../docs/EVIDENCE_RETENTION.md for status definitions and recovery limits.
 
 ## Privilege and provider retention workflow
 

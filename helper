@@ -50,6 +50,10 @@ case "$COMMAND" in
     load_env
     "$PYTHON" scripts/verify_audit.py "$@"
     ;;
+  evidence-status)
+    load_env
+    "$PYTHON" scripts/evidence_retention_status.py "$@"
+    ;;
   describe)
     load_env
     "$PYTHON" scripts/describe.py "$@"
@@ -83,6 +87,7 @@ Usage: ./helper COMMAND
   review RUN_ID --approve | --reject --notes "..." | --answer R1 --notes "..."
   audit-verify RUN_ID                    verify the case snapshot and local audit chain
   evidence-verify RUN_ID              recheck facts against source/transcript hashes
+  evidence-status RUN_ID [--document DOC_ID]  inspect local evidence/retention state (read-only)
   reset [--clear-runs]                   reset the inbox to the case's documents
   describe                               what the agent gets (JSON; used by the console)
 USAGE

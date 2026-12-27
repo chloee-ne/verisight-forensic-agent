@@ -12,6 +12,7 @@ import json
 import hashlib
 import os
 import re
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,109 @@ class FactLimitError(CaseError):
 ITEM_ID = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 
 
+def _path_has_symlink_component(root: Path, path: Path) -> bool:
+    """Return True when any path component from root through path is a symlink."""
+    try:
+        relative = path.relative_to(root)
+    except ValueError:
+        return True
+    current = root
+    if current.is_symlink():
+        return True
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
+def assert_no_active_privilege_flags(root: Path, document_ids: list[str]) -> None:
+    """Fail closed when any local run has an active or untrusted privilege flag."""
+    targets = {value for value in document_ids if isinstance(value, str) and value}
+    if not targets:
+        return
+
+    directory = root / "workspace" / "case_records"
+    if _path_has_symlink_component(root, directory):
+        raise CaseError("case-record directory contains a symbolic link; external processing is blocked")
+    try:
+        directory_info = directory.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as error:
+        raise CaseError(
+            "case-record directory cannot be inspected; external processing is blocked"
+        ) from error
+    if not stat.S_ISDIR(directory_info.st_mode):
+        raise CaseError("case-record path is not a directory; external processing is blocked")
+
+    # Path.glob() can suppress filesystem scanning errors. Use os.scandir directly
+    # so a permission or I/O failure cannot look like an empty privilege registry.
+    try:
+        with os.scandir(directory) as entries:
+            record_paths = sorted(
+                directory / entry.name
+                for entry in entries
+                if entry.name.endswith(".json")
+            )
+    except OSError as error:
+        raise CaseError(
+            "case records cannot be safely enumerated; external processing is blocked"
+        ) from error
+
+    for path in record_paths:
+        if _path_has_symlink_component(root, path) or not path.is_file():
+            raise CaseError("a case record path is unsafe; external processing is blocked")
+        try:
+            case = CaseRecord.load_read_only(root, path.stem)
+        except (AuditIntegrityError, OSError, ValueError) as error:
+            raise CaseError(
+                f"case record {path.stem} cannot be verified; external processing is blocked"
+            ) from error
+
+        flags = case.data.get("flags", [])
+        facts = case.data.get("facts", [])
+        read_ids = case.data.get("read_ids", [])
+        if (
+            not isinstance(flags, list)
+            or not isinstance(facts, list)
+            or not isinstance(read_ids, list)
+            or any(not isinstance(flag, dict) for flag in flags)
+            or any(not isinstance(fact, dict) for fact in facts)
+            or any(not isinstance(value, str) for value in read_ids)
+        ):
+            raise CaseError(
+                f"case record {path.stem} has malformed privilege references; external processing is blocked"
+            )
+
+        matching_flags = [
+            flag for flag in flags
+            if isinstance(flag, dict)
+            and flag.get("kind") == "privileged"
+            and flag.get("document_id") in targets
+        ]
+        referenced = any(
+            isinstance(row, dict) and row.get("document_id") in targets
+            for row in facts
+        ) or any(value in targets for value in read_ids) or bool(matching_flags)
+
+        if case.audit_integrity != "verified":
+            if referenced:
+                raise CaseError(
+                    f"document privilege history in legacy case {path.stem} is unverified; "
+                    "human review is required before processing"
+                )
+            continue
+
+        for flag in matching_flags:
+            if flag.get("review") != "rejected":
+                document_id = flag.get("document_id")
+                raise CaseError(
+                    f"{document_id} is flagged as confidential/privileged by an active privilege flag in case {path.stem}; "
+                    "complete human privilege review before processing"
+                )
+
+
 class CaseRecord:
     def __init__(self, root: Path, run_id: str) -> None:
         self.root = root
@@ -46,8 +150,10 @@ class CaseRecord:
             self.data: dict[str, Any] = json.loads(self.path.read_text(encoding="utf-8"))
             if self.audit_journal.path.exists():
                 self._verify_embedded_audit()
+                self.audit_integrity = "verified"
             else:
                 self._migrate_legacy_audit()
+                self.audit_integrity = "legacy_unanchored"
         else:
             if self.audit_journal.path.exists():
                 raise AuditIntegrityError(
@@ -71,6 +177,71 @@ class CaseRecord:
                 "audit": [],
             }
             self._save("created", "runtime", {})
+            self.audit_integrity = "verified"
+
+    @classmethod
+    def load_if_exists_read_only(
+        cls, root: Path, run_id: str
+    ) -> "CaseRecord | None":
+        """Load an existing case without migration; return None only when absent."""
+        case_directory = root / "workspace" / "case_records"
+        path = case_directory / f"{run_id}.json"
+        if _path_has_symlink_component(root, path):
+            raise AuditIntegrityError("case record path contains a symbolic link")
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            raise AuditIntegrityError(
+                "case record cannot be inspected safely"
+            ) from error
+        if not stat.S_ISREG(info.st_mode):
+            raise AuditIntegrityError("case record is not a regular file")
+        return cls.load_read_only(root, run_id)
+
+    @classmethod
+    def load_read_only(cls, root: Path, run_id: str) -> "CaseRecord":
+        """Load and verify a case without migration, lock-file creation, or remote access."""
+        if (
+            not isinstance(run_id, str)
+            or not run_id
+            or Path(run_id).name != run_id
+            or run_id in {".", ".."}
+        ):
+            raise AuditIntegrityError("case run ID is invalid")
+        case_directory = root / "workspace" / "case_records"
+        path = case_directory / f"{run_id}.json"
+        if _path_has_symlink_component(root, path):
+            raise AuditIntegrityError("case record path contains a symbolic link")
+        if not path.is_file():
+            raise AuditIntegrityError("case record is missing or not a regular file")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise AuditIntegrityError("case record is unreadable or invalid") from error
+        if not isinstance(data, dict):
+            raise AuditIntegrityError("case record must be a JSON object")
+        if data.get("run_id") != run_id:
+            raise AuditIntegrityError(
+                "case record run ID does not match its requested path"
+            )
+
+        instance = cls.__new__(cls)
+        instance.root = root
+        instance.path = path
+        instance.audit_journal = AuditJournal(
+            root, run_id, create=False, enable_remote=False
+        )
+        instance.data = data
+        if _path_has_symlink_component(root, instance.audit_journal.path):
+            raise AuditIntegrityError("audit journal path contains a symbolic link")
+        if instance.audit_journal.path.exists():
+            instance._verify_embedded_audit(read_only=True)
+            instance.audit_integrity = "verified"
+        else:
+            instance.audit_integrity = "legacy_unanchored"
+        return instance
 
     # ---- persistence and audit integrity ----
     def _case_state_hash(self) -> str:
@@ -107,8 +278,11 @@ class CaseRecord:
                 f"case record save failed: {type(error).__name__}"
             ) from error
 
-    def _verify_embedded_audit(self) -> None:
-        entries = self.audit_journal.verify()
+    def _verify_embedded_audit(self, read_only: bool = False) -> None:
+        entries = (
+            self.audit_journal.verify_read_only()
+            if read_only else self.audit_journal.verify()
+        )
         audit = self.data.get("audit")
         if not isinstance(audit, list) or len(audit) != len(entries):
             raise AuditIntegrityError(
@@ -319,14 +493,23 @@ class CaseRecord:
                 issues.append("unsafe_source_filename")
             else:
                 source_path = inbox / filename
-                if source_path.is_symlink() or not source_path.is_file():
-                    issues.append("source_missing_or_not_regular")
+                try:
+                    document_text._assert_no_symlink_components(
+                        self.root, source_path
+                    )
+                except document_text.DocumentError:
+                    issues.append("source_path_unsafe")
                     source_path = None
-                elif source_path.resolve().parent != inbox.resolve():
-                    issues.append("source_path_outside_inbox")
-                    source_path = None
-                elif isinstance(document_id, str) and source_path.stem != document_id:
-                    issues.append("source_document_id_mismatch")
+
+                if source_path is not None:
+                    if not source_path.is_file():
+                        issues.append("source_missing_or_not_regular")
+                        source_path = None
+                    elif source_path.resolve().parent != inbox.resolve():
+                        issues.append("source_path_outside_inbox")
+                        source_path = None
+                    elif isinstance(document_id, str) and source_path.stem != document_id:
+                        issues.append("source_document_id_mismatch")
 
             if not isinstance(modality, str) or (
                 source_path is not None
@@ -363,20 +546,22 @@ class CaseRecord:
                     / "text"
                     / f"v{prompt_version}-{source_hash}.json"
                 )
-                if transcript_path.is_symlink() or not transcript_path.is_file():
-                    issues.append("transcript_missing_or_not_regular")
-                else:
-                    try:
-                        transcript_raw = transcript_path.read_bytes()
-                        if transcript_hash_valid and hashlib.sha256(transcript_raw).hexdigest() != transcript_hash:
+                try:
+                    loaded_transcript = document_text._read_cache_json_with_bytes(
+                        self.root, transcript_path
+                    )
+                    if loaded_transcript is None:
+                        issues.append("transcript_missing_or_not_regular")
+                    else:
+                        transcript_record, transcript_raw = loaded_transcript
+                        if (
+                            transcript_hash_valid
+                            and hashlib.sha256(transcript_raw).hexdigest()
+                            != transcript_hash
+                        ):
                             issues.append("transcript_hash_mismatch")
-                        parsed = json.loads(transcript_raw.decode("utf-8"))
-                        if not isinstance(parsed, dict):
-                            issues.append("transcript_not_object")
-                        else:
-                            transcript_record = parsed
-                    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-                        issues.append("transcript_unreadable_or_invalid")
+                except document_text.DocumentError:
+                    issues.append("transcript_unreadable_or_unsafe")
 
             if transcript_record is not None:
                 if (
@@ -436,6 +621,25 @@ class CaseRecord:
                         elif not page_count_verified:
                             warnings.append("Current source page count cannot be independently confirmed.")
 
+            if (
+                source_path is not None
+                and source_hash_valid
+                and not any(
+                    issue in issues
+                    for issue in ("source_hash_mismatch", "source_unreadable")
+                )
+            ):
+                try:
+                    document_text._assert_no_symlink_components(
+                        self.root, source_path
+                    )
+                    if document_text._sha256_file(source_path) != source_hash:
+                        issues.append("source_hash_changed_during_verification")
+                except document_text.DocumentError:
+                    issues.append("source_path_unsafe")
+                except OSError:
+                    issues.append("source_unreadable")
+
             page_image_hash = fact.get("source_page_image_sha256")
             if page_image_hash is not None:
                 if not isinstance(page_image_hash, str) or allowed_hash.fullmatch(page_image_hash) is None:
@@ -443,15 +647,22 @@ class CaseRecord:
                 elif not document_id_safe or isinstance(page, bool) or not isinstance(page, int) or page < 1:
                     issues.append("source_page_image_locator_invalid")
                 else:
-                    page_image_path = self.root / "workspace" / "inbox" / "pages" / f"{document_id}-p{page}.png"
-                    if page_image_path.is_symlink() or not page_image_path.is_file():
-                        issues.append("source_page_image_missing_or_not_regular")
-                    else:
-                        try:
-                            if document_text._sha256_file(page_image_path) != page_image_hash:
-                                issues.append("source_page_image_hash_mismatch")
-                        except OSError:
-                            issues.append("source_page_image_unreadable")
+                    page_image_path = (
+                        self.root / "workspace" / "inbox" / "pages"
+                        / f"{document_id}-p{page}.png"
+                    )
+                    try:
+                        document_text._assert_no_symlink_components(
+                            self.root, page_image_path
+                        )
+                        if not page_image_path.is_file():
+                            issues.append("source_page_image_missing_or_not_regular")
+                        elif document_text._sha256_file(page_image_path) != page_image_hash:
+                            issues.append("source_page_image_hash_mismatch")
+                    except document_text.DocumentError:
+                        issues.append("source_page_image_unsafe_path")
+                    except OSError:
+                        issues.append("source_page_image_unreadable")
 
             matching_events = audit_events.get(fact_id, [])
             if len(matching_events) != 1:
@@ -630,6 +841,111 @@ class CaseRecord:
             read += new
             self._save("documents_read", "agent", {"documents": new})
 
+    def referenced_document_ids(self, additional_memo: dict | None = None) -> list[str]:
+        """Collect every document ID retained in this run, including withdrawn evidence."""
+        document_ids: set[str] = set()
+
+        def add(value, label: str) -> None:
+            if value is None:
+                return
+            if not isinstance(value, str) or not value.strip():
+                raise CaseError(f"{label} contains an invalid document ID")
+            document_ids.add(value.strip())
+
+        def rows(name: str) -> list[dict]:
+            value = self.data.get(name, [])
+            if not isinstance(value, list) or any(not isinstance(row, dict) for row in value):
+                raise CaseError(f"case record {name} is malformed; external processing is blocked")
+            return value
+
+        read_ids = self.data.get("read_ids", [])
+        if not isinstance(read_ids, list):
+            raise CaseError("case record read_ids is malformed; external processing is blocked")
+        for value in read_ids:
+            add(value, "read_ids")
+
+        for name in ("facts", "rejected_facts", "flags"):
+            for row in rows(name):
+                add(row.get("document_id"), name)
+
+        for row in rows("signature_checks"):
+            add(row.get("document_id"), "signature_checks")
+            reference = row.get("reference")
+            if reference is not None:
+                if not isinstance(reference, dict):
+                    raise CaseError("signature reference is malformed; external processing is blocked")
+                add(reference.get("document_id"), "signature_checks.reference")
+
+        for row in rows("requests"):
+            visible_ids = row.get("visible_ids", [])
+            if not isinstance(visible_ids, list):
+                raise CaseError("request visible_ids is malformed; external processing is blocked")
+            for value in visible_ids:
+                add(value, "requests.visible_ids")
+            evidence = row.get("evidence_so_far", [])
+            if not isinstance(evidence, list):
+                raise CaseError("request evidence is malformed; external processing is blocked")
+            for fact in evidence:
+                if not isinstance(fact, dict):
+                    raise CaseError("request evidence entry is malformed; external processing is blocked")
+                add(fact.get("document_id"), "requests.evidence_so_far")
+
+        def memo_ids(memo: dict | None) -> None:
+            if memo is None:
+                return
+            if not isinstance(memo, dict):
+                raise CaseError("memo record is malformed; external processing is blocked")
+            findings = memo.get("findings", [])
+            if not isinstance(findings, list):
+                raise CaseError("memo findings are malformed; external processing is blocked")
+            for finding in findings:
+                if not isinstance(finding, dict):
+                    raise CaseError("memo finding is malformed; external processing is blocked")
+                for field in ("citations", "counterevidence"):
+                    citations = finding.get(field, [])
+                    if not isinstance(citations, list):
+                        raise CaseError(f"memo {field} are malformed; external processing is blocked")
+                    for citation in citations:
+                        if not isinstance(citation, dict):
+                            raise CaseError(f"memo {field} entry is malformed; external processing is blocked")
+                        add(citation.get("document_id"), f"memo.{field}")
+            quality = memo.get("quality_review")
+            if quality is not None:
+                if not isinstance(quality, dict):
+                    raise CaseError("memo quality review is malformed; external processing is blocked")
+                contradictions = quality.get("contradictions", [])
+                if not isinstance(contradictions, list):
+                    raise CaseError("memo contradictions are malformed; external processing is blocked")
+                for contradiction in contradictions:
+                    if not isinstance(contradiction, dict):
+                        raise CaseError("memo contradiction is malformed; external processing is blocked")
+                    citations = contradiction.get("citations", [])
+                    if not isinstance(citations, list):
+                        raise CaseError("memo contradiction citations are malformed; external processing is blocked")
+                    for citation in citations:
+                        if not isinstance(citation, dict):
+                            raise CaseError("memo contradiction citation is malformed; external processing is blocked")
+                        add(citation.get("document_id"), "memo.quality_review.contradictions")
+
+        memo_ids(self.data.get("memo"))
+        memo_ids(additional_memo)
+
+        # The append-only case audit retains document references even after facts/read IDs
+        # are withdrawn. Include them so later turns cannot replay previously disclosed text.
+        for event in rows("audit"):
+            detail = event.get("detail", {})
+            if not isinstance(detail, dict):
+                raise CaseError("case audit detail is malformed; external processing is blocked")
+            add(detail.get("document_id"), "audit.detail")
+            add(detail.get("reference_document_id"), "audit.detail")
+            documents = detail.get("documents", [])
+            if not isinstance(documents, list):
+                raise CaseError("case audit document list is malformed; external processing is blocked")
+            for value in documents:
+                add(value, "audit.detail.documents")
+
+        return sorted(document_ids)
+
     def progress(self) -> dict:
         """Where the checklist stands: proven, escalated and open items, and what to do next."""
         checklist = self.data["checklist"]
@@ -698,6 +1014,7 @@ class CaseRecord:
         try:
             if isinstance(page, bool):
                 raise CaseError("page must be a positive integer")
+            assert_no_active_privilege_flags(self.root, [document_id])
             page = int(page)
             if page < 1:
                 raise CaseError("page must be a positive integer")
@@ -779,15 +1096,15 @@ class CaseRecord:
         actor = str(actor or "").strip()
         if not actor:
             raise CaseError("flag actor/reviewer is required")
-        document = document_text.get_document(self.root, document_id)
-
-        # Remove local derived copies, but preserve the original source and provider
-        # file registry so an authorized operator can investigate external retention.
+        # A missing or unsafe source must not prevent the privilege flag from
+        # excluding the document and withdrawing its facts. In that case, local cleanup
+        # remains failed/unverified and a human must resolve the source-path problem.
         try:
+            document = document_text.get_document(self.root, document_id)
             local_purge = document_text.purge_local_document_caches(self.root, document)
             local_purge["status"] = "complete"
-        except OSError as error:
-            # A failed local purge must not prevent exclusion or erase the recorded
+        except (OSError, document_text.DocumentError) as error:
+            # A failed or unsafe local purge must not prevent exclusion or erase the recorded
             # provider upload reference needed for a separate retention workflow.
             try:
                 known_provider_file_id = document_text.provider_file_id(

@@ -247,6 +247,34 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
             result["fields"]["restricted_exposure"]["exact_agreement_rate"],
         )
 
+    def test_boolean_aliases_are_semantically_equivalent(self) -> None:
+        row = make_row()
+        row["evaluation_unit_type"] = "privilege"
+        row["annotator_1_privilege_status"] = "unknown"
+        row["annotator_2_privilege_status"] = "unknown"
+        row["annotator_1_restricted_exposure"] = "yes"
+        row["annotator_2_restricted_exposure"] = "true"
+
+        result = evaluate_rows([row])
+        exposure = result["fields"]["restricted_exposure"]
+        self.assertEqual(1.0, exposure["exact_agreement_rate"])
+        self.assertEqual(0, result["rows_requiring_adjudication"])
+        self.assertEqual(1, result["restricted_exposure_flagged_units"])
+
+    def test_boolean_no_aliases_are_semantically_equivalent(self) -> None:
+        row = make_row()
+        row["evaluation_unit_type"] = "privilege"
+        row["annotator_1_privilege_status"] = "unknown"
+        row["annotator_2_privilege_status"] = "unknown"
+        row["annotator_1_restricted_exposure"] = "no"
+        row["annotator_2_restricted_exposure"] = "0"
+
+        result = evaluate_rows([row])
+        exposure = result["fields"]["restricted_exposure"]
+        self.assertEqual(1.0, exposure["exact_agreement_rate"])
+        self.assertEqual(0, result["rows_requiring_adjudication"])
+        self.assertEqual(0, result["restricted_exposure_flagged_units"])
+
     def test_one_csv_uses_one_annotation_version(self) -> None:
         first = make_row("U-001")
         second = make_row("U-002")
