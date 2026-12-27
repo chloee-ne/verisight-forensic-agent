@@ -324,7 +324,13 @@ def build_retention_report(
                     )
                 ),
                 "scope": "shared_analysis_cache_directory",
-                "purge_trigger_document_id": current_id,
+                "purge_trigger_document_id": (
+                    current_id
+                    if purge_attributable
+                    and purge_status == "complete"
+                    and (transcript_removed + analysis_removed + rendered_removed) > 0
+                    else None
+                ),
                 "attributed_to_this_document": False,
                 "removed_files_recorded": analysis_removed,
             },
