@@ -491,6 +491,9 @@ class KitTest(unittest.TestCase):
             item["rendered_pages"]["status"],
         )
         self.assertEqual("complete", item["local_purge"]["status"])
+        self.assertEqual("global_purge_recorded", item["analysis_cache"]["status"])
+        self.assertEqual("shared_analysis_cache_directory", item["analysis_cache"]["scope"])
+        self.assertFalse(item["analysis_cache"]["attributed_to_this_document"])
         self.assertTrue(any("blocked" in message for message in item["recovery_guidance"]))
         self.assertFalse(result["recovery_performed"])
         self.assertEqual("complete", flag["local_cache_purge"]["status"])
