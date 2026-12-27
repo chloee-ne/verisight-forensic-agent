@@ -93,6 +93,25 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate evaluation_unit_id"):
             evaluate_rows([make_row(), make_row()])
 
+    def test_multiple_annotator_pairs_cannot_be_pooled(self) -> None:
+        first = make_row("U-001")
+        second = make_row("U-002")
+        second["annotator_2_id"] = "reviewer-C"
+        with self.assertRaisesRegex(ValueError, "same two annotators"):
+            evaluate_rows([first, second])
+
+    def test_repository_template_has_all_checker_columns(self) -> None:
+        template = Path(__file__).parents[2] / "benchmark" / "independent_validation_annotation_template_v2.csv"
+        with template.open("r", encoding="utf-8-sig", newline="") as handle:
+            columns = set(next(csv.reader(handle)))
+        expected = set(REQUIRED_COLUMNS) | set(ADJUDICATION_COLUMNS) | set(EXTRA_COLUMNS)
+        expected |= {
+            f"annotator_{number}_{field}"
+            for number in (1, 2)
+            for field in FIELD_MAP
+        }
+        self.assertTrue(expected.issubset(columns), sorted(expected - columns))
+
     def test_same_annotator_cannot_fill_both_independent_columns(self) -> None:
         row = make_row()
         row["annotator_2_id"] = row["annotator_1_id"]
