@@ -316,7 +316,7 @@ def _load_cached_text(root: Path, document: dict) -> tuple[dict, bytes] | None:
             "cached transcription identity or source SHA-256 does not match the current document"
         )
     source = record.get("source")
-    if source not in {"files_api", "rendered_pages"}:
+    if not isinstance(source, str) or source not in {"files_api", "rendered_pages"}:
         raise DocumentError("cached transcription has an invalid extraction source")
     file_id = record.get("file_id")
     if source == "files_api" and (not isinstance(file_id, str) or not file_id.strip()):
