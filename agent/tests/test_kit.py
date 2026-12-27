@@ -448,6 +448,17 @@ class KitTest(unittest.TestCase):
         ):
             document_text.cached_text(self.root, "DOC-REPORT")
 
+    def test_evidence_provenance_verifier_reports_empty_case_as_no_facts(self) -> None:
+        case = self.case()
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("no_facts", result["status"])
+        self.assertEqual(0, result["facts_total"])
+        self.assertEqual(0, result["facts_verified"])
+        self.assertEqual(0, result["facts_failed"])
+        self.assertEqual([], result["facts"])
+
     def test_evidence_provenance_verifier_accepts_bound_fact(self) -> None:
         self.read(["DOC-REPORT"])
         case = self.case()
@@ -506,6 +517,28 @@ class KitTest(unittest.TestCase):
 
         self.assertEqual("failed", result["status"])
         self.assertIn("transcript_missing_or_not_regular", result["facts"][0]["issues"])
+
+    def test_evidence_provenance_verifier_detects_missing_page_image(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records 21 open severity-one defects.",
+        )
+        page_image = self.root / "workspace/inbox/pages/DOC-REPORT-p1.png"
+        self.assertTrue(page_image.is_file())
+        page_image.unlink()
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("failed", result["status"])
+        self.assertIn(
+            "source_page_image_missing_or_not_regular",
+            result["facts"][0]["issues"],
+        )
 
     def test_record_fact_refuses_an_invented_quote_and_reports_progress(self) -> None:
         self.read(["DOC-REPORT"])
