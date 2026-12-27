@@ -405,6 +405,17 @@ class VerifyClaimsFailureTest(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertIn("'unsupported' list", result["feedback"][0])
 
+    def test_missing_contradictions_array_fails_closed(self) -> None:
+        client = SimpleNamespace(
+            responses=SimpleNamespace(
+                create=Mock(return_value=SimpleNamespace(output_text='{"unsupported": []}'))
+            )
+        )
+        ctx = SimpleNamespace(client=client)
+        result = verify_claims.run_verification(ctx, self.memo)
+        self.assertFalse(result["passed"])
+        self.assertIn("'contradictions' list", result["feedback"][0])
+
     def test_unsupported_entry_missing_fields_fails_closed(self) -> None:
         result = self.run_check(
             '{"unsupported": [{"item": "timing"}]}'
@@ -502,8 +513,17 @@ class VerifyClaimsFailureTest(unittest.TestCase):
                             )
                         }
                     ],
+                    "claim_type": "fact",
+                    "reasoning": "",
+                    "counterevidence": [],
+                    "counterevidence_assessment": "No material counterevidence was identified in the reviewed record.",
                 }
-            ]
+            ],
+            "quality_review": {
+                "cross_finding_review": "Reviewed the available source dates, scope and status for conflicts.",
+                "limitations": ["timing: receipt of the statement is not established."],
+                "contradictions": [],
+            },
         }
         verify_claims.run_verification(ctx, memo)
         prompt = client.responses.create.call_args.kwargs["input"]
