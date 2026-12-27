@@ -1,0 +1,314 @@
+"""Read-only inventory of local evidence artifacts and recorded retention actions.
+
+This module never restores files, reads transcript contents, contacts a model provider,
+or contacts a remote audit backend. It reports what is locally visible and what the
+existing case record says about intentional privilege cleanup.
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from typing import Any
+
+from . import document_text
+
+
+def _safe_document_id(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and Path(value).name == value
+        and value not in {".", ".."}
+    )
+
+
+def _case_document_ids(case_data: dict) -> list[str]:
+    found: set[str] = set()
+    for collection_name in ("facts", "flags"):
+        collection = case_data.get(collection_name, [])
+        if not isinstance(collection, list):
+            continue
+        for row in collection:
+            if isinstance(row, dict):
+                document_id = row.get("document_id")
+                if _safe_document_id(document_id):
+                    found.add(document_id)
+    read_ids = case_data.get("read_ids", [])
+    if isinstance(read_ids, list):
+        found.update(value for value in read_ids if _safe_document_id(value))
+    return sorted(found)
+
+
+def _source_for(root: Path, document_id: str) -> tuple[Path | None, str, str | None]:
+    inbox = root / "workspace" / "inbox"
+    matches = [
+        inbox / f"{document_id}{suffix}"
+        for suffix in document_text.DOCUMENT_TYPES
+        if (inbox / f"{document_id}{suffix}").exists()
+        or (inbox / f"{document_id}{suffix}").is_symlink()
+    ]
+    if not matches:
+        return None, "missing", None
+    if len(matches) != 1:
+        return None, "ambiguous_multiple_source_files", None
+    path = matches[0]
+    if path.is_symlink():
+        return None, "unsafe_symlink", None
+    if not path.is_file():
+        return None, "not_a_regular_file", None
+    try:
+        return path, "present", document_text._sha256_file(path)
+    except OSError:
+        return None, "unreadable", None
+
+
+def _purge_count(purge: dict, field: str) -> int:
+    value = purge.get(field, 0)
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def build_retention_report(
+    root: Path, case_data: dict, document_id: str | None = None
+) -> dict[str, Any]:
+    """Inventory artifacts without mutating data or attempting any recovery."""
+    if not isinstance(case_data, dict):
+        raise ValueError("case record must be an object")
+    if document_id is not None and not _safe_document_id(document_id):
+        raise ValueError("document ID is invalid")
+
+    document_ids = _case_document_ids(case_data)
+    if document_id is not None:
+        document_ids = [document_id]
+
+    facts = case_data.get("facts", [])
+    flags = case_data.get("flags", [])
+    if not isinstance(facts, list):
+        facts = []
+    if not isinstance(flags, list):
+        flags = []
+
+    documents: list[dict[str, Any]] = []
+    any_blocked = False
+    any_review_required = False
+    any_recorded_purge = False
+
+    for current_id in document_ids:
+        document_facts = [
+            fact for fact in facts
+            if isinstance(fact, dict) and fact.get("document_id") == current_id
+        ]
+        document_flags = [
+            flag for flag in flags
+            if isinstance(flag, dict)
+            and flag.get("kind") == "privileged"
+            and flag.get("document_id") == current_id
+        ]
+        active_flags = [flag for flag in document_flags if flag.get("review") != "rejected"]
+        active_flag = active_flags[-1] if active_flags else None
+        latest_flag = document_flags[-1] if document_flags else None
+        flagged = active_flag is not None
+        any_blocked = any_blocked or flagged
+
+        purge = latest_flag.get("local_cache_purge", {}) if latest_flag else {}
+        if not isinstance(purge, dict):
+            purge = {}
+        purge_status = purge.get("status", "not_recorded")
+        transcript_removed = _purge_count(purge, "transcription_cache_files_removed")
+        analysis_removed = _purge_count(purge, "analysis_cache_files_removed")
+        rendered_removed = _purge_count(purge, "rendered_page_files_removed")
+
+        source_path, source_status, current_sha = _source_for(root, current_id)
+        modality = (
+            document_text.DOCUMENT_TYPES.get(source_path.suffix.lower())
+            if source_path is not None else None
+        )
+
+        if source_path is None:
+            transcript_status = "source_unavailable"
+            rendered_status = "source_unavailable"
+        else:
+            transcript_files = list(
+                (root / "workspace" / "cache" / "text").glob(f"v*-{current_sha}.json")
+            )
+            if any(path.is_symlink() for path in transcript_files):
+                transcript_status = "unsafe_symlink"
+            elif any(path.is_file() for path in transcript_files):
+                transcript_status = "present_unverified"
+            elif transcript_removed > 0 and purge_status == "complete":
+                transcript_status = "purged_by_recorded_privilege_action"
+                any_recorded_purge = True
+            else:
+                transcript_status = "missing_unattributed"
+
+            if modality != "pdf":
+                rendered_status = "not_applicable"
+            else:
+                pages_dir = root / "workspace" / "inbox" / "pages"
+                manifest_path = pages_dir / f"{current_id}.render.json"
+                page_images = list(pages_dir.glob(f"{current_id}-p*.png"))
+                if document_text._verified_render_manifest(source_path) is not None:
+                    rendered_status = "verified_manifest_and_pages"
+                elif (
+                    manifest_path.exists() or manifest_path.is_symlink() or page_images
+                ):
+                    rendered_status = "present_unverified"
+                elif rendered_removed > 0 and purge_status == "complete":
+                    rendered_status = "purged_by_recorded_privilege_action"
+                    any_recorded_purge = True
+                else:
+                    rendered_status = "missing_unattributed"
+
+        bound_hashes = [
+            fact.get("source_document_sha256")
+            for fact in document_facts
+            if isinstance(fact.get("source_document_sha256"), str)
+        ]
+        if not document_facts:
+            fact_binding = "no_current_facts"
+        elif not bound_hashes:
+            fact_binding = "legacy_unbound"
+        elif source_path is None:
+            fact_binding = "current_source_unavailable"
+        elif len(bound_hashes) != len(document_facts):
+            fact_binding = "mixed_bound_and_unbound"
+        elif all(value == current_sha for value in bound_hashes):
+            fact_binding = "current_source_matches_recorded_fact_hashes"
+        else:
+            fact_binding = "current_source_differs_from_recorded_fact_hashes"
+
+        provider_file_recorded = bool(
+            latest_flag and latest_flag.get("provider_file_id_recorded")
+        )
+        provider_deletion_status = (
+            latest_flag.get("provider_deletion_status", "not_recorded")
+            if latest_flag else "not_recorded"
+        )
+        provider_retention_review = (
+            latest_flag.get("provider_retention_review", "not_recorded")
+            if latest_flag else "not_recorded"
+        )
+
+        guidance: list[str] = []
+        if flagged:
+            guidance.append(
+                "Recovery and re-analysis are blocked while a privilege flag remains active; "
+                "complete the required human review first."
+            )
+        if source_status != "present":
+            guidance.append(
+                "The original source is not safely available in the inbox. Restore it only "
+                "from an authorized records system; a hash cannot reconstruct file bytes."
+            )
+        if transcript_status in {
+            "missing_unattributed", "purged_by_recorded_privilege_action", "unsafe_symlink"
+        }:
+            guidance.append(
+                "A transcript is not safely available for the current source version. "
+                "Re-analysis requires separate external-processing authorization; this "
+                "report does not call an API or recreate a transcript."
+            )
+        if rendered_status in {
+            "missing_unattributed", "purged_by_recorded_privilege_action", "present_unverified"
+        } and modality == "pdf":
+            if flagged:
+                guidance.append("Do not regenerate page images while the privilege flag is active.")
+            elif source_path is not None and shutil.which("pdftoppm"):
+                guidance.append(
+                    "A reviewer may choose an offline re-render with Poppler; no page images "
+                    "were generated by this report."
+                )
+            elif source_path is not None:
+                guidance.append(
+                    "Offline re-render may be possible after installing Poppler; no installation "
+                    "or rendering was attempted."
+                )
+        if analysis_removed:
+            guidance.append(
+                "The case record reports removed analysis-cache files. Analysis is not "
+                "reconstructed by this report; any re-analysis needs separate authorization."
+            )
+        if provider_file_recorded and provider_deletion_status != "deleted_from_files_api":
+            guidance.append(
+                "A provider Files API upload is recorded but its deletion is not confirmed; "
+                "complete the separate human/provider retention workflow."
+            )
+        if provider_retention_review == "pending":
+            guidance.append("Provider-side retention review remains pending.")
+        if not guidance:
+            guidance.append("No recovery action is currently indicated by this local inventory.")
+
+        provider_pending = (
+            provider_file_recorded and provider_deletion_status != "deleted_from_files_api"
+        ) or provider_retention_review == "pending"
+        unexplained_local_gap = (
+            source_status != "present"
+            or transcript_status in {"missing_unattributed", "unsafe_symlink"}
+            or rendered_status in {"missing_unattributed", "present_unverified"}
+            or purge_status == "failed"
+        )
+        any_review_required = any_review_required or unexplained_local_gap or provider_pending
+
+        documents.append({
+            "document_id": current_id,
+            "source": {"status": source_status, "modality": modality},
+            "facts": {
+                "count": len(document_facts),
+                "source_binding": fact_binding,
+            },
+            "transcript_cache": {"status": transcript_status},
+            "rendered_pages": {"status": rendered_status},
+            "analysis_cache": {
+                "status": (
+                    "removed_by_recorded_privilege_action"
+                    if analysis_removed and purge_status == "complete"
+                    else "not_individually_inspected"
+                ),
+                "removed_files_recorded": analysis_removed,
+            },
+            "privilege": {
+                "status": "active" if flagged else (
+                    "rejected" if latest_flag else "not_flagged"
+                ),
+                "review": latest_flag.get("review", "not_recorded") if latest_flag else "not_recorded",
+            },
+            "local_purge": {
+                "status": purge_status,
+                "transcription_cache_files_removed": transcript_removed,
+                "analysis_cache_files_removed": analysis_removed,
+                "rendered_page_files_removed": rendered_removed,
+            },
+            "provider_retention": {
+                "file_id_recorded": provider_file_recorded,
+                "deletion_status": provider_deletion_status,
+                "retention_review": provider_retention_review,
+            },
+            "recovery_guidance": guidance,
+        })
+
+    if not documents:
+        overall = "no_documents"
+    elif any_blocked:
+        overall = "blocked_by_privilege_review"
+    elif any_review_required:
+        overall = "review_required"
+    elif any_recorded_purge:
+        overall = "recorded_purge"
+    else:
+        overall = "available"
+
+    return {
+        "run_id": case_data.get("run_id"),
+        "status": overall,
+        "document_count": len(documents),
+        "documents": documents,
+        "read_only": True,
+        "remote_checks_performed": False,
+        "recovery_performed": False,
+        "scope": (
+            "Local artifact inventory and recorded retention metadata only. Transcript "
+            "contents and analysis-cache contents are not read. This report does not restore "
+            "files, render pages, call a model provider, contact a remote audit service, or "
+            "prove provider-side erasure."
+        ),
+    }
