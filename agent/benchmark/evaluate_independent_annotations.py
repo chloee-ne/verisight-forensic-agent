@@ -77,10 +77,18 @@ SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 def _clean(value: Any) -> str:
-    """Normalize case and whitespace while preserving punctuation and digits."""
+    """Normalize categorical values by case and whitespace."""
     if value is None:
         return ""
     return " ".join(str(value).strip().casefold().split())
+
+
+def _normalize_field(field: str, value: Any) -> str:
+    """Normalize whitespace; preserve case for source text, quotes and critical values."""
+    if value is None:
+        return ""
+    normalized = " ".join(str(value).strip().split())
+    return normalized.casefold() if field in CATEGORICAL_FIELDS else normalized
 
 
 def _cohen_kappa(pairs: list[tuple[str, str]]) -> float | None:
@@ -188,8 +196,8 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
         row_has_difference = False
 
         for field, adjudicated_column in FIELD_MAP.items():
-            left = _clean(row.get(f"annotator_1_{field}"))
-            right = _clean(row.get(f"annotator_2_{field}"))
+            left = _normalize_field(field, row.get(f"annotator_1_{field}"))
+            right = _normalize_field(field, row.get(f"annotator_2_{field}"))
             left_raw = str(row.get(f"annotator_1_{field}") or "").strip()
             right_raw = str(row.get(f"annotator_2_{field}") or "").strip()
 
@@ -234,7 +242,8 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
                 left_raw = str(row.get(f"annotator_1_{field}") or "").strip()
                 right_raw = str(row.get(f"annotator_2_{field}") or "").strip()
                 differs = bool(left_raw) != bool(right_raw) or (
-                    left_raw and right_raw and _clean(left_raw) != _clean(right_raw)
+                    left_raw and right_raw
+                    and _normalize_field(field, left_raw) != _normalize_field(field, right_raw)
                 )
                 if differs and not str(row.get(adjudicated_column) or "").strip():
                     raise ValueError(
