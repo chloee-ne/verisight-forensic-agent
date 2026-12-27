@@ -744,7 +744,7 @@
         </select>
 
         <button id="btnRefresh" class="btn" title="Refresh runs and active snapshot">↻ Refresh</button>
-        <button id="btnStartRun" class="btn btn-primary">▶ Start Live Run</button>
+        <button id="btnStartRun" class="btn btn-primary">▶ Start Run</button>
         <a id="btnExportDossier" class="btn" target="_blank" rel="noopener noreferrer">Export Dossier</a>
         <a id="btnDownloadHtml" class="btn" download>Download HTML</a>
       </div>
@@ -836,7 +836,7 @@
           <button class="tab-btn" data-tab="trace" role="tab">Live Agent Trace</button>
           <button class="tab-btn" data-tab="signatures" role="tab">Signatures &amp; Damages</button>
           <button class="tab-btn" data-tab="memo" role="tab">Memo &amp; Review (HITL)</button>
-          <button class="tab-btn" data-tab="schema" role="tab">API Schema</button>
+          <button class="tab-btn" data-tab="schema" role="tab"><span id="schemaTabLabel">API Schema</span></button>
         </div>
 
         <div id="tabContent" class="tab-content">
@@ -849,11 +849,11 @@
   <!-- ==================== START LIVE RUN MODAL ==================== -->
   <div id="startRunModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="startRunTitle">
     <div class="modal">
-      <h3 id="startRunTitle">Start New Forensic Investigation Run</h3>
-      <p class="muted" style="font-size:12.5px;margin:0 0 14px;">
-        Triggers <span class="mono cyan">POST /api/runs/start</span> on the local FastAPI server wrapping your Python legal agent.
+      <h3 id="startRunTitle">Start New Run</h3>
+      <p id="startRunDescription" class="muted" style="font-size:12.5px;margin:0 0 14px;">
+        Run creation is handled by the selected operating mode.
       </p>
-      <label for="turnsInput" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">Max Agent Turns (5–50)</label>
+      <label id="startRunTurnsLabel" for="turnsInput" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">Max Agent Turns (5–50)</label>
       <input id="turnsInput" type="number" min="5" max="50" value="30" style="width:100%;font-family:var(--mono);" />
       <div id="startRunHint" class="muted" style="font-size:11px;margin-top:8px;"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
@@ -1277,11 +1277,39 @@
       const startBtn = document.getElementById("btnStartRun");
       const exportBtn = document.getElementById("btnExportDossier");
       const downloadBtn = document.getElementById("btnDownloadHtml");
+      const schemaTabLabel = document.getElementById("schemaTabLabel");
+
+      startBtn.textContent = state.mode === "preview" ? "▶ Simulate Run" : "▶ Start Live Run";
+      startBtn.title = state.mode === "preview"
+        ? "Preview simulation only; no agent run will be created."
+        : "Start a live agent run.";
+      if (schemaTabLabel) {
+        schemaTabLabel.textContent = state.mode === "preview" ? "API Reference (Docs Only)" : "API Schema";
+      }
+
+      [exportBtn, downloadBtn].forEach(btn => {
+        btn.removeAttribute("aria-disabled");
+        btn.removeAttribute("tabindex");
+        btn.style.pointerEvents = "";
+        btn.style.cursor = "";
+        btn.title = "";
+      });
+      exportBtn.textContent = "Export Dossier";
+      downloadBtn.textContent = "Download HTML";
 
       if (state.mode === "preview") {
         startBtn.disabled = false;
         exportBtn.removeAttribute("href");
         downloadBtn.removeAttribute("href");
+        exportBtn.textContent = "Export unavailable in Preview";
+        downloadBtn.textContent = "Download unavailable in Preview";
+        [exportBtn, downloadBtn].forEach(btn => {
+          btn.setAttribute("aria-disabled", "true");
+          btn.setAttribute("tabindex", "-1");
+          btn.title = "Unavailable on the static Preview page.";
+          btn.style.pointerEvents = "none";
+          btn.style.cursor = "not-allowed";
+        });
         exportBtn.style.opacity = "0.55";
         downloadBtn.style.opacity = "0.55";
       } else if (state.mode === "catalog") {
@@ -1310,6 +1338,7 @@
             <div>
               <strong>PREVIEW MODE — Illustrative UI Layout (not live repo data).</strong>
               This public page uses embedded illustrative sample data only; it is not connected to an agent workspace or saved runs. For the separate local Agent Console, see <a href="https://github.com/chloee-ne/verisight-forensic-agent/blob/main/ui/README.md" target="_blank" rel="noopener noreferrer">ui/README.md</a>. The current release decision permits synthetic or specifically approved demonstration material only; do not use real client, privileged, personal, or confidential case material.
+              <p style="margin:8px 0 0;"><strong>Preview controls are simulations only.</strong> Answers, reviews, and run actions are temporary page-session changes; they are not sent to an agent or saved. Refreshing the page resets the illustrative sample.</p>
             </div>
           </div>
         `);
@@ -1691,6 +1720,12 @@
     }
 
     function renderMemoTab(container, snap) {
+      const isPreview = state.mode === "preview";
+      const previewReviewNotice = isPreview ? `
+          <div class="banner banner-amber" role="note" style="margin-bottom:10px;">
+            <div><strong>Preview simulation only.</strong> The controls below change this illustrative sample in this page session only. They do not create a real human sign-off, update an agent run, or save a decision.</div>
+          </div>
+        ` : "";
       const reqs = snap.requests || [];
       const reqsHtml = reqs.length === 0
         ? `<p class="muted" style="margin:0;font-size:12px;">No evidence requests opened.</p>`
@@ -1707,7 +1742,7 @@
             <div style="font-size:12px;margin-bottom:8px;">${escapeHtml(r.need)}</div>
             ${r.status === "open" ? `
               <textarea class="req-answer-input" data-req-id="${escapeHtml(r.id)}" rows="2" style="width:100%;margin-bottom:6px;" placeholder="Enter human answer or document release confirmation..."></textarea>
-              <button type="button" class="btn btn-sm btn-primary btn-submit-answer" data-req-id="${escapeHtml(r.id)}">Submit Answer</button>
+              <button type="button" class="btn btn-sm btn-primary btn-submit-answer" data-req-id="${escapeHtml(r.id)}">${isPreview ? "Simulate Answer" : "Submit Answer"}</button>
             ` : `<div class="muted" style="font-size:11.5px;"><strong>Response:</strong> ${escapeHtml(r.response || "—")}</div>`}
           </div>
         `).join("");
@@ -1758,12 +1793,13 @@
           ${memoHtml}
         </div>
         <div class="section-card">
-          <div class="section-title"><span>Human Sign-off &amp; Resume Controls</span></div>
-          <textarea id="reviewNotesInput" rows="2" style="width:100%;margin-bottom:10px;" placeholder="Enter attorney/reviewer notes (required for rejection, optional for approval)..."></textarea>
+          <div class="section-title"><span>${isPreview ? "Preview-only Review Simulations" : "Human Sign-off &amp; Resume Controls"}</span></div>
+          ${previewReviewNotice}
+          <textarea id="reviewNotesInput" rows="2" style="width:100%;margin-bottom:10px;" placeholder="${isPreview ? "Preview notes only (not a real reviewer sign-off)..." : "Enter attorney/reviewer notes (required for rejection, optional for approval)..."}"></textarea>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button id="btnApproveMemo" class="btn btn-success" ${!m ? "disabled" : ""}>✓ Approve Memo</button>
-            <button id="btnRejectMemo" class="btn btn-danger" ${!m ? "disabled" : ""}>✕ Reject Memo</button>
-            <button id="btnResumeRun" class="btn btn-amber" ${!canResume ? "disabled" : ""}>▶ Resume Run (+15 turns)</button>
+            <button id="btnApproveMemo" class="btn btn-success" ${!m ? "disabled" : ""}>${isPreview ? "✓ Simulate Approval" : "✓ Approve Memo"}</button>
+            <button id="btnRejectMemo" class="btn btn-danger" ${!m ? "disabled" : ""}>${isPreview ? "✕ Simulate Rejection" : "✕ Reject Memo"}</button>
+            <button id="btnResumeRun" class="btn btn-amber" ${!canResume ? "disabled" : ""}>${isPreview ? "▶ Simulate Resume (+15 turns)" : "▶ Resume Run (+15 turns)"}</button>
           </div>
         </div>
       `;
@@ -1778,7 +1814,7 @@
           if (state.mode === "preview") {
             const req = snap.requests.find(r => r.id === reqId);
             if (req) { req.status = "answered"; req.response = answer; }
-            showToast(`[Preview] Recorded simulated answer for ${reqId}.`, "success");
+            showToast(`[Preview] Simulated answer for ${reqId}; no agent request was updated.`, "success");
             renderAll();
             return;
           }
@@ -1807,7 +1843,7 @@
             snap.memo.status = approve ? "approved" : "rejected";
             snap.memo.review = { decision: snap.memo.status, notes };
           }
-          showToast(`[Preview] Memo marked as ${approve ? "approved" : "rejected"}.`, "success");
+          showToast(`[Preview] Simulated ${approve ? "approval" : "rejection"} only; no real memo sign-off was recorded.`, "success");
           renderAll();
           return;
         }
@@ -1829,7 +1865,7 @@
       if (resumeBtn) {
         resumeBtn.addEventListener("click", async () => {
           if (state.mode === "preview") {
-            showToast("[Preview] Resume is simulated in offline mode.", "warn");
+            showToast("[Preview] Resume simulated only; no agent run was resumed.", "warn");
             return;
           }
           try {
@@ -1848,10 +1884,12 @@
     }
 
     function renderSchemaTab(container, snap) {
+      const isPreview = state.mode === "preview";
       const jsonText = JSON.stringify(snap || { message: "No active run snapshot loaded." }, null, 2);
       container.innerHTML = `
         <div class="section-card">
-          <div class="section-title"><span>FastAPI Endpoint Reference</span></div>
+          <div class="section-title"><span>${isPreview ? "FastAPI Endpoint Reference — Documentation Only" : "FastAPI Endpoint Reference"}</span></div>
+          ${isPreview ? `<div class="banner banner-amber" role="note" style="margin-bottom:10px;"><div>These routes are reference documentation only. The public Preview is not connected to a FastAPI server, and this page does not call the listed endpoints.</div></div>` : ""}
           <ul class="mono muted" style="font-size:11.5px;margin:0;padding-left:18px;line-height:1.8;">
             <li><span class="cyan">GET</span> /api/health</li>
             <li><span class="cyan">GET</span> /api/documents?run_id=...</li>
@@ -1970,8 +2008,19 @@
       // Start Run Modal
       const modal = document.getElementById("startRunModal");
       const openModal = () => {
-        document.getElementById("startRunHint").textContent = state.mode === "preview"
-          ? "Offline Preview Mode: this will simulate a toast without calling the backend."
+        const previewMode = state.mode === "preview";
+        document.getElementById("startRunTitle").textContent = previewMode
+          ? "Simulate Run (Preview Only)"
+          : "Start New Forensic Investigation Run";
+        document.getElementById("startRunDescription").textContent = previewMode
+          ? "This is a local Preview simulation only. No agent run is started and no API is called."
+          : "Triggers POST /api/runs/start on the local FastAPI server wrapping your Python legal agent.";
+        document.getElementById("startRunTurnsLabel").textContent = previewMode
+          ? "Simulation Turns (5–50)"
+          : "Max Agent Turns (5–50)";
+        document.getElementById("btnConfirmStartRun").textContent = previewMode ? "Simulate Run" : "Start Run";
+        document.getElementById("startRunHint").textContent = previewMode
+          ? "Preview only: the simulation is not sent to the agent and is not saved."
           : `Server status: ${state.health && state.health.live_run_ready ? "ready to run" : "not ready (check server key)"}`;
         modal.classList.remove("hidden");
       };
@@ -1983,7 +2032,7 @@
         const turns = Math.max(5, Math.min(50, Number(document.getElementById("turnsInput").value) || 30));
         closeModal();
         if (state.mode === "preview") {
-          showToast(`[Preview] Simulated POST /api/runs/start with turns=${turns}.`, "warn");
+          showToast(`[Preview] Run start simulated with turns=${turns}; no agent run was created.`, "warn");
           return;
         }
         try {
