@@ -362,8 +362,9 @@ def build_retention_report(
         "recovery_performed": False,
         "scope": (
             "Local artifact inventory and recorded retention metadata only. Transcript "
-            "contents and analysis-cache contents are not read. This report does not restore "
-            "files, render pages, call a model provider, contact a remote audit service, or "
-            "prove provider-side erasure."
+            "contents and analysis-cache contents are not read. Purge attribution is limited "
+            "to this run's verified audit. Transcript lookup is limited to the current source "
+            "hash. This report does not restore files, render pages, call a model provider, "
+            "contact a remote audit service, or prove provider-side erasure."
         ),
     }
