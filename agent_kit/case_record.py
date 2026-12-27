@@ -563,8 +563,8 @@ class CaseRecord:
         try:
             local_purge = document_text.purge_local_document_caches(self.root, document)
             local_purge["status"] = "complete"
-        except OSError as error:
-            # A failed local purge must not prevent exclusion or erase the recorded
+        except (OSError, document_text.DocumentError) as error:
+            # A failed or unsafe local purge must not prevent exclusion or erase the recorded
             # provider upload reference needed for a separate retention workflow.
             try:
                 known_provider_file_id = document_text.provider_file_id(
