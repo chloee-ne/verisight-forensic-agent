@@ -14,6 +14,20 @@ from typing import Any
 from . import document_text
 
 
+def _path_has_symlink_component(root: Path, path: Path) -> bool:
+    """Return True when any path component from root through path is a symlink."""
+    try:
+        relative = path.relative_to(root)
+    except ValueError:
+        return True
+    current = root
+    if current.is_symlink():
+        return True
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
 def _safe_document_id(value: Any) -> bool:
     return (
         isinstance(value, str)
@@ -42,7 +56,7 @@ def _case_document_ids(case_data: dict) -> list[str]:
 
 def _source_for(root: Path, document_id: str) -> tuple[Path | None, str, str | None]:
     inbox = root / "workspace" / "inbox"
-    if inbox.is_symlink():
+    if _path_has_symlink_component(root, inbox):
         return None, "unsafe_inbox_directory", None
     if not inbox.is_dir():
         return None, "missing", None
@@ -77,6 +91,8 @@ def build_retention_report(
     case_data: dict,
     document_id: str | None = None,
     audit_integrity: str = "not_checked",
+    audit_hmac_authenticated: bool = False,
+    remote_audit_configured: bool = False,
 ) -> dict[str, Any]:
     """Inventory artifacts without mutating data or attempting any recovery."""
     if not isinstance(case_data, dict):
@@ -145,11 +161,12 @@ def build_retention_report(
             rendered_status = "source_unavailable"
         else:
             text_dir = root / "workspace" / "cache" / "text"
+            unsafe_text_dir = _path_has_symlink_component(root, text_dir)
             transcript_files = (
                 list(text_dir.glob(f"v*-{current_sha}.json"))
-                if not text_dir.is_symlink() else []
+                if not unsafe_text_dir else []
             )
-            if text_dir.is_symlink() or any(path.is_symlink() for path in transcript_files):
+            if unsafe_text_dir or any(path.is_symlink() for path in transcript_files):
                 transcript_status = "unsafe_symlink"
             elif any(path.is_file() for path in transcript_files):
                 transcript_status = "present_unverified"
@@ -164,9 +181,13 @@ def build_retention_report(
             else:
                 pages_dir = root / "workspace" / "inbox" / "pages"
                 manifest_path = pages_dir / f"{current_id}.render.json"
-                page_images = list(pages_dir.glob(f"{current_id}-p*.png"))
+                unsafe_pages_dir = _path_has_symlink_component(root, pages_dir)
+                page_images = (
+                    list(pages_dir.glob(f"{current_id}-p*.png"))
+                    if not unsafe_pages_dir else []
+                )
                 if (
-                    pages_dir.is_symlink()
+                    unsafe_pages_dir
                     or manifest_path.is_symlink()
                     or any(path.is_symlink() for path in page_images)
                 ):
@@ -369,9 +390,39 @@ def build_retention_report(
     else:
         overall = "available"
 
+    audit_warnings: list[str] = []
+    if audit_integrity == "verified" and not audit_hmac_authenticated:
+        audit_warnings.append(
+            "The local SHA-256 audit chain and case snapshot are consistent, but HMAC "
+            "authentication is not configured. A party able to rewrite both local files "
+            "could recompute the chain; this is not independent tamper authentication."
+        )
+    if audit_integrity != "verified":
+        audit_warnings.append(
+            "The local audit chain is not verified; recorded purge and retention actions "
+            "must not be treated as authenticated."
+        )
+    if remote_audit_configured:
+        audit_warnings.append(
+            "Remote audit is configured but was not contacted by this read-only report; "
+            "remote WORM/Object Lock status is unknown."
+        )
     return {
         "run_id": case_data.get("run_id"),
         "case_audit_integrity": audit_integrity,
+        "audit_verification": {
+            "scope": "local_chain_only",
+            "local_chain_status": audit_integrity,
+            "hmac_authentication_status": (
+                "verified"
+                if audit_integrity == "verified" and audit_hmac_authenticated
+                else "not_configured" if audit_integrity == "verified"
+                else "not_verified"
+            ),
+            "remote_anchor_status": "not_checked",
+            "remote_audit_configured": bool(remote_audit_configured),
+        },
+        "audit_warnings": audit_warnings,
         "status": overall,
         "document_count": len(documents),
         "documents": documents,
@@ -379,10 +430,12 @@ def build_retention_report(
         "remote_checks_performed": False,
         "recovery_performed": False,
         "scope": (
-            "Local artifact inventory and recorded retention metadata only. Transcript "
-            "contents and analysis-cache contents are not read. Purge attribution is limited "
-            "to this run's verified audit. Transcript lookup is limited to the current source "
-            "hash. This report does not restore files, render pages, call a model provider, "
-            "contact a remote audit service, or prove provider-side erasure."
+            "Local artifact inventory and recorded retention metadata only. Audit verification "
+            "covers the local hash chain and case snapshot; HMAC assurance is reported separately. "
+            "Remote audit backends are not contacted. Transcript contents and analysis-cache "
+            "contents are not read. Purge attribution is limited to this run's local audit. "
+            "Transcript lookup is limited to the current source hash. This report does not restore "
+            "files, render pages, call a model provider, contact a remote audit service, or prove "
+            "provider-side erasure."
         ),
     }
