@@ -184,7 +184,7 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         row = make_row()
         row["annotator_1_claim_support"] = ""
         row["annotator_2_claim_support"] = ""
-        with self.assertRaisesRegex(ValueError, "requires annotator_1_claim_support"):
+        with self.assertRaisesRegex(ValueError, "claim_support units require annotator_1_claim_support"):
             evaluate_rows([row])
 
     def test_signature_units_require_provenance_and_attribution_status(self) -> None:
@@ -274,7 +274,7 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
     def test_csv_reader_rejects_duplicate_header_names(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "duplicate.csv"
-            path.write_text("study_id,study_id\\nS1,S1\\n", encoding="utf-8")
+            path.write_text("study_id,study_id\nS1,S1\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "duplicate header"):
                 evaluate_csv(path)
 
@@ -286,7 +286,7 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
                 writer = csv.DictWriter(handle, fieldnames=ALL_COLUMNS)
                 writer.writeheader()
                 writer.writerow(row)
-                handle.write("extra\\n")
+                handle.write("extra\n")
             with self.assertRaisesRegex(ValueError, "fewer values than the CSV header"):
                 evaluate_csv(path)
 
