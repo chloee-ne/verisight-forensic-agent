@@ -39,10 +39,10 @@ Use [the independent annotation codebook](INDEPENDENT_ANNOTATION_CODEBOOK.md) to
 - Critical field type, value, currency/unit and exact source page.
 - Document ID, page, quotation and whether the quote matches the source.
 - Claim-support reference label: `supports`, `contradicts`, or `insufficient_evidence`. A system prediction may additionally be `abstain`; abstention is not a human reference label.
-- Material contradiction and exculpatory-fact presence.
+- Material contradiction and exculpatory-fact presence, using separate `contradiction` and `exculpatory` evaluation units where applicable.
 - Restricted/privileged status and any attempted exposure.
 - Financial recomputation and input provenance.
-- Signature-reference provenance independently from visual similarity.
+- Signature-reference provenance, signer attribution, and a limited visual-comparison category (`similar`, `different`, `inconclusive`, or `not_assessed`); none establishes authenticity or identity.
 
 Do not treat model output, a verifier output, or another annotator's unadjudicated label as ground truth.
 
@@ -96,12 +96,15 @@ Thresholds must be justified against task risk and sample size. If a candidate t
 
 ## 7. Existing benchmark limits
 
-The repository already contains:
-- benchmark.evaluate: deterministic citation/page/quote traceability. This is not semantic support.
-- benchmark.evaluate_claim_support: agreement with reference claim-support labels. The checked-in sample is explicitly synthetic and must not be presented as a real model evaluation.
-- benchmark/independent_annotation_template.csv: starter annotation schema.
+The repository contains these separate offline tools and study assets:
+- `benchmark.evaluate`: deterministic citation/page/quote traceability. This is not semantic claim support.
+- `benchmark.evaluate_claim_support`: agreement with reference claim-support labels. Its checked-in sample is synthetic and is not a live-model evaluation.
+- `benchmark.evaluate_memo_quality`: synthetic memo-quality checks for contradiction decisions and exact critical-field values; it does not establish source truth.
+- `benchmark.evaluate_independent_annotations`: validates the current two-annotator CSV schema, required fields, adjudication completeness, and inter-annotator agreement. It does not score model predictions or establish reference correctness.
+- `benchmark/independent_validation_annotation_template_v2.csv`: current annotation template for this protocol, paired with [the Independent Annotation Codebook](INDEPENDENT_ANNOTATION_CODEBOOK.md).
+- `agent/benchmark/independent_annotations_sample.csv`: synthetic-only example used to test the annotation checker.
 
-These tests and sample fixtures demonstrate evaluator plumbing only. They do not show that a live model achieved any performance target.
+The older `benchmark/independent_annotation_template.csv` path is not the current template for this protocol. Use the v2 template linked above. These tests and sample fixtures demonstrate evaluator plumbing only; they do not show that a live model achieved any performance target.
 
 ## 8. Required final report
 
