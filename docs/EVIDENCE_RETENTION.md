@@ -21,7 +21,18 @@ For each document referenced by the selected case record, the command reports:
 - The local purge counts and status recorded on the latest applicable privilege flag in this case record. Transcription and rendered-page counts are document-specific; analysis-cache purge counts refer to the shared analysis-cache directory and are not attributed to a single document.
 - Whether a provider Files API upload ID is recorded and the deletion / retention-review statuses recorded by a human workflow.
 - A source-binding summary for current facts. Legacy facts without a recorded source hash remain unbound.
+- Whether any path component under the local workspace is a symbolic link. Unsafe paths are not followed by the inventory.
 
+## Audit assurance and limits
+
+`case_audit_integrity: verified` means the local case snapshot and its local SHA-256 journal chain are internally consistent. It does **not** by itself mean that the journal is HMAC-authenticated or independently immutable.
+
+The report exposes an `audit_verification` object:
+- `scope: local_chain_only` means only local files were checked.
+- `hmac_authentication_status: verified` means the configured HMAC key was used to verify the journal signatures; `not_configured` means the local chain has no keyed authentication.
+- `remote_anchor_status: not_checked` is explicit because this command never contacts S3 or another remote audit backend. When remote audit is configured, `audit_warnings` says that its WORM/Object Lock status remains unknown.
+
+Without HMAC, a party able to rewrite both the local case snapshot and journal could recompute the unkeyed hashes. Even with HMAC, this local report does not independently attest host integrity, key custody, or provider-side deletion. The production-readiness and security/privacy gates remain separate; the local no-cost profile is not approved for restricted case materials.
 ## Status interpretation
 
 - `available`: the local source and currently inspectable derived artifacts appear available and the case audit is verified; this is not a provenance or authenticity verification.
@@ -32,6 +43,9 @@ For each document referenced by the selected case record, the command reports:
 
 Artifact-level `purged_by_recorded_privilege_action` means only that this run's verified audit and case record report a completed cleanup and a positive removal count for that artifact category. Analysis-cache cleanup is reported separately as `global_purge_recorded`: the underlying purge routine clears the shared analysis-cache directory, so its file count must not be read as the count for the selected document. Attribution is limited to this run's recorded privilege flags. A purge recorded in another run may therefore appear as `missing_unattributed` here. Analysis-cache purge counts are explicitly scoped to the shared cache directory and are never claimed as document-specific. If the case audit is not verified, purge metadata is treated as untrusted and is never used to attribute a missing artifact.
 
+## Inventory scope
+
+The command reports document IDs referenced by the selected run's case record (`read_ids`, facts, or privilege flags). It is not a complete inventory of every document in the case source folder or of artifacts stored outside the local workspace.
 ## Recovery boundaries
 
 The report never writes files, restores the original source, regenerates page images, recreates transcripts, reads transcript text, scans analysis-cache contents, or contacts a model provider, AWS, S3, or another remote service.
