@@ -459,6 +459,65 @@ class KitTest(unittest.TestCase):
         self.assertEqual(original, legacy_path.read_bytes())
         self.assertFalse((legacy_root / "workspace" / "audit").exists())
 
+    def test_case_record_read_only_loader_rejects_symlinked_workspace_ancestor(self) -> None:
+        self.case()
+        workspace = self.root / "workspace"
+        relocated = self.root / "workspace-real"
+        workspace.rename(relocated)
+        try:
+            workspace.symlink_to(relocated, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(workspace)
+            self.skipTest(f"directory symlinks are unavailable: {type(error).__name__}")
+        try:
+            with self.assertRaisesRegex(case_record.AuditIntegrityError, "symbolic link"):
+                CaseRecord.load_read_only(self.root, self.run_id)
+        finally:
+            workspace.unlink(missing_ok=True)
+            relocated.rename(workspace)
+
+    def test_evidence_retention_report_rejects_symlinked_cache_ancestor(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        cache_root = self.root / "workspace" / "cache"
+        relocated = self.root / "workspace" / "cache-real"
+        cache_root.rename(relocated)
+        try:
+            cache_root.symlink_to(relocated, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(cache_root)
+            self.skipTest(f"directory symlinks are unavailable: {type(error).__name__}")
+        try:
+            result = build_retention_report(
+                self.root, case.data, audit_integrity=case.audit_integrity
+            )
+            self.assertEqual("unsafe_symlink", result["documents"][0]["transcript_cache"]["status"])
+        finally:
+            cache_root.unlink(missing_ok=True)
+            relocated.rename(cache_root)
+
+    def test_evidence_retention_report_discloses_local_audit_assurance(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        case = self.case()
+        result = build_retention_report(
+            self.root,
+            case.data,
+            audit_integrity="verified",
+            audit_hmac_authenticated=False,
+            remote_audit_configured=True,
+        )
+        self.assertEqual("local_chain_only", result["audit_verification"]["scope"])
+        self.assertEqual("not_configured", result["audit_verification"]["hmac_authentication_status"])
+        self.assertEqual("not_checked", result["audit_verification"]["remote_anchor_status"])
+        self.assertTrue(result["audit_verification"]["remote_audit_configured"])
+        self.assertEqual(2, len(result["audit_warnings"]))
+        self.assertTrue(any("HMAC authentication is not configured" in item for item in result["audit_warnings"]))
+        self.assertTrue(any("Remote audit is configured but was not contacted" in item for item in result["audit_warnings"]))
+
     def test_evidence_retention_report_identifies_available_local_artifacts(self) -> None:
         from agent_kit.evidence_retention import build_retention_report
 
