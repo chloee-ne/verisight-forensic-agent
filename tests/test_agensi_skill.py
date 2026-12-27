@@ -39,6 +39,42 @@ class AgensiSkillPackageTests(unittest.TestCase):
         self.assertIn("qualified human", content)
         self.assertIn("privileged", content)
 
+    def test_skill_discloses_buyer_agent_data_flow_and_tool_free_default(self) -> None:
+        content = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").lower()
+        self.assertIn("runs inside the buyer's connected ai agent", content)
+        self.assertIn("does not require or configure any agensi tool", content)
+        self.assertIn("model provider", content)
+        self.assertIn("tool-free use does not mean local-only processing", content)
+        self.assertIn("tool provider", content)
+        script = (SKILL_DIR / "scripts" / "calculate_exposure.py").read_text(encoding="utf-8").lower()
+        self.assertNotIn("requests.", script)
+        self.assertNotIn("urllib.request", script)
+
+    def test_pdf_page_mapping_and_scan_limits_are_explicit(self) -> None:
+        content = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").lower()
+        rules = (SKILL_DIR / "references" / "evidence-rules.md").read_text(encoding="utf-8").lower()
+        verification = (SKILL_DIR / "references" / "verification-rules.md").read_text(encoding="utf-8").lower()
+        self.assertIn("page not verified", content)
+        self.assertIn("one-based pdf page index", content)
+        self.assertIn("printed page label", content)
+        self.assertIn("scanned", content)
+        self.assertIn("page not verified", rules)
+        self.assertIn("ocr", rules)
+        self.assertIn("page not verified", verification)
+
+    def test_pdf_template_placeholders_allow_unverified_page_mapping(self) -> None:
+        ledger = (SKILL_DIR / "templates" / "evidence-ledger.md").read_text(encoding="utf-8").lower()
+        memo = (SKILL_DIR / "templates" / "forensic-memo.md").read_text(encoding="utf-8").lower()
+        self.assertIn("page not verified", ledger)
+        self.assertIn("printed label", ledger)
+        self.assertIn("page not verified", memo)
+        self.assertIn("extraction method", memo)
+
+    def test_skill_explicitly_disclaims_legal_advice_and_signature_authentication(self) -> None:
+        content = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").lower()
+        self.assertIn("does not provide legal advice", content)
+        self.assertIn("does not authenticate signatures", content)
+
     def test_zip_is_flat_and_contains_only_the_eight_package_files(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "verisight-skill.zip"
