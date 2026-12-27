@@ -499,6 +499,90 @@ class KitTest(unittest.TestCase):
             cache_root.unlink(missing_ok=True)
             relocated.rename(cache_root)
 
+    def test_document_inventory_rejects_symlinked_source_documents(self) -> None:
+        inbox = self.root / "workspace" / "inbox"
+        external = self.root / "external-source.pdf"
+        external.write_bytes(b"synthetic external source")
+        linked = inbox / "DOC-LINKED.pdf"
+        try:
+            linked.symlink_to(external)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"file symlinks are unavailable: {type(error).__name__}")
+        with self.assertRaisesRegex(document_text.DocumentError, "symbolic link"):
+            document_text.list_documents(self.root)
+
+    def test_document_cache_rejects_symlinked_cache_directory(self) -> None:
+        cache_path = self.root / "workspace" / "cache"
+        relocated = self.root / "workspace" / "cache-real"
+        document_text.cache(self.root)
+        cache_path.rename(relocated)
+        try:
+            cache_path.symlink_to(relocated, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(cache_path)
+            self.skipTest(f"directory symlinks are unavailable: {type(error).__name__}")
+        try:
+            with self.assertRaisesRegex(document_text.DocumentError, "symbolic link"):
+                document_text.cache(self.root)
+        finally:
+            cache_path.unlink(missing_ok=True)
+            relocated.rename(cache_path)
+
+    def test_transcript_cache_rejects_symlinked_cache_file(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        cache_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        external = self.root / "external-transcript.json"
+        external.write_text(
+            json.dumps({
+                "document_id": "DOC-REPORT",
+                "sha256": document["sha256"],
+                "pages": [{"page": 1, "text": "external"}],
+            }),
+            encoding="utf-8",
+        )
+        cache_path.unlink()
+        try:
+            cache_path.symlink_to(external)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"file symlinks are unavailable: {type(error).__name__}")
+        with self.assertRaisesRegex(document_text.DocumentError, "symbolic link"):
+            document_text.cached_text(self.root, "DOC-REPORT")
+
+    def test_privilege_flag_is_recorded_when_cache_path_is_unsafe(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Synthetic fact before privilege review",
+            "test only",
+        )
+        cache_path = self.root / "workspace" / "cache"
+        relocated = self.root / "workspace" / "cache-real"
+        cache_path.rename(relocated)
+        try:
+            cache_path.symlink_to(relocated, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(cache_path)
+            self.skipTest(f"directory symlinks are unavailable: {type(error).__name__}")
+        try:
+            flag = case.flag_privileged(
+                "DOC-REPORT", "synthetic privilege screening test"
+            )
+            self.assertEqual("failed", flag["local_cache_purge"]["status"])
+            self.assertTrue(case.flagged("DOC-REPORT"))
+            self.assertEqual([], case.data["facts"])
+        finally:
+            cache_path.unlink(missing_ok=True)
+            relocated.rename(cache_path)
+
+
     def test_evidence_retention_report_discloses_local_audit_assurance(self) -> None:
         from agent_kit.evidence_retention import build_retention_report
 
