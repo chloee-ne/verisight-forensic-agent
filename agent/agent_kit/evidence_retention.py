@@ -126,7 +126,12 @@ def build_retention_report(
         transcript_removed = _purge_count(purge, "transcription_cache_files_removed")
         analysis_removed = _purge_count(purge, "analysis_cache_files_removed")
         rendered_removed = _purge_count(purge, "rendered_page_files_removed")
-        if analysis_removed and purge_status == "complete" and purge_attributable:
+        analysis_purge_verified = bool(
+            analysis_removed > 0
+            and purge_status == "complete"
+            and purge_attributable
+        )
+        if analysis_purge_verified:
             any_recorded_purge = True
 
         source_path, source_status, current_sha = _source_for(root, current_id)
@@ -316,20 +321,16 @@ def build_retention_report(
             "analysis_cache": {
                 "status": (
                     "global_purge_recorded"
-                    if analysis_removed and purge_status == "complete" and purge_attributable
+                    if analysis_purge_verified
                     else (
                         "global_purge_reported_unverified"
-                        if analysis_removed and purge_status == "complete"
+                        if analysis_removed > 0 and purge_status == "complete"
                         else "not_individually_inspected"
                     )
                 ),
                 "scope": "shared_analysis_cache_directory",
                 "purge_trigger_document_id": (
-                    current_id
-                    if purge_attributable
-                    and purge_status == "complete"
-                    and (transcript_removed + analysis_removed + rendered_removed) > 0
-                    else None
+                    current_id if analysis_purge_verified else None
                 ),
                 "attributed_to_this_document": False,
                 "removed_files_recorded": analysis_removed,
