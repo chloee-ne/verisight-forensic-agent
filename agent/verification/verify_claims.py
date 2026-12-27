@@ -63,7 +63,12 @@ def run_verification(ctx, memo: dict) -> dict:
 
     # Refuse local quote validation too when any referenced document has an active
     # privilege flag elsewhere in this workspace.
-    document_ids = ctx.case.referenced_document_ids(memo)
+    case = getattr(ctx, "case", None)
+    document_ids = (
+        case.referenced_document_ids(memo)
+        if case is not None
+        else []
+    )
     settings.require_external_data_processing_authorized(
         getattr(ctx, "root", None),
         purpose="verification",
@@ -249,7 +254,12 @@ def run_verification(ctx, memo: dict) -> dict:
 
     # Recheck immediately before the external model request in case another run
     # added a privilege flag while local validation was in progress.
-    document_ids = ctx.case.referenced_document_ids(memo)
+    case = getattr(ctx, "case", None)
+    document_ids = (
+        case.referenced_document_ids(memo)
+        if case is not None
+        else []
+    )
     settings.require_external_data_processing_authorized(
         getattr(ctx, "root", None),
         purpose="verification",
