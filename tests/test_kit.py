@@ -611,6 +611,110 @@ class KitTest(unittest.TestCase):
             self.read(["DOC-REPORT", "DOC-NOPE"])
 
     # ---- the case record -------------------------------------------------------------
+    def test_recorded_fact_is_bound_to_source_and_transcript_hashes(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        page_image = self.root / "workspace/inbox/pages/DOC-REPORT-p1.png"
+        case = self.case()
+        fact = case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records 21 open severity-one defects.",
+        )
+
+        self.assertEqual(document["sha256"], fact["source_document_sha256"])
+        self.assertEqual(document["file"], fact["source_filename"])
+        self.assertEqual(
+            hashlib.sha256(transcript_path.read_bytes()).hexdigest(),
+            fact["transcript_sha256"],
+        )
+        self.assertEqual(
+            hashlib.sha256(page_image.read_bytes()).hexdigest(),
+            fact["source_page_image_sha256"],
+        )
+        self.assertEqual(
+            document_text.TRANSCRIPTION_PROMPT_VERSION,
+            fact["transcription_prompt_version"],
+        )
+        self.assertEqual(
+            document_text.cached_text(self.root, "DOC-REPORT")["source"],
+            fact["transcription_source"],
+        )
+
+        audit_detail = case.data["audit"][-1]["detail"]
+        self.assertEqual(fact["source_document_sha256"], audit_detail["source_document_sha256"])
+        self.assertEqual(fact["transcript_sha256"], audit_detail["transcript_sha256"])
+        self.assertEqual(fact["source_page_image_sha256"], audit_detail["source_page_image_sha256"])
+
+    def test_source_change_invalidates_the_previous_transcription_cache(self) -> None:
+        self.read(["DOC-REPORT"])
+        source_pdf = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        source_pdf.write_bytes(source_pdf.read_bytes() + b"source-version-changed")
+
+        self.assertIsNone(document_text.cached_text(self.root, "DOC-REPORT"))
+        self.assertIsNone(document_text.page_text(self.root, "DOC-REPORT", 1))
+
+    def test_page_evidence_rejects_source_change_during_verification(self) -> None:
+        self.read(["DOC-REPORT"])
+        original_loader = document_text._load_cached_text
+
+        def change_source_after_loading(root, document):
+            loaded = original_loader(root, document)
+            source_path = root / "workspace/inbox" / document["file"]
+            source_path.write_bytes(source_path.read_bytes() + b"changed-during-check")
+            return loaded
+
+        with mock.patch.object(
+            document_text,
+            "_load_cached_text",
+            side_effect=change_source_after_loading,
+        ):
+            with self.assertRaisesRegex(
+                document_text.DocumentError, "changed during evidence verification"
+            ):
+                document_text.page_evidence(self.root, "DOC-REPORT", 1)
+
+    def test_cached_transcript_rejects_wrong_document_identity_or_hash(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        record = json.loads(transcript_path.read_text(encoding="utf-8"))
+        record["sha256"] = "f" * 64
+        transcript_path.write_text(json.dumps(record), encoding="utf-8")
+
+        with self.assertRaisesRegex(
+            document_text.DocumentError, "does not match the current document"
+        ):
+            document_text.cached_text(self.root, "DOC-REPORT")
+
+    def test_cached_transcript_rejects_incomplete_or_unordered_pages(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        record = json.loads(transcript_path.read_text(encoding="utf-8"))
+        record["pages"] = [{"page": 2, "text": "forged page one"}]
+        transcript_path.write_text(json.dumps(record), encoding="utf-8")
+
+        with self.assertRaisesRegex(
+            document_text.DocumentError, "complete ordered page sequence"
+        ):
+            document_text.cached_text(self.root, "DOC-REPORT")
+
     def test_record_fact_refuses_an_invented_quote_and_reports_progress(self) -> None:
         self.read(["DOC-REPORT"])
         case = self.case()
