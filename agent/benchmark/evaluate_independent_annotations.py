@@ -54,12 +54,8 @@ CATEGORICAL_FIELDS = {
 }
 CLAIM_SUPPORT_LABELS = {
     "supports",
-    "partially_supported",
-    "unsupported",
     "contradicts",
-    "contradicted",
     "insufficient_evidence",
-    "abstain",
 }
 EVALUATION_UNIT_TYPES = {
     "page_inventory",
