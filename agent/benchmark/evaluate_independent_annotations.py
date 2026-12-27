@@ -190,6 +190,11 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
             )
 
         annotator_pairs.add(tuple(sorted((annotator_1, annotator_2))))
+        if len(annotator_pairs) > 1:
+            raise ValueError(
+                "one CSV must use the same two annotators for every evaluation unit; "
+                "split the study by annotator pair"
+            )
         adjudicator = str(row.get("adjudicator_id") or "").strip()
         rationale = str(row.get("adjudication_rationale") or "").strip()
         row_has_adjudicated_value = any(
