@@ -119,9 +119,12 @@ class ScriptedModel:
                 ),
                 "usage": {"input_tokens": 900, "output_tokens": 60},
             }
-        if "CLAIMS TO CHECK" in text:
+        if "FORENSIC MEMO QUALITY REVIEW" in text or "CLAIMS TO CHECK" in text:
             return {
-                "output_text": json.dumps({"unsupported": self.unsupported(text)}),
+                "output_text": json.dumps({
+                    "unsupported": self.unsupported(text),
+                    "contradictions": [],
+                }),
                 "usage": {"input_tokens": 1800, "output_tokens": 60},
             }
         if "You are performing a visual signature consistency screening" in text:
