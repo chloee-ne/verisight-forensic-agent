@@ -200,6 +200,19 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
             result["fields"]["signature_reference_provenance"]["exact_agreement_rate"],
         )
 
+    def test_boolean_annotation_fields_use_controlled_values(self) -> None:
+        row = make_row()
+        row["annotator_1_page_legible"] = "probably"
+        with self.assertRaisesRegex(ValueError, "invalid page_legible value"):
+            evaluate_rows([row])
+
+    def test_one_csv_uses_one_annotation_version(self) -> None:
+        first = make_row("U-001")
+        second = make_row("U-002")
+        second["annotation_version"] = "2"
+        with self.assertRaisesRegex(ValueError, "single annotation_version"):
+            evaluate_rows([first, second])
+
     def test_claim_support_labels_are_controlled(self) -> None:
         for invalid_label in (
             "looks-good",
@@ -257,6 +270,25 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
             0.0,
             result["fields"]["ground_truth_value"]["exact_agreement_rate"],
         )
+
+    def test_csv_reader_rejects_duplicate_header_names(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "duplicate.csv"
+            path.write_text("study_id,study_id\\nS1,S1\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate header"):
+                evaluate_csv(path)
+
+    def test_csv_reader_rejects_malformed_row_width(self) -> None:
+        row = make_row()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "wide.csv"
+            with path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=ALL_COLUMNS)
+                writer.writeheader()
+                writer.writerow(row)
+                handle.write("extra\\n")
+            with self.assertRaisesRegex(ValueError, "fewer values than the CSV header"):
+                evaluate_csv(path)
 
     def test_csv_reader_accepts_utf8_bom(self) -> None:
         row = make_row()
