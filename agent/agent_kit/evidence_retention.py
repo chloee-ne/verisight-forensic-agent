@@ -256,8 +256,14 @@ def build_retention_report(
                     "or rendering was attempted."
                 )
         if analysis_removed:
+            verification_label = (
+                "verified local audit" if purge_attributable
+                else "unverified case record"
+            )
             guidance.append(
-                "The case record reports removed analysis-cache files. Analysis is not "
+                f"The {verification_label} records that {analysis_removed} file(s) were removed "
+                "from the shared analysis-cache directory during this privilege cleanup. "
+                "This count is not attributable to this document alone. Analysis is not "
                 "reconstructed by this report; any re-analysis needs separate authorization."
             )
         if provider_file_recorded and provider_deletion_status != "deleted_from_files_api":
@@ -307,14 +313,17 @@ def build_retention_report(
             "rendered_pages": {"status": rendered_status},
             "analysis_cache": {
                 "status": (
-                    "removed_by_recorded_privilege_action"
+                    "global_purge_recorded"
                     if analysis_removed and purge_status == "complete" and purge_attributable
                     else (
-                        "reported_removed_unverified"
+                        "global_purge_reported_unverified"
                         if analysis_removed and purge_status == "complete"
                         else "not_individually_inspected"
                     )
                 ),
+                "scope": "shared_analysis_cache_directory",
+                "purge_trigger_document_id": current_id,
+                "attributed_to_this_document": False,
                 "removed_files_recorded": analysis_removed,
             },
             "privilege": {
