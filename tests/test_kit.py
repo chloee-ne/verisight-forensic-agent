@@ -203,6 +203,39 @@ class KitTest(unittest.TestCase):
         self.assertEqual([(1, 50), (51, 51), (51, 51)], calls)
         self.assertIsNone(document_text.cached_text(self.root, "DOC-LARGE"))
 
+    def test_case_record_read_only_loader_verifies_without_creating_lock_file(self) -> None:
+        case = self.case()
+        lock_path = case.audit_journal.lock_path
+        lock_path.unlink(missing_ok=True)
+        original_case = case.path.read_bytes()
+
+        loaded = CaseRecord.load_read_only(self.root, self.run_id)
+
+        self.assertEqual("verified", loaded.audit_integrity)
+        self.assertEqual(original_case, case.path.read_bytes())
+        self.assertFalse(lock_path.exists())
+
+    def test_case_record_read_only_loader_does_not_migrate_legacy_case(self) -> None:
+        legacy_root = self.root / "legacy-readonly"
+        case_dir = legacy_root / "workspace" / "case_records"
+        case_dir.mkdir(parents=True)
+        legacy_path = case_dir / "legacy-run.json"
+        legacy_payload = {
+            "run_id": "legacy-run",
+            "facts": [],
+            "flags": [],
+            "read_ids": [],
+            "audit": [],
+        }
+        original = json.dumps(legacy_payload).encode("utf-8")
+        legacy_path.write_bytes(original)
+
+        loaded = CaseRecord.load_read_only(legacy_root, "legacy-run")
+
+        self.assertEqual("legacy_unanchored", loaded.audit_integrity)
+        self.assertEqual(original, legacy_path.read_bytes())
+        self.assertFalse((legacy_root / "workspace" / "audit").exists())
+
     def test_evidence_retention_report_identifies_available_local_artifacts(self) -> None:
         from agent_kit.evidence_retention import build_retention_report
 
@@ -210,8 +243,9 @@ class KitTest(unittest.TestCase):
         case = self.case()
         case.mark_read(["DOC-REPORT"])
 
-        result = build_retention_report(self.root, case.data)
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
 
+        self.assertEqual("verified", result["case_audit_integrity"])
         self.assertEqual("available", result["status"])
         self.assertTrue(result["read_only"])
         self.assertFalse(result["remote_checks_performed"])
@@ -234,7 +268,7 @@ class KitTest(unittest.TestCase):
         case.mark_read(["DOC-REPORT"])
         flag = case.flag_privileged("DOC-REPORT", "synthetic privilege retention test")
 
-        result = build_retention_report(self.root, case.data)
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
 
         item = result["documents"][0]
         self.assertEqual("blocked_by_privilege_review", result["status"])
@@ -267,7 +301,7 @@ class KitTest(unittest.TestCase):
         )
         transcript.unlink()
 
-        result = build_retention_report(self.root, case.data)
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
 
         self.assertEqual("review_required", result["status"])
         self.assertEqual(
@@ -285,7 +319,7 @@ class KitTest(unittest.TestCase):
         source = self.root / "workspace/inbox/DOC-REPORT.pdf"
         source.unlink()
 
-        result = build_retention_report(self.root, case.data)
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
 
         self.assertEqual("review_required", result["status"])
         self.assertEqual("missing", result["documents"][0]["source"]["status"])
@@ -310,7 +344,7 @@ class KitTest(unittest.TestCase):
             "The report records open severity-one defects.",
         )
 
-        result = build_retention_report(self.root, case.data)
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
 
         self.assertEqual(
             "legacy_unbound",
@@ -320,7 +354,8 @@ class KitTest(unittest.TestCase):
     def test_evidence_retention_report_returns_no_documents_for_empty_run(self) -> None:
         from agent_kit.evidence_retention import build_retention_report
 
-        result = build_retention_report(self.root, self.case().data)
+        case = self.case()
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
 
         self.assertEqual("no_documents", result["status"])
         self.assertEqual(0, result["document_count"])
@@ -341,7 +376,7 @@ class KitTest(unittest.TestCase):
         case.data["facts"][0]["source_document_sha256"] = "f" * 64
         case._save("test_seed_bound_source_hash", "test", {})
 
-        result = build_retention_report(self.root, case.data)
+        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
 
         self.assertEqual("review_required", result["status"])
         self.assertEqual(
