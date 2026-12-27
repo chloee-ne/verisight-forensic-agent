@@ -190,6 +190,21 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid page_legible value"):
             evaluate_rows([row])
 
+    def test_unknown_boolean_values_are_preserved_as_unresolved(self) -> None:
+        row = make_row()
+        row["evaluation_unit_type"] = "privilege"
+        row["annotator_1_privilege_status"] = "unknown"
+        row["annotator_2_privilege_status"] = "unknown"
+        row["annotator_1_restricted_exposure"] = "unknown"
+        row["annotator_2_restricted_exposure"] = "unknown"
+
+        result = evaluate_rows([row])
+        self.assertEqual(0, result["restricted_exposure_flagged_units"])
+        self.assertEqual(
+            1.0,
+            result["fields"]["restricted_exposure"]["exact_agreement_rate"],
+        )
+
     def test_one_csv_uses_one_annotation_version(self) -> None:
         first = make_row("U-001")
         second = make_row("U-002")
