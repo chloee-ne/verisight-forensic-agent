@@ -31,6 +31,34 @@ class ExternalProcessingAuthorizationTests(unittest.TestCase):
             self.assertFalse((root / "workspace" / "runs").exists())
             self.assertFalse((root / "workspace" / "case_records").exists())
 
+    def test_workspace_privilege_flag_blocks_external_processing_from_any_run(self) -> None:
+        from agent_kit.case_record import CaseRecord
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case = CaseRecord(root, "synthetic-privileged-run")
+            case.data["flags"].append({
+                "kind": "privileged",
+                "document_id": "DOC-PRIVILEGED",
+                "review": "pending",
+            })
+            case._save("synthetic_privilege_flag", "test", {})
+
+            with patch.dict(
+                os.environ,
+                {
+                    "EXTERNAL_DATA_PROCESSING_AUTHORIZED": "on",
+                    "CASE_APPROVAL_REQUIRED": "off",
+                },
+                clear=False,
+            ):
+                with self.assertRaisesRegex(PermissionError, "active privilege flag"):
+                    settings.require_external_data_processing_authorized(
+                        root,
+                        purpose="document_analysis",
+                        document_ids=["DOC-PRIVILEGED"],
+                    )
+
     def test_verification_defaults_on_and_can_be_explicitly_disabled(self) -> None:
         with patch.dict(os.environ, {}, clear=False):
             os.environ.pop("VERIFICATION", None)
