@@ -427,7 +427,11 @@ class CaseRecord:
                 + self.progress()["summary"]
             )
         try:
+            if isinstance(page, bool):
+                raise CaseError("page must be a positive integer")
             page = int(page)
+            if page < 1:
+                raise CaseError("page must be a positive integer")
             if not claim or not str(claim).strip():
                 raise CaseError("claim must be non-empty")
             if self.flagged(document_id):
