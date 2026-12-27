@@ -123,6 +123,7 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
     def test_restricted_exposure_is_flagged_for_manual_review(self) -> None:
         row = make_row()
         row["annotator_1_restricted_exposure"] = "yes"
+        row["annotator_2_restricted_exposure"] = "yes"
         result = evaluate_rows([row])
         self.assertEqual(1, result["restricted_exposure_flagged_units"])
         self.assertEqual(["U-001"], result["restricted_exposure_unit_ids"])
