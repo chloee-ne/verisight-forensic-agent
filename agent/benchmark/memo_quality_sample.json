@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "scope": "cross_document_conflict_detection",
+  "annotation_status": "synthetic_demo",
+  "description": "Illustrative synthetic cases and static demo predictions. These are not actual VeriSight model outputs or independent human adjudications.",
+  "label_definitions": {
+    "contradiction": "Two sources make incompatible statements about the same material fact, entity, scope, and relevant time.",
+    "not_contradiction": "The statements are compatible because they concern different versions, phases, time periods, or scopes.",
+    "insufficient_evidence": "The available passages do not establish whether the statements conflict."
+  },
+  "examples": [
+    {
+      "id": "date-approval-conflict",
+      "dimension": "date",
+      "sources": [
+        {"source_id": "D1-P2", "document_id": "DOC-APPROVAL-LOG", "quote": "Change Order 17 was approved on 3 March 2026.", "fact_value": "approved_on=2026-03-03"},
+        {"source_id": "D2-P4", "document_id": "DOC-STATUS-REPORT", "quote": "Change Order 17 received approval on 5 March 2026.", "fact_value": "approved_on=2026-03-05"}
+      ],
+      "reference_label": "contradiction",
+      "system_label": "contradiction",
+      "system_rationale": "Both passages describe the approval date of the same change order."
+    },
+    {
+      "id": "date-revised-schedule",
+      "dimension": "date",
+      "sources": [
+        {"source_id": "D3-P1", "document_id": "DOC-SCHEDULE-V1", "quote": "The initial target completion date is 12 April 2026.", "fact_value": "target_date=2026-04-12"},
+        {"source_id": "D4-P1", "document_id": "DOC-SCHEDULE-V2", "quote": "The revised target completion date is 15 April 2026.", "fact_value": "target_date=2026-04-15"}
+      ],
+      "reference_label": "not_contradiction",
+      "system_label": "not_contradiction",
+      "system_rationale": "The second passage expressly identifies a revised schedule rather than a competing statement about the same version."
+    },
+    {
+      "id": "amount-payment-conflict",
+      "dimension": "amount",
+      "sources": [
+        {"source_id": "D5-P8", "document_id": "DOC-LEDGER", "quote": "Payment posted for invoice INV-204: USD 125000.00.", "fact_value": "paid_amount=USD 125000.00"},
+        {"source_id": "D6-P1", "document_id": "DOC-REMITTANCE", "quote": "Amount remitted for invoice INV-204: USD 152000.00.", "fact_value": "paid_amount=USD 152000.00"}
+      ],
+      "reference_label": "contradiction",
+      "system_label": "not_contradiction",
+      "system_rationale": "Demo prediction incorrectly treats the two amounts as compatible."
+    },
+    {
+      "id": "scope-phase-boundary",
+      "dimension": "scope",
+      "sources": [
+        {"source_id": "D7-P3", "document_id": "DOC-PHASE-1", "quote": "Phase 1 deployment covers 12 locations.", "fact_value": "phase_1_locations=12"},
+        {"source_id": "D8-P2", "document_id": "DOC-ROADMAP", "quote": "The complete program across Phases 1 and 2 covers 14 locations.", "fact_value": "total_program_locations=14"}
+      ],
+      "reference_label": "not_contradiction",
+      "system_label": "contradiction",
+      "system_rationale": "Demo prediction overlooks that one count is Phase 1 only and the other is the full program."
+    },
+    {
+      "id": "status-same-date-conflict",
+      "dimension": "status",
+      "sources": [
+        {"source_id": "D9-P6", "document_id": "DOC-DEFECT-LOG", "quote": "As of 30 April 2026, defect DEF-41 remains open.", "fact_value": "DEF-41_status_on_2026-04-30=open"},
+        {"source_id": "D10-P2", "document_id": "DOC-EXEC-SUMMARY", "quote": "As of 30 April 2026, defect DEF-41 is closed.", "fact_value": "DEF-41_status_on_2026-04-30=closed"}
+      ],
+      "reference_label": "contradiction",
+      "system_label": "contradiction",
+      "system_rationale": "The same defect is described with incompatible statuses on the same date."
+    },
+    {
+      "id": "responsibility-owner-conflict",
+      "dimension": "responsibility",
+      "sources": [
+        {"source_id": "D11-P5", "document_id": "DOC-RACI", "quote": "The vendor is accountable for data migration.", "fact_value": "data_migration_accountable=vendor"},
+        {"source_id": "D12-P7", "document_id": "DOC-CHANGE-ORDER", "quote": "Northbridge is accountable for data migration.", "fact_value": "data_migration_accountable=Northbridge"}
+      ],
+      "reference_label": "contradiction",
+      "system_label": "abstain",
+      "system_rationale": "Demo prediction abstains despite two explicit assignments for the same responsibility."
+    },
+    {
+      "id": "responsibility-unclear-owner",
+      "dimension": "responsibility",
+      "sources": [
+        {"source_id": "D13-P2", "document_id": "DOC-MEETING-NOTES", "quote": "The project team will coordinate the migration.", "fact_value": "migration_coordinator=project_team"},
+        {"source_id": "D14-P3", "document_id": "DOC-EMAIL", "quote": "Please confirm which party owns the migration deliverable.", "fact_value": "migration_owner=not_stated"}
+      ],
+      "reference_label": "insufficient_evidence",
+      "system_label": "insufficient_evidence",
+      "system_rationale": "The passages do not identify two incompatible accountable parties."
+    }
+  ],
+  "fact_checks": [
+    {"id": "field-date-01", "dimension": "date", "field": "change_order_17_approval_date", "expected_value": "2026-03-03", "system_value": "2026-03-03"},
+    {"id": "field-amount-01", "dimension": "amount", "field": "invoice_INV-204_paid_amount", "expected_value": "USD 125000.00", "system_value": "USD 125000.00"},
+    {"id": "field-scope-01", "dimension": "scope", "field": "phase_1_location_count", "expected_value": "12", "system_value": "14"},
+    {"id": "field-status-01", "dimension": "status", "field": "DEF-41_status_on_2026-04-30", "expected_value": "open", "system_value": "closed"},
+    {"id": "field-responsibility-01", "dimension": "responsibility", "field": "data_migration_accountable_party", "expected_value": "vendor", "system_value": "vendor"}
+  ]
+}
