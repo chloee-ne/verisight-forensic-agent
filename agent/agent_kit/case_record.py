@@ -273,6 +273,7 @@ class CaseRecord:
                 "source_filename",
                 "source_modality",
                 "source_document_sha256",
+                "source_page_image_sha256",
                 "transcript_sha256",
                 "transcription_prompt_version",
                 "transcription_source",
@@ -301,7 +302,13 @@ class CaseRecord:
             page = fact.get("page")
             source_path: Path | None = None
 
-            if not isinstance(document_id, str) or not document_id:
+            document_id_safe = (
+                isinstance(document_id, str)
+                and bool(document_id)
+                and Path(document_id).name == document_id
+                and document_id not in {".", ".."}
+            )
+            if not document_id_safe:
                 issues.append("invalid_document_id")
             if (
                 not isinstance(filename, str)
@@ -433,7 +440,7 @@ class CaseRecord:
             if page_image_hash is not None:
                 if not isinstance(page_image_hash, str) or allowed_hash.fullmatch(page_image_hash) is None:
                     issues.append("invalid_source_page_image_sha256")
-                elif not isinstance(document_id, str) or isinstance(page, bool) or not isinstance(page, int) or page < 1:
+                elif not document_id_safe or isinstance(page, bool) or not isinstance(page, int) or page < 1:
                     issues.append("source_page_image_locator_invalid")
                 else:
                     page_image_path = self.root / "workspace" / "inbox" / "pages" / f"{document_id}-p{page}.png"
