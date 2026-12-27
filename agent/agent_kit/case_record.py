@@ -556,11 +556,11 @@ class CaseRecord:
         actor = str(actor or "").strip()
         if not actor:
             raise CaseError("flag actor/reviewer is required")
-        document = document_text.get_document(self.root, document_id)
-
-        # Remove local derived copies, but preserve the original source and provider
-        # file registry so an authorized operator can investigate external retention.
+        # A missing or unsafe source must not prevent the privilege flag from
+        # excluding the document and withdrawing its facts. In that case, local cleanup
+        # remains failed/unverified and a human must resolve the source-path problem.
         try:
+            document = document_text.get_document(self.root, document_id)
             local_purge = document_text.purge_local_document_caches(self.root, document)
             local_purge["status"] = "complete"
         except (OSError, document_text.DocumentError) as error:
