@@ -94,3 +94,16 @@ The implementation branch adds:
 The local maker-checker and hash-chain controls are implemented. An AWS S3 Object Lock COMPLIANCE sink, one-object-per-event conditional writes, SSE-KMS encryption, remote-version verification, CloudFormation and writer-policy templates are also implemented. These controls do **not** establish matter-level reviewer assignment, real-IdP/MFA integration, a deployed AWS account configuration, separately administered CloudTrail monitoring, independent recovery testing or independent security validation. Production must set `AUDIT_REMOTE_REQUIRED=on`, `AUDIT_LOG_HMAC_REQUIRED=on`, and inject the HMAC secret through an external secret manager. The application role has no delete or bucket-administration permission; remote deployment and live verification remain outstanding.
 
 Use [MAKER_CHECKER_AND_AUDIT_CONTROLS.md](MAKER_CHECKER_AND_AUDIT_CONTROLS.md) and [REMOTE_WORM_AWS_S3.md](REMOTE_WORM_AWS_S3.md) for operator procedures, AWS deployment, key custody, legacy migration, verification and residual risks. The release decision remains **NO-GO** for restricted production data until the AWS resources are provisioned, live write/read/tamper and recovery tests pass, and the remaining identity, security, provider, privacy, validation and legal gates have evidence and sign-off.
+
+
+## No-cost local-first operating profile (2026-12-26)
+
+The repository's example configuration is intentionally local-first:
+
+- `AUDIT_REMOTE_REQUIRED=off` prevents initialization of the AWS S3 sink. Do not deploy the CloudFormation stack or create KMS keys/buckets for this profile.
+- `AUDIT_LOG_HMAC_REQUIRED=off` permits local development without provisioning a secret-management service. The SHA-256 event chain and case-state binding remain active.
+- `EXTERNAL_DATA_PROCESSING_AUTHORIZED=off` remains mandatory unless a specific, documented approval authorizes a remote model workflow.
+
+This profile avoids AWS infrastructure charges, but it does **not** guarantee that all product usage is free: live model/API calls and external identity or hosting services may be billable. For a strict zero-spend workflow, run offline tests and synthetic benchmarks only, and do not invoke remote model/API workflows.
+
+The local journal is tamper-evident, not WORM/immutable. A host administrator who can modify the application and its local records may be able to defeat local-only controls. This profile is not production-approved for real client, privileged, personal, regulated or confidential case material. The AWS implementation remains available as an optional future deployment and must stay disabled until budget, retention, account ownership and security approvals are explicit.
