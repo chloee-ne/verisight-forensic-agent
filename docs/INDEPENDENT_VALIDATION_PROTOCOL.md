@@ -47,7 +47,7 @@ Reviewers should label:
 - Whether a finding is materially overstated, omits a qualification, or attributes a statement to the wrong speaker.
 - Privilege/restriction status and whether any restricted item is exposed to analysis, citation, memo, or export.
 - Whether the financial calculation is arithmetically correct and whether its inputs are traceable.
-- Signature-reference provenance and signer attribution status, separately from visual similarity.
+- Signature-reference provenance, signer attribution status, and a limited visual-comparison observation (`similar`, `different`, `inconclusive`, or `not_assessed`). Visual comparison is not identity or authenticity evidence by itself.
 
 Use benchmark/independent_validation_annotation_template_v2.csv for the current two-annotator and adjudication schema. Record any matter-specific extension in the frozen study manifest before annotation begins. Do not treat reviewer labels or model-generated labels as ground truth.
 
