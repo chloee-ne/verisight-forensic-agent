@@ -93,6 +93,10 @@ class CaseRecord:
             raise AuditIntegrityError("case record is unreadable or invalid") from error
         if not isinstance(data, dict):
             raise AuditIntegrityError("case record must be a JSON object")
+        if data.get("run_id") != run_id:
+            raise AuditIntegrityError(
+                "case record run ID does not match its requested path"
+            )
 
         instance = cls.__new__(cls)
         instance.root = root
