@@ -411,6 +411,120 @@ class KitTest(unittest.TestCase):
         self.assertEqual("F2", second["id"])
         self.assertEqual(["F2"], case.data["checklist"]["not_ready"]["facts"])
 
+    def test_evidence_retention_report_identifies_available_local_artifacts(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+
+        result = build_retention_report(self.root, case.data)
+
+        self.assertEqual("available", result["status"])
+        self.assertTrue(result["read_only"])
+        self.assertFalse(result["remote_checks_performed"])
+        self.assertFalse(result["recovery_performed"])
+        self.assertEqual("present", result["documents"][0]["source"]["status"])
+        self.assertEqual(
+            "present_unverified",
+            result["documents"][0]["transcript_cache"]["status"],
+        )
+        self.assertEqual(
+            "verified_manifest_and_pages",
+            result["documents"][0]["rendered_pages"]["status"],
+        )
+
+    def test_evidence_retention_report_attributes_privilege_purge_without_restoring(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        flag = case.flag_privileged("DOC-REPORT", "synthetic privilege retention test")
+
+        result = build_retention_report(self.root, case.data)
+
+        item = result["documents"][0]
+        self.assertEqual("blocked_by_privilege_review", result["status"])
+        self.assertEqual("active", item["privilege"]["status"])
+        self.assertEqual("present", item["source"]["status"])
+        self.assertEqual(
+            "purged_by_recorded_privilege_action",
+            item["transcript_cache"]["status"],
+        )
+        self.assertEqual(
+            "purged_by_recorded_privilege_action",
+            item["rendered_pages"]["status"],
+        )
+        self.assertEqual("complete", item["local_purge"]["status"])
+        self.assertTrue(any("blocked" in message for message in item["recovery_guidance"]))
+        self.assertFalse(result["recovery_performed"])
+        self.assertEqual("complete", flag["local_cache_purge"]["status"])
+
+    def test_evidence_retention_report_distinguishes_unattributed_missing_transcript(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        transcript.unlink()
+
+        result = build_retention_report(self.root, case.data)
+
+        self.assertEqual("review_required", result["status"])
+        self.assertEqual(
+            "missing_unattributed",
+            result["documents"][0]["transcript_cache"]["status"],
+        )
+        self.assertTrue(any("does not call an API" in message for message in result["documents"][0]["recovery_guidance"]))
+
+    def test_evidence_retention_report_never_claims_a_missing_source_can_be_rebuilt_from_hash(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.mark_read(["DOC-REPORT"])
+        source = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        source.unlink()
+
+        result = build_retention_report(self.root, case.data)
+
+        self.assertEqual("review_required", result["status"])
+        self.assertEqual("missing", result["documents"][0]["source"]["status"])
+        self.assertTrue(any("hash cannot reconstruct file bytes" in message for message in result["documents"][0]["recovery_guidance"]))
+
+    def test_evidence_retention_report_rejects_unsafe_document_ids(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        with self.assertRaisesRegex(ValueError, "document ID is invalid"):
+            build_retention_report(self.root, self.case().data, "../DOC-REPORT")
+
+    def test_evidence_retention_report_marks_unhashed_facts_as_legacy(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+
+        result = build_retention_report(self.root, case.data)
+
+        self.assertEqual(
+            "legacy_unbound",
+            result["documents"][0]["facts"]["source_binding"],
+        )
+
     def test_privileged_flag_purges_local_derivatives_but_records_remote_review_gap(self) -> None:
         self.read(["DOC-REPORT"], "read source for cache purge test")
         case = self.case()
