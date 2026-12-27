@@ -165,10 +165,19 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
             evaluate_rows([row])
 
     def test_claim_support_labels_are_controlled(self) -> None:
-        row = make_row()
-        row["annotator_1_claim_support"] = "looks-good"
-        with self.assertRaisesRegex(ValueError, "invalid claim_support label"):
-            evaluate_rows([row])
+        for invalid_label in (
+            "looks-good",
+            "abstain",
+            "supported",
+            "partially_supported",
+            "unsupported",
+            "contradicted",
+        ):
+            with self.subTest(label=invalid_label):
+                row = make_row()
+                row["annotator_1_claim_support"] = invalid_label
+                with self.assertRaisesRegex(ValueError, "invalid claim_support label"):
+                    evaluate_rows([row])
 
     def test_restricted_exposure_is_flagged_for_manual_review(self) -> None:
         row = make_row()
