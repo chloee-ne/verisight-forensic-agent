@@ -25,7 +25,7 @@ For each document referenced by the selected case record, the command reports:
 ## Status interpretation
 
 - `available`: the local source and currently inspectable derived artifacts appear available and the case audit is verified; this is not a provenance or authenticity verification.
-- `recorded_purge`: one or more missing artifacts are explained by a completed privilege purge recorded in this run.
+- `recorded_purge`: the verified local case audit records one or more completed local cleanup actions in this run. For analysis caches, this indicates a directory-wide purge record, not a document-specific removal count.
 - `review_required`: there is a missing or un-attributed artifact, an unavailable source, an incomplete purge, an unresolved provider-retention item, an unverified case audit, or facts that remain unbound/mismatched to the current source version.
 - `blocked_by_privilege_review`: a privilege flag remains active. Do not regenerate derivatives or re-analyze the document until the required human review is complete.
 - `no_documents`: the selected run has no document IDs to inspect.
