@@ -85,7 +85,7 @@ REQUIRED_FIELDS_BY_UNIT_TYPE = {
     "signature": ("signature_reference_provenance", "signer_attribution_status"),
     "other": (),
 }
-POSITIVE_EXPOSURE_VALUES = {"yes", "true", "1", "exposed", "restricted_content_exposed"}
+POSITIVE_EXPOSURE_VALUES = {"yes", "true", "1"}
 BOOLEAN_FIELDS = {
     "page_inventory_complete",
     "page_legible",
