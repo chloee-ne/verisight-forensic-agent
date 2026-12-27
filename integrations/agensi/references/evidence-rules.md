@@ -5,7 +5,7 @@
 A material factual proposition must be traceable to:
 
 - Stable document or file identifier.
-- Page number, paragraph, section, timestamp, or row identifier.
+- Verified page number, paragraph, section, timestamp, or row identifier. For an unverified PDF page mapping, write **page not verified** and include a confirmed alternative locator when possible.
 - Exact quotation or exact structured field value.
 - Document date and relevant event/reporting date, if different.
 - Source type and author/sender where known.

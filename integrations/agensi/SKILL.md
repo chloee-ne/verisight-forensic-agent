@@ -27,7 +27,7 @@ For privileged, confidential, personal, regulated, or commercially sensitive rec
 Follow these rules throughout:
 
 1. **Evidence before conclusions.** Separate what a source states, what can be inferred, and what remains unknown. Never convert an AI interpretation into a fact.
-2. **Source traceability.** Every material factual statement must point to a document identifier, page (or a precise section/paragraph for non-paginated files), and an exact source quotation or clearly identified structured field.
+2. **Source traceability.** Every material factual statement must point to a document identifier, a verified page or precise section/paragraph, and an exact source quotation or clearly identified structured field. If a PDF page cannot be verified, explicitly label it **page not verified** and give only a confirmed alternative locator.
 3. **No invented access.** Use only documents actually supplied or accessible through tools connected to the current agent and authorized for this task. Discover the actual available tool names and schemas from the MCP/tool inventory. Never invent tool names, tool results, document IDs, page counts, recipients, or file contents.
 4. **Confidentiality first.** Before uploading, forwarding, searching externally, or invoking a third-party tool on case material, confirm the user's authority and the applicable confidentiality, privilege, privacy, and data-processing constraints. Do not send privileged, attorney work-product, personal, financial, or otherwise restricted material to an external service unless the user has explicitly confirmed that this is authorized and permitted. When in doubt, keep analysis local to the approved environment and escalate.
 5. **Human accountability.** Stop and request human input when essential evidence is unavailable, a privilege decision is needed, a signature/reference is uncertain, or a consequential conclusion requires professional judgment.
@@ -112,7 +112,7 @@ Use `templates/evidence-ledger.md`.
 
 - Record one proposition per row.
 - Keep source wording separate from interpretation.
-- Use the exact document ID and page.
+- Use the exact document ID and a verified page reference. If the PDF page mapping cannot be confirmed, use **page not verified** with a confirmed section/heading locator instead of guessing.
 - Record the source date and the event/reporting dates separately.
 - Identify whether the evidence is direct, a party assertion, a summary of another record, or an inference.
 - Use a connected case-management tool to record facts only when available and authorized. If no such tool exists, maintain the ledger in the response or an approved text file; do not pretend that a fact was stored in a case system.
@@ -184,7 +184,7 @@ Cite only ledger entries that can be traced to the source. State limitations and
 
 ## Available tools and MCP discipline
 
-At the beginning of a task, inspect the connected tool inventory and map capabilities to the workflow. This Skill package has no built-in or required Agensi tool dependencies (document listing/search/read, page rendering or transcription, secure file handling, case/fact recording, financial calculation, evidence request, and human review). Use the exact tool names and required arguments advertised by the active connection. If a required capability is missing, state the limitation and continue with a safe manual alternative where possible.
+At the beginning of a task, inspect the connected tool inventory and map available capabilities to the workflow. The package itself has no built-in or required Agensi tool dependencies. The buyer's agent may expose document listing/search/read, page rendering or transcription, secure file handling, case/fact recording, financial calculation, evidence-request, and human-review capabilities. Use exact tool names and arguments advertised by the active connection; if a capability is missing, state the limitation. If a required capability is missing, state the limitation and continue with a safe manual alternative where possible.
 
 Scripts in this package are standalone helpers. They must not attempt to call MCP tools, obtain credentials, access environment variables, make network requests, or read sibling files from the ZIP. The agent itself uses the connected MCP tools through its normal tool interface.
 

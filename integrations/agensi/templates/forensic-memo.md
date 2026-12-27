@@ -33,7 +33,7 @@
 
 **Status:** [PROVEN / NOT PROVEN / ESCALATED]  
 **Finding:** [One or two sentences.]  
-**Evidence:** [Document ID, page/section, exact quotation.]  
+**Evidence:** [Document ID, verified PDF page index + printed label if present, or **page not verified** with confirmed section/heading; exact quotation and extraction method.]  
 **Counterevidence / qualification:** [Material contrary or limiting evidence.]  
 **What remains unknown:** [Specific unresolved question.]  
 **Next step:** [Specific record or human decision required.]
@@ -69,7 +69,7 @@
 
 - This memo summarizes the records actually made available and reviewed; it is not a guarantee that the production is complete.
 - Absence from the reviewed material does not prove that a record or event does not exist.
-- Citations establish traceability to the cited source; they do not by themselves establish authenticity, completeness, admissibility, or semantic support.
+- Citations establish traceability to the cited source; they do not by themselves establish authenticity, completeness, admissibility, or semantic support. For PDFs, distinguish physical page index from printed page label and disclose when page mapping or scan extraction is not verified.
 - Visual signature screening, if performed, does not authenticate identity or authorship.
 - Financial calculations are arithmetic on stated inputs and are not an opinion on legal entitlement or accounting recognition.
 - No conclusion should be relied upon for legal, audit, regulatory, expert, or filing purposes without review and approval by the appropriate qualified professional.

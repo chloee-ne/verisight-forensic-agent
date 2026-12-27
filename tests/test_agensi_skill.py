@@ -62,6 +62,14 @@ class AgensiSkillPackageTests(unittest.TestCase):
         self.assertIn("ocr", rules)
         self.assertIn("page not verified", verification)
 
+    def test_pdf_template_placeholders_allow_unverified_page_mapping(self) -> None:
+        ledger = (SKILL_DIR / "templates" / "evidence-ledger.md").read_text(encoding="utf-8").lower()
+        memo = (SKILL_DIR / "templates" / "forensic-memo.md").read_text(encoding="utf-8").lower()
+        self.assertIn("page not verified", ledger)
+        self.assertIn("printed label", ledger)
+        self.assertIn("page not verified", memo)
+        self.assertIn("extraction method", memo)
+
     def test_skill_explicitly_disclaims_legal_advice_and_signature_authentication(self) -> None:
         content = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").lower()
         self.assertIn("does not provide legal advice", content)
