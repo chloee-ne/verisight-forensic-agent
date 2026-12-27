@@ -273,7 +273,11 @@ def build_retention_report(
             source_status != "present"
             or transcript_status in {"missing_unattributed", "unsafe_symlink"}
             or rendered_status in {"missing_unattributed", "present_unverified"}
-            or fact_binding == "current_source_differs_from_recorded_fact_hashes"
+            or fact_binding in {
+                "legacy_unbound",
+                "mixed_bound_and_unbound",
+                "current_source_differs_from_recorded_fact_hashes",
+            }
             or purge_status == "failed"
         )
         any_review_required = any_review_required or unexplained_local_gap or provider_pending
