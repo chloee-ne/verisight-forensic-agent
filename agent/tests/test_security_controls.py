@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agent_kit.audit import AuditIntegrityError, AuditJournal
+from agent_kit.audit import AuditIntegrityError, AuditJournal, canonical_hash
 from agent_kit.case_record import CaseError, CaseRecord
 
 
@@ -35,6 +35,32 @@ class MakerCheckerAndAuditTest(unittest.TestCase):
             "awaiting_signoff",
         )
         return case
+
+    def _write_validly_hashed_journal_record(
+        self, run_id: str, *, sequence=1, detail_hash="d" * 64, state_hash=None
+    ) -> AuditJournal:
+        journal = AuditJournal(self.root, run_id)
+        payload = {
+            "seq": sequence,
+            "prev_hash": AuditJournal.ZERO_HASH,
+            "event": {
+                "at": "2026-12-26T12:00:00+00:00",
+                "actor": "runtime",
+                "action": "created",
+                "detail_hash": detail_hash,
+            },
+            "state_hash": state_hash,
+        }
+        record = dict(
+            payload,
+            event_hash=canonical_hash(payload),
+            hmac_sha256=None,
+        )
+        journal.path.write_text(
+            json.dumps(record, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
+        return journal
 
     def test_remote_sink_failure_prevents_local_journal_append(self) -> None:
         class FailingRemote:
@@ -74,6 +100,40 @@ class MakerCheckerAndAuditTest(unittest.TestCase):
                             state_hash="e" * 64,
                         )
             self.assertFalse(journal.path.exists())
+
+    def test_audit_rejects_boolean_sequence_even_when_hash_is_recomputed(self) -> None:
+        journal = self._write_validly_hashed_journal_record(
+            "boolean-sequence", sequence=True
+        )
+        with self.assertRaisesRegex(AuditIntegrityError, "invalid type"):
+            journal.verify()
+
+    def test_audit_rejects_non_hex_detail_hash_even_when_event_hash_matches(self) -> None:
+        journal = self._write_validly_hashed_journal_record(
+            "invalid-detail-hash", detail_hash="z" * 64
+        )
+        with self.assertRaisesRegex(AuditIntegrityError, "detail hash"):
+            journal.verify()
+
+    def test_audit_rejects_non_hex_state_hash_even_when_event_hash_matches(self) -> None:
+        journal = self._write_validly_hashed_journal_record(
+            "invalid-state-hash", state_hash="g" * 64
+        )
+        with self.assertRaisesRegex(AuditIntegrityError, "state hash"):
+            journal.verify()
+
+    def test_audit_append_rejects_invalid_digest_fields(self) -> None:
+        journal = AuditJournal(self.root, "invalid-append-digest")
+        with self.assertRaisesRegex(AuditIntegrityError, "detail_hash"):
+            journal.append(
+                {
+                    "at": "2026-12-26T12:00:00+00:00",
+                    "actor": "runtime",
+                    "action": "created",
+                    "detail_hash": "not-a-digest",
+                },
+                state_hash=None,
+            )
 
     def test_approval_requires_preparation_acknowledgement(self) -> None:
         case = self._memo()

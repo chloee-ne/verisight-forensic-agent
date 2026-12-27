@@ -33,6 +33,14 @@ class AuditIntegrityError(RuntimeError):
     """The audit journal, case snapshot, or signing-key configuration is invalid."""
 
 
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _is_sha256_hex(value: object) -> bool:
+    """Return True only for a canonical lowercase SHA-256 hexadecimal digest."""
+    return isinstance(value, str) and _SHA256_RE.fullmatch(value) is not None
+
+
 def _canonical_bytes(value: Any) -> bytes:
     try:
         encoded = json.dumps(
@@ -54,8 +62,6 @@ def canonical_hash(value: Any) -> str:
 
 def _enabled(value: str) -> bool:
     return str(value).strip().lower() in {"1", "true", "yes", "on"}
-
-
 
 
 class S3ObjectLockSink:
@@ -601,9 +607,18 @@ class AuditJournal:
                 raise AuditIntegrityError(
                     f"audit journal record {expected_seq} has an invalid shape"
                 )
-            if record.get("seq") != expected_seq:
+            sequence = record.get("seq")
+            if (
+                isinstance(sequence, bool)
+                or not isinstance(sequence, int)
+                or sequence != expected_seq
+            ):
                 raise AuditIntegrityError(
-                    f"audit journal sequence gap or reordering at record {expected_seq}"
+                    f"audit journal sequence gap, invalid type, or reordering at record {expected_seq}"
+                )
+            if not _is_sha256_hex(record.get("prev_hash")):
+                raise AuditIntegrityError(
+                    f"audit journal previous hash is not a valid SHA-256 digest at record {expected_seq}"
                 )
             if record.get("prev_hash") != previous_hash:
                 raise AuditIntegrityError(
@@ -619,16 +634,15 @@ class AuditJournal:
                 raise AuditIntegrityError(
                     f"audit journal event {expected_seq} has an invalid shape"
                 )
-            if not all(isinstance(event.get(key), str) and event[key] for key in (
-                "at", "actor", "action", "detail_hash"
-            )):
+            if not all(
+                isinstance(event.get(key), str) and event[key]
+                for key in ("at", "actor", "action")
+            ) or not _is_sha256_hex(event.get("detail_hash")):
                 raise AuditIntegrityError(
-                    f"audit journal event {expected_seq} has invalid metadata"
+                    f"audit journal event {expected_seq} has invalid metadata or detail hash"
                 )
             state_hash = record.get("state_hash")
-            if state_hash is not None and (
-                not isinstance(state_hash, str) or len(state_hash) != 64
-            ):
+            if state_hash is not None and not _is_sha256_hex(state_hash):
                 raise AuditIntegrityError(
                     f"audit journal state hash is invalid at record {expected_seq}"
                 )
@@ -641,7 +655,7 @@ class AuditJournal:
             }
             expected_hash = canonical_hash(payload)
             supplied_hash = record.get("event_hash")
-            if not isinstance(supplied_hash, str) or not hmac.compare_digest(
+            if not _is_sha256_hex(supplied_hash) or not hmac.compare_digest(
                 supplied_hash, expected_hash
             ):
                 raise AuditIntegrityError(
@@ -657,9 +671,9 @@ class AuditJournal:
                 if self.hmac_required:
                     raise AuditIntegrityError("audit journal is not HMAC-authenticated")
             else:
-                if not isinstance(signature, str):
+                if not _is_sha256_hex(signature):
                     raise AuditIntegrityError(
-                        f"audit journal HMAC is missing at record {expected_seq}"
+                        f"audit journal HMAC is missing or malformed at record {expected_seq}"
                     )
                 expected_signature = hmac.new(
                     self.key, bytes.fromhex(expected_hash), hashlib.sha256
@@ -685,11 +699,14 @@ class AuditJournal:
         """Append one event and fsync it before the case JSON is replaced."""
         if set(event) != {"at", "actor", "action", "detail_hash"}:
             raise AuditIntegrityError("audit event has an invalid shape")
-        if not all(isinstance(value, str) and value for value in event.values()):
-            raise AuditIntegrityError("audit event metadata must be non-empty strings")
-        if state_hash is not None and (
-            not isinstance(state_hash, str) or len(state_hash) != 64
+        if not all(
+            isinstance(event.get(key), str) and event[key]
+            for key in ("at", "actor", "action")
         ):
+            raise AuditIntegrityError("audit event metadata must be non-empty strings")
+        if not _is_sha256_hex(event.get("detail_hash")):
+            raise AuditIntegrityError("audit event detail_hash must be a SHA-256 hex digest")
+        if state_hash is not None and not _is_sha256_hex(state_hash):
             raise AuditIntegrityError("case state hash must be a SHA-256 hex digest")
 
         with self._locked():

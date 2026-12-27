@@ -50,9 +50,10 @@ def _validate_findings(memo: dict, checklist: dict) -> tuple | dict:
                 f"{label} has an invalid status for checklist item '{item}'"
             )
 
-        if not isinstance(finding.get("summary"), str):
+        summary = finding.get("summary")
+        if not isinstance(summary, str) or not summary.strip():
             return _failure(
-                f"{label} must contain a string 'summary'"
+                f"{label} must contain a non-empty string 'summary'"
             )
 
         citations = finding.get("citations")
@@ -87,9 +88,13 @@ def _validate_findings(memo: dict, checklist: dict) -> tuple | dict:
                 )
 
             page = citation.get("page")
-            if not isinstance(page, int) or isinstance(page, bool):
+            if (
+                isinstance(page, bool)
+                or not isinstance(page, int)
+                or page < 1
+            ):
                 return _failure(
-                    f"{citation_label} must contain an integer 'page'"
+                    f"{citation_label} must contain a positive integer 'page'"
                 )
 
             quote = citation.get("quote")
@@ -111,26 +116,54 @@ def _validate_findings(memo: dict, checklist: dict) -> tuple | dict:
 
 
 def run_verification(ctx, memo: dict) -> dict:
+    if not isinstance(memo, dict):
+        return _failure("memo must be an object")
+
+    structure_problems = []
+    conclusion = memo.get("conclusion")
+    if not isinstance(conclusion, str) or not conclusion.strip():
+        structure_problems.append(
+            "memo must contain a non-empty string 'conclusion'"
+        )
+
+    raw_gaps = memo.get("gaps")
+    gaps_is_string = isinstance(raw_gaps, str)
+    gaps = raw_gaps if gaps_is_string else ""
+    if not gaps_is_string:
+        structure_problems.append("memo must contain a string 'gaps' section")
+
     case = ctx.case
     checklist = case.data["checklist"]
 
     if not checklist:
         return {
             "passed": False,
-            "feedback": [
+            "feedback": structure_problems + [
                 "there is no checklist yet: call set_checklist first"
             ],
         }
 
-    if not isinstance(memo, dict):
-        return _failure("memo must be an object")
-
     validation = _validate_findings(memo, checklist)
 
     if isinstance(validation, dict):
-        return validation
+        return {
+            "passed": False,
+            "feedback": structure_problems + list(validation.get("feedback") or []),
+        }
 
     findings, problems = validation
+    problems = structure_problems + problems
+
+    unresolved_items = [
+        item
+        for item, finding in findings.items()
+        if finding.get("status") in ("not_proven", "escalated")
+    ]
+    if unresolved_items and gaps_is_string and not gaps.strip():
+        problems.append(
+            "memo gaps must explain the unresolved findings for: "
+            + ", ".join(sorted(unresolved_items))
+        )
 
     for item, entry in checklist.items():
         finding = findings.get(item)
