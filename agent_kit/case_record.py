@@ -84,7 +84,14 @@ def assert_no_active_privilege_flags(root: Path, document_ids: list[str]) -> Non
         flags = case.data.get("flags", [])
         facts = case.data.get("facts", [])
         read_ids = case.data.get("read_ids", [])
-        if not isinstance(flags, list) or not isinstance(facts, list) or not isinstance(read_ids, list):
+        if (
+            not isinstance(flags, list)
+            or not isinstance(facts, list)
+            or not isinstance(read_ids, list)
+            or any(not isinstance(flag, dict) for flag in flags)
+            or any(not isinstance(fact, dict) for fact in facts)
+            or any(not isinstance(value, str) for value in read_ids)
+        ):
             raise CaseError(
                 f"case record {path.stem} has malformed privilege references; external processing is blocked"
             )
