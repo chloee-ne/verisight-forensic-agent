@@ -342,7 +342,7 @@ class CaseRecord:
                 issues.append("invalid_transcript_sha256")
             if not isinstance(prompt_version, str) or allowed_prompt_version.fullmatch(prompt_version) is None:
                 issues.append("invalid_transcription_prompt_version")
-            if transcription_source not in {"files_api", "rendered_pages"}:
+            if not isinstance(transcription_source, str) or transcription_source not in ("files_api", "rendered_pages"):
                 issues.append("invalid_transcription_source")
             if isinstance(page, bool) or not isinstance(page, int) or page < 1:
                 issues.append("invalid_fact_page")
@@ -412,8 +412,12 @@ class CaseRecord:
                         )
                         if page_entry is None:
                             issues.append("fact_page_missing_from_transcript")
-                        elif isinstance(fact.get("quote"), str) and not document_text.quote_on_page(
-                            fact["quote"], page_entry.get("text", "")
+                        elif not isinstance(fact.get("quote"), str) or not fact.get("quote").strip():
+                            issues.append("fact_quote_missing_or_invalid")
+                        elif not isinstance(page_entry.get("text"), str):
+                            issues.append("fact_page_transcript_text_invalid")
+                        elif not document_text.quote_on_page(
+                            fact["quote"], page_entry["text"]
                         ):
                             issues.append("fact_quote_not_found_on_transcript_page")
                     if source_path is not None and not any(
