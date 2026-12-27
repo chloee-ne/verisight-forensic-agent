@@ -345,3 +345,26 @@ The current main branch is a technical release candidate, not production-approve
 - [Release decision record template](docs/templates/RELEASE_DECISION_RECORD_TEMPLATE.md)
 
 Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off and CASE_APPROVAL_REQUIRED=on until the provider, client/controller, privilege and security approvals for the exact data path and matter are documented. Production requires REVIEWER_AUTH_REQUIRED=on, a managed audit HMAC key, and a provisioned AWS S3 Object Lock bucket configured with the deployment guide. The remote S3 sink and CloudFormation/IAM templates are implemented, but no AWS bucket or live cloud write test has been provisioned from this repository. A green CI run is not an independent security, privacy or model-validation result.
+
+
+## No-cost local-first mode
+
+VeriSight can be developed and its offline controls tested without creating an AWS account or provisioning cloud resources. The example configuration in `agent/.env.example` therefore defaults to:
+
+- `AUDIT_REMOTE_REQUIRED=off`: no S3 client is initialized and no AWS resources are contacted.
+- `AUDIT_LOG_HMAC_REQUIRED=off`: the local SHA-256 hash chain remains enabled; HMAC can be enabled separately when a secret is provisioned securely.
+- `EXTERNAL_DATA_PROCESSING_AUTHORIZED=off`: case content is not authorized for transmission to a remote model.
+
+**Cost boundary:** local audit storage, local unit tests and synthetic benchmarks do not incur AWS charges. This does not make every possible VeriSight workflow free: live model/API calls, hosted identity providers, or other external services may have separate pricing. If the requirement is strictly $0, do not configure a paid model API key or invoke live model/API workflows; use the offline test suites and synthetic examples only.
+
+From the repository root, offline tests can be run without AWS credentials or model API access:
+
+```bash
+python -m unittest discover -s tests -v
+cd agent
+AUDIT_REMOTE_REQUIRED=off AUDIT_LOG_HMAC_REQUIRED=off VERIFICATION=on python -m unittest discover -s tests -v
+```
+
+On Windows PowerShell, set the environment variables with `$env:NAME="value"` before running the second command. The helper's `./helper test` command also explicitly disables remote audit for its offline test run.
+
+The local audit journal is **tamper-evident, not immutable**. A person with sufficient access to the same computer may alter both the journal and local files; HMAC improves detection only when its key is kept separately from that computer or account. Local-first mode is for development and synthetic-data evaluation, not a substitute for independently administered WORM storage or production approval. See [the zero-cost local-first guide](docs/LOCAL_FIRST_ZERO_COST.md) and [production readiness gates](docs/PRODUCTION_READINESS.md).
