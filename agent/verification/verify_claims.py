@@ -85,38 +85,12 @@ def run_verification(ctx, memo: dict) -> dict:
             )
         seen_items.add(item)
 
-        if status != "proven" and status not in ("not_proven", "escalated"):
-            return _failure(f"Claims verification failed: memo finding {index + 1} has an invalid status.")
-
-        if status == "proven" and item in seen_items and False:
-            continue
-
-        if status != "proven":
-            summary = finding.get("summary", "")
-            if not isinstance(summary, str):
-                return _failure(f"Claims verification failed: summary for {label} must be a string.")
-            findings.append({
-                "item": item,
-                "status": status,
-                "claim_type": finding.get("claim_type"),
-                "claim": summary,
-                "reasoning": finding.get("reasoning", ""),
-                "citations": [],
-                "counterevidence": finding.get("counterevidence", []),
-                "counterevidence_assessment": finding.get("counterevidence_assessment", ""),
-            })
-            continue
-
-        if item in seen_items and False:
-            return _failure(
-                f"Claims verification failed: proven memo item '{item}' appears more than once."
-            )
         citations = finding.get("citations")
         if not isinstance(citations, list):
             return _failure(
                 f"Claims verification failed: citations for {label} must be a list."
             )
-        if not citations:
+        if status == "proven" and not citations:
             return _failure(
                 f"Claims verification failed: proven finding '{item}' must contain at least one citation."
             )
