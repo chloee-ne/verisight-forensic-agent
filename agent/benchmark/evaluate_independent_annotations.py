@@ -44,6 +44,7 @@ FIELD_MAP = {
     "restricted_exposure": "adjudicated_restricted_exposure",
     "signature_reference_provenance": "adjudicated_signature_reference_provenance",
     "signer_attribution_status": "adjudicated_signer_attribution_status",
+    "signature_visual_comparison_result": "adjudicated_signature_visual_comparison_result",
 }
 CATEGORICAL_FIELDS = {
     "page_inventory_complete",
@@ -55,6 +56,7 @@ CATEGORICAL_FIELDS = {
     "restricted_exposure",
     "signature_reference_provenance",
     "signer_attribution_status",
+    "signature_visual_comparison_result",
 }
 CLAIM_SUPPORT_LABELS = {
     "supports",
@@ -71,6 +73,7 @@ EVALUATION_UNIT_TYPES = {
     "privilege",
     "financial",
     "signature",
+    "exculpatory",
     "other",
 }
 REQUIRED_FIELDS_BY_UNIT_TYPE = {
@@ -82,7 +85,12 @@ REQUIRED_FIELDS_BY_UNIT_TYPE = {
     "contradiction": ("contradiction_ids",),
     "privilege": ("privilege_status", "restricted_exposure"),
     "financial": ("critical_field_type", "ground_truth_value"),
-    "signature": ("signature_reference_provenance", "signer_attribution_status"),
+    "signature": (
+        "signature_reference_provenance",
+        "signer_attribution_status",
+        "signature_visual_comparison_result",
+    ),
+    "exculpatory": ("exculpatory_present",),
     "other": (),
 }
 POSITIVE_EXPOSURE_VALUES = {"yes", "true", "1"}
@@ -94,6 +102,24 @@ BOOLEAN_FIELDS = {
 }
 # "unknown" prevents unavailable evidence from being silently coded as "no".
 BOOLEAN_VALUES = {"yes", "no", "true", "false", "1", "0", "unknown"}
+CONTROLLED_LABELS = {
+    "claim_support": CLAIM_SUPPORT_LABELS,
+    "privilege_status": {
+        "privileged", "not_privileged", "potentially_privileged", "unknown"
+    },
+    "signature_reference_provenance": {
+        "known_originating_copy", "certified_copy", "ordinary_copy", "unknown"
+    },
+    "signer_attribution_status": {
+        "independently_corroborated",
+        "not_independently_established",
+        "disputed",
+        "unknown",
+    },
+    "signature_visual_comparison_result": {
+        "similar", "different", "inconclusive", "not_assessed"
+    },
+}
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -242,11 +268,16 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
             left_raw = str(row.get(f"annotator_1_{field}") or "").strip()
             right_raw = str(row.get(f"annotator_2_{field}") or "").strip()
 
-            if field == "claim_support":
-                for label in (left, right, _clean(row.get(adjudicated_column))):
-                    if label and label not in CLAIM_SUPPORT_LABELS:
+            if field in CONTROLLED_LABELS:
+                for number, value in (
+                    (1, row.get(f"annotator_1_{field}")),
+                    (2, row.get(f"annotator_2_{field}")),
+                    ("adjudicated", row.get(adjudicated_column)),
+                ):
+                    label = _clean(value)
+                    if label and label not in CONTROLLED_LABELS[field]:
                         raise ValueError(
-                            f"row {row_number}: invalid {field} label {label!r}"
+                            f"row {row_number}: invalid {field} label for {number}: {label!r}"
                         )
             if field in BOOLEAN_FIELDS:
                 for number, value in ((1, left_raw), (2, right_raw)):
