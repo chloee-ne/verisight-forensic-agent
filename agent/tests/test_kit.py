@@ -459,6 +459,36 @@ class KitTest(unittest.TestCase):
         self.assertEqual(original, legacy_path.read_bytes())
         self.assertFalse((legacy_root / "workspace" / "audit").exists())
 
+    def test_workspace_wide_privilege_flag_blocks_new_runs_and_fact_recording(self) -> None:
+        self.read(["DOC-REPORT"])
+        privileged_case = self.case()
+        privileged_case.flag_privileged(
+            "DOC-REPORT", "synthetic workspace-wide privilege test"
+        )
+
+        other_run = new_run(
+            self.root, instructions="i", objective="o", verification=False
+        )
+        other_case = CaseRecord(self.root, other_run)
+        other_case.set_checklist(support.CHECKLIST_ITEMS)
+
+        with self.assertRaisesRegex(
+            CaseError, "active privilege flag"
+        ):
+            case_record.assert_no_active_privilege_flags(
+                self.root, ["DOC-REPORT"]
+            )
+
+        with self.assertRaisesRegex(CaseError, "active privilege flag"):
+            other_case.record_fact(
+                "not_ready",
+                "DOC-REPORT",
+                1,
+                "Synthetic quotation from a privileged document",
+                "must not be recorded",
+            )
+        self.assertEqual([], other_case.data["facts"])
+
     def test_case_record_read_only_loader_rejects_symlinked_workspace_ancestor(self) -> None:
         self.case()
         workspace = self.root / "workspace"
