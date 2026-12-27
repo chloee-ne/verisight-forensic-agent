@@ -131,6 +131,11 @@ MEMO = (
             }
         ],
         "gaps": "Timing unknown.",
+        "quality_review": {
+            "cross_finding_review": "Reviewed the available records for conflicts in date, scope and status.",
+            "limitations": ["Timing is not established by the available source."],
+            "contradictions": [],
+        },
     },
 )
 
