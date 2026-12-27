@@ -612,7 +612,38 @@ class KitTest(unittest.TestCase):
             "The report records open severity-one defects.",
         )
 
-        result = build_retention_report(self.root, case.data, audit_integrity=case.audit_integrity)
+        # Simulate a historical fact created before source-bound provenance.
+        # record_fact() now correctly creates provenance, so remove those fields
+        # only from the legacy snapshot passed to the retention report.
+        provenance_fields = {
+            "source_filename",
+            "source_modality",
+            "source_document_sha256",
+            "source_page_image_sha256",
+            "transcript_sha256",
+            "transcription_prompt_version",
+            "transcription_source",
+        }
+
+        legacy_case_data = dict(case.data)
+        legacy_case_data["facts"] = [
+            {
+                key: value
+                for key, value in fact.items()
+                if key not in provenance_fields
+            }
+            for fact in case.data["facts"]
+        ]
+
+        self.assertEqual(1, len(legacy_case_data["facts"]))
+        for field in provenance_fields:
+            self.assertNotIn(field, legacy_case_data["facts"][0])
+
+        result = build_retention_report(
+            self.root,
+            legacy_case_data,
+            audit_integrity=case.audit_integrity,
+        )
 
         self.assertEqual(
             "legacy_unbound",
@@ -1081,6 +1112,219 @@ class KitTest(unittest.TestCase):
             self.read(["DOC-REPORT", "DOC-NOPE"])
 
     # ---- the case record -------------------------------------------------------------
+    def test_recorded_fact_is_bound_to_source_and_transcript_hashes(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        page_image = self.root / "workspace/inbox/pages/DOC-REPORT-p1.png"
+        case = self.case()
+        fact = case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records 21 open severity-one defects.",
+        )
+
+        self.assertEqual(document["sha256"], fact["source_document_sha256"])
+        self.assertEqual(document["file"], fact["source_filename"])
+        self.assertEqual(
+            hashlib.sha256(transcript_path.read_bytes()).hexdigest(),
+            fact["transcript_sha256"],
+        )
+        self.assertEqual(
+            hashlib.sha256(page_image.read_bytes()).hexdigest(),
+            fact["source_page_image_sha256"],
+        )
+        self.assertEqual(
+            document_text.TRANSCRIPTION_PROMPT_VERSION,
+            fact["transcription_prompt_version"],
+        )
+        self.assertEqual(
+            document_text.cached_text(self.root, "DOC-REPORT")["source"],
+            fact["transcription_source"],
+        )
+
+        audit_detail = case.data["audit"][-1]["detail"]
+        self.assertEqual(fact["source_document_sha256"], audit_detail["source_document_sha256"])
+        self.assertEqual(fact["transcript_sha256"], audit_detail["transcript_sha256"])
+        self.assertEqual(fact["source_page_image_sha256"], audit_detail["source_page_image_sha256"])
+
+    def test_source_change_invalidates_the_previous_transcription_cache(self) -> None:
+        self.read(["DOC-REPORT"])
+        source_pdf = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        source_pdf.write_bytes(source_pdf.read_bytes() + b"source-version-changed")
+
+        self.assertIsNone(document_text.cached_text(self.root, "DOC-REPORT"))
+        self.assertIsNone(document_text.page_text(self.root, "DOC-REPORT", 1))
+
+    def test_page_evidence_rejects_source_change_during_verification(self) -> None:
+        self.read(["DOC-REPORT"])
+        original_loader = document_text._load_cached_text
+
+        def change_source_after_loading(root, document):
+            loaded = original_loader(root, document)
+            source_path = root / "workspace/inbox" / document["file"]
+            source_path.write_bytes(source_path.read_bytes() + b"changed-during-check")
+            return loaded
+
+        with mock.patch.object(
+            document_text,
+            "_load_cached_text",
+            side_effect=change_source_after_loading,
+        ):
+            with self.assertRaisesRegex(
+                document_text.DocumentError, "changed during evidence verification"
+            ):
+                document_text.page_evidence(self.root, "DOC-REPORT", 1)
+
+    def test_cached_transcript_rejects_wrong_document_identity_or_hash(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        record = json.loads(transcript_path.read_text(encoding="utf-8"))
+        record["sha256"] = "f" * 64
+        transcript_path.write_text(json.dumps(record), encoding="utf-8")
+
+        with self.assertRaisesRegex(
+            document_text.DocumentError, "does not match the current document"
+        ):
+            document_text.cached_text(self.root, "DOC-REPORT")
+
+    def test_cached_transcript_rejects_invalid_extraction_source_type(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        record = json.loads(transcript_path.read_text(encoding="utf-8"))
+        record["source"] = []
+        transcript_path.write_text(json.dumps(record), encoding="utf-8")
+
+        with self.assertRaisesRegex(
+            document_text.DocumentError, "invalid extraction source"
+        ):
+            document_text.cached_text(self.root, "DOC-REPORT")
+
+    def test_cached_transcript_rejects_incomplete_or_unordered_pages(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        transcript_path = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        record = json.loads(transcript_path.read_text(encoding="utf-8"))
+        record["pages"] = [{"page": 2, "text": "forged page one"}]
+        transcript_path.write_text(json.dumps(record), encoding="utf-8")
+
+        with self.assertRaisesRegex(
+            document_text.DocumentError, "complete ordered page sequence"
+        ):
+            document_text.cached_text(self.root, "DOC-REPORT")
+
+    def test_evidence_provenance_verifier_reports_empty_case_as_no_facts(self) -> None:
+        case = self.case()
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("no_facts", result["status"])
+        self.assertEqual(0, result["facts_total"])
+        self.assertEqual(0, result["facts_verified"])
+        self.assertEqual(0, result["facts_failed"])
+        self.assertEqual([], result["facts"])
+
+    def test_evidence_provenance_verifier_accepts_bound_fact(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records 21 open severity-one defects.",
+        )
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("verified", result["status"])
+        self.assertEqual(1, result["facts_verified"])
+        self.assertEqual(0, result["facts_failed"])
+        self.assertEqual("verified", result["facts"][0]["status"])
+
+    def test_evidence_provenance_verifier_detects_replaced_source(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+        source = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        source.write_bytes(source.read_bytes() + b"replacement-bytes")
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("failed", result["status"])
+        self.assertIn("source_hash_mismatch", result["facts"][0]["issues"])
+
+    def test_evidence_provenance_verifier_detects_missing_transcript(self) -> None:
+        self.read(["DOC-REPORT"])
+        document = document_text.get_document(self.root, "DOC-REPORT")
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+        transcript = (
+            document_text.cache(self.root)
+            / "text"
+            / f"v{document_text.TRANSCRIPTION_PROMPT_VERSION}-{document['sha256']}.json"
+        )
+        transcript.unlink()
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("failed", result["status"])
+        self.assertIn("transcript_missing_or_not_regular", result["facts"][0]["issues"])
+
+    def test_evidence_provenance_verifier_detects_missing_page_image(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records 21 open severity-one defects.",
+        )
+        page_image = self.root / "workspace/inbox/pages/DOC-REPORT-p1.png"
+        self.assertTrue(page_image.is_file())
+        page_image.unlink()
+
+        result = case.verify_evidence_provenance()
+
+        self.assertEqual("failed", result["status"])
+        self.assertIn(
+            "source_page_image_missing_or_not_regular",
+            result["facts"][0]["issues"],
+        )
+
     def test_record_fact_refuses_an_invented_quote_and_reports_progress(self) -> None:
         self.read(["DOC-REPORT"])
         case = self.case()
