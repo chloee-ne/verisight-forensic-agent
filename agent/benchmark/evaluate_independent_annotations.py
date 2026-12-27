@@ -106,7 +106,8 @@ def _cohen_kappa(pairs: list[tuple[str, str]]) -> float | None:
         for label in labels
     )
     if expected == 1:
-        return 1.0 if observed == 1 else None
+        # Expected agreement of 1 leaves the kappa denominator at zero.
+        # Report it as undefined even when raw agreement is perfect.
     return round((observed - expected) / (1 - expected), 4)
 
 
@@ -180,11 +181,11 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
             raise ValueError(f"row {row_number}: duplicate evaluation_unit_id {unit_id!r}")
         unit_ids.add(unit_id)
 
-        hash_key = (document_id, document_version)
+        hash_key = (matter_id, document_id, document_version)
         previous_hash = document_hashes.setdefault(hash_key, digest)
         if previous_hash != digest:
             raise ValueError(
-                f"row {row_number}: document_sha256 changed for {document_id!r} version {document_version!r}"
+                f"row {row_number}: document_sha256 changed for matter {matter_id!r}, document {document_id!r}, version {document_version!r}"
             )
 
         annotator_pairs.add(tuple(sorted((annotator_1, annotator_2))))
