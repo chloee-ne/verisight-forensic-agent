@@ -80,22 +80,6 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
             0.0,
             result["fields"]["ground_truth_value"]["exact_agreement_rate"],
         )
-        self.assertEqual(
-            1.0,
-            result["fields"]["signature_reference_provenance"]["exact_agreement_rate"],
-        )
-        self.assertEqual(
-            1.0,
-            result["fields"]["signer_attribution_status"]["exact_agreement_rate"],
-        )
-        self.assertEqual(
-            1.0,
-            result["fields"]["signature_reference_provenance"]["exact_agreement_rate"],
-        )
-        self.assertEqual(
-            1.0,
-            result["fields"]["signer_attribution_status"]["exact_agreement_rate"],
-        )
 
     def test_kappa_is_null_when_expected_agreement_is_one(self) -> None:
         row = make_row()
@@ -269,6 +253,14 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         self.assertEqual(
             0.0,
             result["fields"]["ground_truth_value"]["exact_agreement_rate"],
+        )
+        self.assertEqual(
+            1.0,
+            result["fields"]["signature_reference_provenance"]["exact_agreement_rate"],
+        )
+        self.assertEqual(
+            1.0,
+            result["fields"]["signer_attribution_status"]["exact_agreement_rate"],
         )
 
     def test_csv_reader_rejects_duplicate_header_names(self) -> None:
