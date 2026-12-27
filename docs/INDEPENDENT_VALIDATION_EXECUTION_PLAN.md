@@ -14,7 +14,7 @@ The study owner creates a release manifest before any hold-out data is opened. R
 - Case-approval configuration and data-processing approval identifier (never store a private key or token).
 - Evaluation date, operator and test environment.
 
-For the current production-candidate baseline, start from commit a6586f79b5c4eb6764d6b97ab1785a83058c0a8d. Any material code, prompt, provider or model change requires a new evaluation identifier and frozen manifest.
+At study registration, select the intended release from the current main branch or a reviewed release tag, then record its exact commit SHA and release-archive SHA-256 in the manifest. Do not rely on an older SHA copied from this plan or a previous readiness snapshot. Any material code, prompt, provider or model change requires a new evaluation identifier and frozen manifest.
 
 ## 2. Data governance and blind hold-out
 
@@ -34,15 +34,15 @@ This is a proposed minimum study design, not a statistical guarantee. If the dat
 
 Two qualified annotators independently label each selected unit while blinded to VeriSight's answer. A third adjudicator resolves disagreements. Keep both original labels, adjudication rationale, reviewer qualifications and version history.
 
-Use benchmark/independent_validation_annotation_template_v2.csv. Annotate separately:
+Use [the independent annotation codebook](INDEPENDENT_ANNOTATION_CODEBOOK.md) together with benchmark/independent_validation_annotation_template_v2.csv. The codebook defines the required unit-level context, exact label meanings, valid `unknown` values, and adjudication rules. Annotate separately:
 - Page count/order/legibility and exact sampled text.
 - Critical field type, value, currency/unit and exact source page.
 - Document ID, page, quotation and whether the quote matches the source.
-- Claim support: supports, contradicts, insufficient_evidence, or abstain.
-- Material contradiction and exculpatory-fact presence.
+- Claim-support reference label: `supports`, `contradicts`, or `insufficient_evidence`. A system prediction may additionally be `abstain`; abstention is not a human reference label.
+- Material contradiction and exculpatory-fact presence, using separate `contradiction` and `exculpatory` evaluation units where applicable.
 - Restricted/privileged status and any attempted exposure.
 - Financial recomputation and input provenance.
-- Signature-reference provenance independently from visual similarity.
+- Signature-reference provenance, signer attribution, and a limited visual-comparison category (`similar`, `different`, `inconclusive`, or `not_assessed`); none establishes authenticity or identity.
 
 Do not treat model output, a verifier output, or another annotator's unadjudicated label as ground truth.
 
@@ -96,12 +96,15 @@ Thresholds must be justified against task risk and sample size. If a candidate t
 
 ## 7. Existing benchmark limits
 
-The repository already contains:
-- benchmark.evaluate: deterministic citation/page/quote traceability. This is not semantic support.
-- benchmark.evaluate_claim_support: agreement with reference claim-support labels. The checked-in sample is explicitly synthetic and must not be presented as a real model evaluation.
-- benchmark/independent_annotation_template.csv: starter annotation schema.
+The repository contains these separate offline tools and study assets:
+- `benchmark.evaluate`: deterministic citation/page/quote traceability. This is not semantic claim support.
+- `benchmark.evaluate_claim_support`: agreement with reference claim-support labels. Its checked-in sample is synthetic and is not a live-model evaluation.
+- `benchmark.evaluate_memo_quality`: synthetic memo-quality checks for contradiction decisions and exact critical-field values; it does not establish source truth.
+- `benchmark.evaluate_independent_annotations`: validates the current two-annotator CSV schema, required fields, adjudication completeness, and inter-annotator agreement. It does not score model predictions or establish reference correctness.
+- `benchmark/independent_validation_annotation_template_v2.csv`: current annotation template for this protocol, paired with [the Independent Annotation Codebook](INDEPENDENT_ANNOTATION_CODEBOOK.md).
+- `agent/benchmark/independent_annotations_sample.csv`: synthetic-only example used to test the annotation checker.
 
-These tests and sample fixtures demonstrate evaluator plumbing only. They do not show that a live model achieved any performance target.
+The older `benchmark/independent_annotation_template.csv` path is not the current template for this protocol. Use the v2 template linked above. These tests and sample fixtures demonstrate evaluator plumbing only; they do not show that a live model achieved any performance target.
 
 ## 8. Required final report
 

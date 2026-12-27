@@ -42,14 +42,14 @@ Reviewers should label:
 - Page inventory and whether every page is present and legible.
 - Exact text for sampled passages and critical fields (dates, amounts, names, IDs, table values).
 - Source document, page number, and exact quotation for each evidence item.
-- Claim-support class: supported, partially_supported, unsupported, contradicted, or insufficient_evidence.
+- Claim-support reference class: `supports`, `contradicts`, or `insufficient_evidence`, using the same labels as the benchmark evaluator. `abstain` is a possible system prediction, not a human ground-truth label. Do not use `supported`, `partially_supported`, `unsupported`, or `contradicted` as alternate spellings; record nuance in the rationale/notes and pre-register any future extension.
 - Material contradictory and exculpatory facts.
 - Whether a finding is materially overstated, omits a qualification, or attributes a statement to the wrong speaker.
 - Privilege/restriction status and whether any restricted item is exposed to analysis, citation, memo, or export.
 - Whether the financial calculation is arithmetically correct and whether its inputs are traceable.
-- Signature-reference provenance and signer attribution status, separately from visual similarity.
+- Signature-reference provenance, signer attribution status, and a limited visual-comparison observation (`similar`, `different`, `inconclusive`, or `not_assessed`). Visual comparison is not identity or authenticity evidence by itself.
 
-Use benchmark/independent_annotation_template.csv as a starter schema; extend it for the matter-specific protocol. Do not treat reviewer labels or model-generated labels as ground truth.
+Use benchmark/independent_validation_annotation_template_v2.csv for the current two-annotator and adjudication schema. Record any matter-specific extension in the frozen study manifest before annotation begins. Do not treat reviewer labels or model-generated labels as ground truth.
 
 ## 4. Required evaluation dimensions
 
@@ -105,8 +105,10 @@ A successful benchmark applies only to the tested build, model version, dataset 
 The detailed execution sequence, proposed minimum sampling design, candidate acceptance criteria, governance controls and reporting requirements are in [INDEPENDENT_VALIDATION_EXECUTION_PLAN.md](INDEPENDENT_VALIDATION_EXECUTION_PLAN.md).
 
 New study assets:
-- [Independent annotation template v2](../benchmark/independent_validation_annotation_template_v2.csv): captures two blind annotators and separate adjudication.
-- [Study manifest template](../benchmark/independent_validation_manifest_template.json): freezes build, model, dataset governance, pre-registration and results.
+- [Independent annotation codebook](INDEPENDENT_ANNOTATION_CODEBOOK.md): operational definitions for each evaluation-unit type, blind annotation, uncertainty, restricted exposure, signature provenance and adjudication.
+- [Independent annotation template v2](../benchmark/independent_validation_annotation_template_v2.csv): captures two blind annotators and separate adjudication with a unique evaluation-unit ID.
+- [Study manifest template](../benchmark/independent_validation_manifest_template.json): freezes build, model, dataset governance, pre-registration and results. The commit SHA is intentionally null until a specific release is frozen.
+- `benchmark.evaluate_independent_annotations`: offline CSV structure, adjudication-completeness and inter-annotator-agreement checker. It does not score model outputs or establish that the ground truth is correct.
 
 The new manifest intentionally starts with status pre_registered_not_run and a null result record. Do not change it to a passed state until a real run, annotations, adjudication and independent sign-off exist.
 

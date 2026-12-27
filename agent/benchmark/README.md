@@ -134,3 +134,55 @@ matching only. It does not prove that reference labels are correct, that source
 documents are authentic, that quotations semantically support a finding, or
 that the agent's legal or forensic conclusions are correct. Never combine these
 scores into a single "forensic accuracy" number.
+
+
+## Independent annotation quality control
+
+Before collecting real annotations, follow the [Independent Annotation Codebook](../../docs/INDEPENDENT_ANNOTATION_CODEBOOK.md). It defines the unit of analysis, blind-review rules, field-level labels, uncertainty handling, and adjudication procedure.
+
+A small **synthetic-only** populated example is checked into
+`agent/benchmark/independent_annotations_sample.csv`. It includes agreement,
+a critical-date disagreement, a quotation disagreement, and a deliberately
+flagged synthetic restricted-exposure row. It is not a real case, not a model
+run, and not evidence that VeriSight exposed any material.
+
+From the `agent/` directory, run:
+
+```bash
+python -m benchmark.evaluate_independent_annotations benchmark/independent_annotations_sample.csv
+python -m unittest tests.test_independent_annotation_quality -v
+```
+
+The blank template is a schema starter, not a valid checker input until it has been copied to an access-controlled study workspace and populated. Run the checker against that completed CSV, not the empty template.
+
+The checker requires a unique `evaluation_unit_id` and type for each row, one
+consistent pair of distinct annotators per CSV, a syntactically valid 64-character
+hexadecimal source-document SHA-256, and valid page numbers. It checks that a
+document/version keeps the same recorded digest across rows; it does not open
+source documents or independently recompute their hashes. It also requires the applicable fields for
+each unit type: for example, critical values for `critical_field`, quotations
+for `citation`, claim-support labels for `claim_support`, and separate
+signature-reference provenance, signer-attribution status, and a limited visual-comparison category for `signature`.
+Page inventory, legibility, exculpatory presence and restricted exposure fields
+accept `yes`, `no`, `true`, `false`, `1`, `0` or `unknown`. Use
+`unknown` when the available evidence cannot establish a yes/no answer; never
+code unresolved evidence as `no`. Claim-support reference labels are exactly
+`supports`, `contradicts` and `insufficient_evidence`; `abstain` is
+reserved for a system prediction.
+Allowed unit types are `page_inventory`, `transcription`, `critical_field`,
+`citation`, `claim_support`, `contradiction`, `privilege`, `financial`,
+`signature`, `exculpatory`, and `other`. Use a separate CSV for each annotator pair so
+Cohen's kappa is not pooled across different pairs. The `signature` type requires provenance, signer-attribution, and visual-comparison fields; the visual categories are `similar`, `different`, `inconclusive`, and `not_assessed`, and none establishes authenticity or identity. Privilege and signature categories are validated against the codebook's controlled labels. When two annotators disagree or only one supplies a value, a distinct
+adjudicator, a rationale, and the corresponding adjudicated field are required.
+It reports exact agreement for each populated annotation field and unweighted
+Cohen's kappa for categorical fields when computable. Text, quotations and
+critical values preserve case and punctuation while collapsing whitespace;
+categorical labels are compared case-insensitively. Restricted-exposure flags
+are surfaced for manual review.
+
+This is annotation-process quality control only. Cohen's kappa and exact agreement
+describe consistency between annotators; they do not prove that either annotation
+is correct. The tool makes no model/API calls, uses only the Python standard
+library, and must not be described as a live-model accuracy benchmark. Keep the
+CSV and resulting report in an access-controlled study workspace because the
+annotation fields may contain sensitive evidence excerpts.
