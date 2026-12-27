@@ -73,7 +73,10 @@ def _purge_count(purge: dict, field: str) -> int:
 
 
 def build_retention_report(
-    root: Path, case_data: dict, document_id: str | None = None
+    root: Path,
+    case_data: dict,
+    document_id: str | None = None,
+    audit_integrity: str = "not_checked",
 ) -> dict[str, Any]:
     """Inventory artifacts without mutating data or attempting any recovery."""
     if not isinstance(case_data, dict):
@@ -119,6 +122,7 @@ def build_retention_report(
         if not isinstance(purge, dict):
             purge = {}
         purge_status = purge.get("status", "not_recorded")
+        purge_attributable = audit_integrity == "verified"
         transcript_removed = _purge_count(purge, "transcription_cache_files_removed")
         analysis_removed = _purge_count(purge, "analysis_cache_files_removed")
         rendered_removed = _purge_count(purge, "rendered_page_files_removed")
@@ -142,7 +146,7 @@ def build_retention_report(
                 transcript_status = "unsafe_symlink"
             elif any(path.is_file() for path in transcript_files):
                 transcript_status = "present_unverified"
-            elif transcript_removed > 0 and purge_status == "complete":
+            elif transcript_removed > 0 and purge_status == "complete" and purge_attributable:
                 transcript_status = "purged_by_recorded_privilege_action"
                 any_recorded_purge = True
             else:
@@ -166,7 +170,7 @@ def build_retention_report(
                     manifest_path.exists() or manifest_path.is_symlink() or page_images
                 ):
                     rendered_status = "present_unverified"
-                elif rendered_removed > 0 and purge_status == "complete":
+                elif rendered_removed > 0 and purge_status == "complete" and purge_attributable:
                     rendered_status = "purged_by_recorded_privilege_action"
                     any_recorded_purge = True
                 else:
@@ -203,6 +207,11 @@ def build_retention_report(
         )
 
         guidance: list[str] = []
+        if audit_integrity != "verified":
+            guidance.append(
+                "The case audit is not verified. Purge and retention metadata are treated as "
+                "untrusted, and missing artifacts are not attributed to a recorded cleanup."
+            )
         if fact_binding == "legacy_unbound":
             guidance.append(
                 "Current facts do not bind to a source-file version. Do not assume the "
@@ -280,7 +289,12 @@ def build_retention_report(
             }
             or purge_status == "failed"
         )
-        any_review_required = any_review_required or unexplained_local_gap or provider_pending
+        any_review_required = (
+            any_review_required
+            or unexplained_local_gap
+            or provider_pending
+            or audit_integrity != "verified"
+        )
 
         documents.append({
             "document_id": current_id,
@@ -294,8 +308,12 @@ def build_retention_report(
             "analysis_cache": {
                 "status": (
                     "removed_by_recorded_privilege_action"
-                    if analysis_removed and purge_status == "complete"
-                    else "not_individually_inspected"
+                    if analysis_removed and purge_status == "complete" and purge_attributable
+                    else (
+                        "reported_removed_unverified"
+                        if analysis_removed and purge_status == "complete"
+                        else "not_individually_inspected"
+                    )
                 ),
                 "removed_files_recorded": analysis_removed,
             },
@@ -335,6 +353,7 @@ def build_retention_report(
 
     return {
         "run_id": case_data.get("run_id"),
+        "case_audit_integrity": audit_integrity,
         "status": overall,
         "document_count": len(documents),
         "documents": documents,
