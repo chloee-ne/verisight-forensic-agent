@@ -189,7 +189,9 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
                 f"row {row_number}: document_sha256 changed for matter {matter_id!r}, document {document_id!r}, version {document_version!r}"
             )
 
-        annotator_pairs.add(tuple(sorted((annotator_1, annotator_2))))
+        # Keep annotator positions stable; swapping columns between rows changes
+        # which human's labels are being compared.
+        annotator_pairs.add((annotator_1, annotator_2))
         if len(annotator_pairs) > 1:
             raise ValueError(
                 "one CSV must use the same two annotators for every evaluation unit; "
