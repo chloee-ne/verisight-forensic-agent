@@ -150,10 +150,6 @@ DEFINITION = {
 
 
 def run(ctx: Context, args: dict) -> dict:
-    if ctx.verification:
-        settings.require_external_data_processing_authorized(
-            ctx.root, purpose="verification"
-        )
     memo = {
         "conclusion": str(args.get("conclusion", "")),
         "findings": args.get("findings") or [],
@@ -163,6 +159,13 @@ def run(ctx: Context, args: dict) -> dict:
     if not ctx.verification:
         ctx.case.file_memo(memo, "unverified")
         return {"filed": True, "memo": "unverified", "status": "answered"}
+
+    # Both the retained run history and this proposed memo may cite documents that
+    # were flagged in another run. Guard before local source checks or model verification.
+    document_ids = ctx.case.referenced_document_ids(memo)
+    settings.require_external_data_processing_authorized(
+        ctx.root, purpose="verification", document_ids=document_ids
+    )
     from verification import verify_claims
 
     verify_memo = importlib.import_module(
