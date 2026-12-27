@@ -518,12 +518,17 @@ class AuditJournal:
         "hmac_sha256",
     }
 
-    def __init__(self, root: Path, run_id: str, create: bool = True) -> None:
+    def __init__(
+        self, root: Path, run_id: str, create: bool = True, enable_remote: bool = True
+    ) -> None:
         self.directory = Path(root) / "workspace" / "audit"
         self.path = self.directory / f"{run_id}.jsonl"
         self.lock_path = self.directory / f"{run_id}.lock"
         self.hmac_required = _enabled(os.environ.get("AUDIT_LOG_HMAC_REQUIRED", "off"))
-        self.remote_required = _enabled(os.environ.get("AUDIT_REMOTE_REQUIRED", "off"))
+        self.remote_required = (
+            _enabled(os.environ.get("AUDIT_REMOTE_REQUIRED", "off"))
+            if enable_remote else False
+        )
         if self.remote_required and not self.hmac_required:
             raise AuditIntegrityError(
                 "AUDIT_REMOTE_REQUIRED is on; AUDIT_LOG_HMAC_REQUIRED must also be on"
