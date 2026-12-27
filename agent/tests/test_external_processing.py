@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 
 from agent_kit import settings
 from agent_kit.case_record import CaseRecord
+from agent_kit.progress import new_run
 from agent_kit.tools.submit_memo import run as submit_memo
 from legal_agent.loop import drive, run_agent
 
@@ -109,7 +110,10 @@ class ExternalProcessingAuthorizationTests(unittest.TestCase):
                 },
                 clear=False,
             ):
-                prior_run = CaseRecord(root, "prior-run")
+                prior_run_id = new_run(
+                    root, instructions="synthetic", objective="synthetic prior run"
+                )
+                prior_run = CaseRecord(root, prior_run_id)
                 prior_run.mark_read(["DOC-PRIVILEGED"])
 
                 flagging_run = CaseRecord(root, "flagging-run")
@@ -130,7 +134,7 @@ class ExternalProcessingAuthorizationTests(unittest.TestCase):
                 result = drive(
                     client,
                     root,
-                    "prior-run",
+                    prior_run_id,
                     [{"role": "assistant", "content": "Previously disclosed source excerpt"}],
                     1,
                     2,
