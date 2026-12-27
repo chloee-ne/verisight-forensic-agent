@@ -20,7 +20,7 @@ This document separates capabilities implemented in the repository from approval
 
 ## Non-negotiable operating conditions
 
-1. Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off unless the responsible organization has documented authority to send the particular documents to the configured provider. Keep CASE_APPROVAL_REQUIRED=on and provision the trusted approval public key through a protected configuration channel.
+1. Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off unless the responsible organization has documented authority to send the particular documents to the configured provider. Keep CASE_APPROVAL_REQUIRED=on and provision the trusted approval public key through a protected configuration channel. The local application also checks active/untrusted privilege flags across the current workspace's case records before external processing and before accepting a new fact. This blocks a flagged document across runs, but does not classify documents that have not yet been flagged or provide cross-workspace/tenant isolation.
 2. Keep REVIEWER_AUTH_REQUIRED=on. The OIDC-verified issuer#subject is the audit identity; the typed --reviewer label is honored only when authentication is explicitly disabled for isolated local development.
 3. A successful Meta Files API deletion means only that the identified upload was deleted from that API. It is not proof that inference requests, logs, backups, abuse-monitoring records, or other provider-side material have been erased.
 4. A traceable citation is not proof that the cited source semantically supports a claim. Model output is not a legal opinion or forensic conclusion.
