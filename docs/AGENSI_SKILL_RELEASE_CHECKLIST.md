@@ -1,6 +1,6 @@
 # VeriSight Agensi Skill — release-readiness notes
 
-**Audit date:** 2026-12-26  
+**Audit date:** 2026-12-27  
 **Canonical source package:** integrations/agensi/  
 **Marketplace ZIP:** dist/verisight-skill.zip
 
@@ -41,16 +41,45 @@ Terms reviewed on 2026-12-26. Re-check the live terms immediately before listing
 Official Terms of Service: https://www.agensi.io/terms  
 Official packaging rules: https://www.agensi.io/docs/packaging
 
-## Privacy and data handling
+## Privacy and data handling — buyer-facing disclosure required
 
-Agensi's public privacy materials describe retention and third-party processing for different data paths. The connected AI agent/provider may also apply its own data terms. Exact retention depends on the service and data type.
+Separate these data paths; do not compress them into a vague statement such as "your files stay private":
 
-Do not upload client case documents, attorney-client communications, attorney work product, personal data, or commercially confidential records to Agensi or another external tool unless the user/client has authority to disclose them and all required contractual, legal, privacy, and security approvals are in place. Prefer a controlled environment for restricted matters.
+1. **Buyer → agent:** the buyer gives files to their own connected agent or makes them available through a file integration. The Skill itself does not upload files or run a hosted VeriSight service.
+2. **Agent → model provider:** the connected agent may send the Skill instructions, prompts, and the document content it reads to the model provider behind that agent. That provider processes the conversation/content under its own privacy, retention, region, and training terms. VeriSight and Agensi do not control the provider's handling of the buyer's conversation.
+3. **Optional tool calls:** this package requires no Agensi tools; the listing should have none selected. If a buyer separately enables an Agensi or other external tool and the agent calls it, the request may include a prompt, text, link, file, search, or extracted content. Agensi says the request is sent to the tool provider and its underlying model/data provider. The buyer must review that provider path before use.
+4. **Agensi platform records:** Agensi's privacy materials say it records agent connection and usage/skill-load events; they also describe separate retention and processing for Agensi tool requests and returned files. Do not claim that Agensi sees no usage metadata or that tool data is not retained.
+
+The live Agensi Privacy Policy (last updated 2026-12-23) states, among other data-specific periods, agent usage logs and agent feedback are kept for up to 2 years; purchase/transaction records for 7 years; files uploaded to Agensi tools for 7 days; and files returned by those tools for 30 days. The policy also states that files/data sent to Agensi tools may be processed by the supplier and underlying model/data provider, potentially outside the EEA. These periods apply to the stated Agensi data categories, not to the buyer's independent agent/model provider, whose retention is governed separately. Re-check the policy before listing; do not promise a retention period for another provider.
+
+Do not submit privileged, confidential, personal, regulated, or commercially sensitive material to an external provider without authority and appropriate contractual, legal, privacy, and security approvals. **Tool-free does not mean local-only.** For restricted matters, use only an agent/model/file path that the buyer's organization has approved; a controlled local/private environment may be more appropriate.
 
 Official materials:
 - https://www.agensi.io/docs/privacy
 - https://www.agensi.io/privacy
+- https://www.agensi.io/docs/tool-files
 - https://www.agensi.io/docs/security
+
+## Seller support clarification received 2026-12-27
+
+Joeri's seller-support reply confirms the following for our listing work:
+
+- He could not confirm Meta Muse Spark or SAM 3.1 as tools in Agensi's catalogue. Do not name either as an Agensi tool, marketplace model, or Skill dependency.
+- The Skill runs in the buyer's own agent and can work with documents that the buyer supplies to that agent; no Agensi tool is required.
+- Page-level PDF citations and scan reliability depend on the buyer's agent and our scripts. Do not promise exact page citations or accurate scan interpretation across agents.
+- The buyer clients named by support are Claude, ChatGPT, Claude Code, Cursor, and Codex. No comparative file-reading/script-execution benchmark was supplied. These are target environments, not environments this repository has independently validated.
+- Buyers should be told which steps occur in their agent, whether a tool is called, what data is sent to any tool, and that the buyer's connected model provider has its own processing terms.
+- Support described review as an automated security scan plus manual review, usually within 24 hours. The public Sell page currently says review is usually 24–48 hours. Treat timing as indicative, not guaranteed.
+- The listing should say plainly that the Skill gives no legal advice and does not authenticate signatures.
+
+No external model or Agensi tool is required by the current package. Plan the Agensi listing with zero tools and keep the buyer tool-free path as the default.
+
+## PDF and agent-compatibility disclosure
+
+- The Skill can instruct the buyer's own agent to read buyer-supplied files; it does not bundle a PDF parser, OCR engine, document reader, or transcription pipeline.
+- Exact page citations are conditional on page-aware extraction or a visible page check. Distinguish physical PDF page index from printed page label.
+- Scans, rotated/faint pages, multi-column layouts, tables, handwriting, stamps, and complex pages can be misread. Mark a page **not verified** when the agent cannot confirm the source-page mapping.
+- Agent names listed by Agensi/support are not proof that the Skill has been tested in each client. Validate file access, PDF reading, page mapping, reference retrieval, and script execution separately for each target environment before making a tested-compatibility claim.
 
 ## Product positioning
 
@@ -65,7 +94,7 @@ Do not imply that this package:
 - Reads PDFs/images embedded inside its own ZIP.
 - Includes the full VeriSight Python application or its Meta API pipeline.
 
-The Skill requires the buyer's agent to have authorized access to case documents and suitable document-reading tools. Its calculator performs arithmetic only.
+The Skill requires the buyer's agent to have authorized access to case documents and a suitable file-reading capability. Its calculator performs arithmetic only and makes no network calls. The Skill does not select or require an Agensi tool or a named model provider. The buyer's model provider still processes the content made available to it under its own terms.
 
 ## Release status
 
@@ -76,9 +105,9 @@ The Skill requires the buyer's agent to have authorized access to case documents
 | Standalone exposure calculator | Implemented; automated tests provided | Test in each supported runtime |
 | Reproducible ZIP builder and tests | Implemented in repository root | Run root tests and rebuild a clean ZIP for each release |
 | No bundled dependencies or binaries | Enforced by package manifest | Keep the package scan clean |
-| Agensi marketplace tools and model availability | Not verified for the intended listing | Confirm in live tool catalogue and test the exact tool permissions |
-| Buyer document-reading capability | Agent-dependent | Test PDFs, scans, tables, and long files in the target agent |
-| Privacy / privilege workflow | Guidance and application gates exist | Obtain legal/security review before any real client data |
+| Agensi tools/model requirements | No tool required; no named model confirmed as a tool | Configure the listing with zero Agensi tools; do not name unsupported models |
+| Buyer document-reading capability | Agent-dependent; not yet validated in all target clients | Test digital PDFs, scans, tables, page mapping, references, and scripts in each intended client |
+| Privacy / privilege workflow | Buyer-agent/model-provider and optional-tool boundaries now disclosed | Confirm organizational approval for every external processing path; tool-free is not necessarily local-only |
 | Repository license | No open-source license granted | Rights holder must decide ownership, license, and commercial distribution terms |
 | Legacy nested source tree agent/agent/ | Not removed | Audit imports and history before deleting |
 | Independent human-adjudicated evaluation | Not completed | Complete INDEPENDENT_VALIDATION_PROTOCOL.md |
@@ -123,11 +152,13 @@ Before paid publication:
 
 - Agensi Terms of Service (effective March 2, 2026; last updated December 17, 2026): https://www.agensi.io/terms
 - Agensi Package your skill: https://www.agensi.io/docs/packaging
-- Agensi privacy: https://www.agensi.io/privacy
+- Agensi privacy (last updated 2026-12-23): https://www.agensi.io/privacy
+- Agensi privacy when using Skills: https://www.agensi.io/docs/privacy
+- Agensi tool files and results: https://www.agensi.io/docs/tool-files
 - Agensi security: https://www.agensi.io/docs/security
 
 
-## 2026-12-26 terms and privacy clarification
+## 2026-12-27 terms, privacy, and seller-support clarification
 
 The live Terms of Service page identifies an effective date of March 2, 2026 and last-updated date of December 17, 2026. Re-check it at submission. The creator eligibility, IP, listing and payout clauses have material implications:
 - Agensi requires the user to be at least 18 and legally capable of entering a binding contract.
@@ -143,6 +174,8 @@ The live Terms of Service page identifies an effective date of March 2, 2026 and
 Agensi's current privacy documentation says usage logs and agent feedback can be retained up to two years and orders/purchase IDs seven years. Tool prompts/requests and returned files/data may be sent to the tool provider and the model/data provider behind it, which may process outside the EEA (including the US or Asia). Agent feedback is on by default and can be disabled in Dashboard settings. The buyer's connected model provider remains a separate data-processing boundary.
 
 The standalone Skill must not be positioned as a secure private client workspace. Do not put client evidence, privileged communications or confidential matter data into the Agensi listing, creator feedback or demonstration material. A buyer should only use the Skill with an agent/file/model path separately approved by their organization.
+
+The public Sell page currently says review is usually 24–48 hours, while seller support's direct reply said usually within 24 hours. Do not promise either window. Use "subject to Agensi's scan and review" in our own planning.
 
 ## Current source-of-truth links
 
