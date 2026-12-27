@@ -40,6 +40,11 @@
     "adjudicator_count": 1,
     "blind_to_model_output": true,
     "annotation_template": "benchmark/independent_validation_annotation_template_v2.csv",
+    "annotation_template_sha256": null,
+    "annotation_codebook": "docs/INDEPENDENT_ANNOTATION_CODEBOOK.md",
+    "annotation_codebook_sha256": null,
+    "annotation_protocol": "docs/INDEPENDENT_VALIDATION_PROTOCOL.md",
+    "annotation_protocol_sha256": null,
     "annotation_instructions_sha256": null
   },
   "pre_registered_acceptance_criteria": {
