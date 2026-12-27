@@ -1219,7 +1219,9 @@ class VerifiedRunTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
 
     def initial(self) -> list:
-        return [support.CHECKLIST, READ_ALL, FLAG, *FACTS, EARLY_MEMO, ASK]
+        # A privileged flag pauses the entire conversation; these memo-flow scenarios
+        # exercise verification without mixing that separate stop/resume requirement.
+        return [support.CHECKLIST, READ_ALL, *FACTS, EARLY_MEMO, ASK]
 
     def tool_results(self, run_id: str, name: str) -> list:
         return [
@@ -1313,6 +1315,11 @@ class VerifiedRunTest(unittest.TestCase):
             ["memo", "memo", "claims"], [c["check"] for c in case.data["memo_checks"]]
         )
         self.assertEqual("consistent", case.data["signature_checks"][0]["verdict"])
+        case.flag_privileged(
+            "DOC-MEMO",
+            "Synthetic test fixture marked the memo as privileged.",
+            "test-reviewer",
+        )
         case.review_privileged(
             "DOC-MEMO",
             "confirmed",
@@ -1398,14 +1405,14 @@ class VerifiedRunTest(unittest.TestCase):
         refusal = self.tool_results(result["run_id"], "submit_memo")[-1]
         self.assertIn("no single checklist item", refusal["error"])
 
-    def test_a_flagged_document_cannot_be_read_again(self) -> None:
+    def test_active_privilege_flag_pauses_before_replaying_conversation(self) -> None:
         reread = ("analyze_document", {"document_ids": ["DOC-MEMO"], "request": "x"})
         fake = support.scripted(self.root, [support.CHECKLIST, READ_ALL, FLAG, reread])
         result = self.run_agent(root=self.root, client=fake.client, turns=4)
-        self.assertIn(
-            "confidential",
-            self.tool_results(result["run_id"], "analyze_document")[-1]["error"],
-        )
+        self.assertEqual("paused", result["status"])
+        self.assertIn("privilege review", result["note"].lower())
+        # The model never receives a fourth turn containing the prior conversation.
+        self.assertEqual(1, len(self.tool_results(result["run_id"], "analyze_document")))
 
 
 class EscalationItemTest(unittest.TestCase):
