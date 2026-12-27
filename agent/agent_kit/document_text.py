@@ -214,11 +214,15 @@ def page_count_info(path: Path) -> tuple[int, bool]:
         return pdfinfo_total, True
 
     # Retain a display estimate for inventory, but do not use it to approve extraction.
-    rendered = [
-        int(match.group(1))
-        for image in (path.parent / "pages").glob(f"{path.stem}-p*.png")
-        if (match := re.search(r"-p(\d+)\.png$", image.name))
-    ]
+    pages_dir = path.parent / "pages"
+    rendered = []
+    if not pages_dir.is_symlink():
+        rendered = [
+            int(match.group(1))
+            for image in pages_dir.glob(f"{path.stem}-p*.png")
+            if not image.is_symlink()
+            and (match := re.search(r"-p(\d+)\.png$", image.name))
+        ]
     try:
         token_estimate = len(_PDF_PAGE.findall(path.read_bytes()))
     except OSError:
@@ -407,7 +411,22 @@ def _file_id(client: OpenAI, root: Path, document: dict) -> str:
         known = registry().get(document["sha256"])
     if known:
         return known
-    with (root / "workspace/inbox" / document["file"]).open("rb") as stream:
+    source_path = root / "workspace/inbox" / document["file"]
+    _assert_no_symlink_components(root, source_path)
+    if source_path.is_symlink() or not source_path.is_file():
+        raise DocumentError("source document is not a regular file")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(source_path, flags)
+    except OSError as error:
+        raise DocumentError("could not safely open the source document") from error
+    with os.fdopen(descriptor, "rb") as stream:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        if digest.hexdigest() != document["sha256"]:
+            raise DocumentError("source document changed after its inventory hash was calculated")
+        stream.seek(0)
         file_id = client.files.create(file=stream, purpose="user_data").id
     with _REGISTRY_LOCK:
         current = registry()
