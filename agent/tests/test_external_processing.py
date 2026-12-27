@@ -127,15 +127,16 @@ class ExternalProcessingAuthorizationTests(unittest.TestCase):
                 client = SimpleNamespace(
                     responses=SimpleNamespace(create=Mock())
                 )
-                with self.assertRaisesRegex(PermissionError, "active privilege flag"):
-                    drive(
-                        client,
-                        root,
-                        "prior-run",
-                        [{"role": "assistant", "content": "Previously disclosed source excerpt"}],
-                        1,
-                        2,
-                    )
+                result = drive(
+                    client,
+                    root,
+                    "prior-run",
+                    [{"role": "assistant", "content": "Previously disclosed source excerpt"}],
+                    1,
+                    2,
+                )
+                self.assertEqual("paused", result["status"])
+                self.assertIn("DOC-PRIVILEGED", result["note"])
                 client.responses.create.assert_not_called()
 
     def test_submit_memo_blocks_cross_run_privileged_citations_before_verification(self) -> None:
