@@ -138,10 +138,16 @@ scores into a single "forensic accuracy" number.
 
 ## Independent annotation quality control
 
-Once the independent annotation CSV has been populated, validate it and calculate
-field-level inter-annotator agreement from the `agent/` directory:
+A small **synthetic-only** populated example is checked into
+`agent/benchmark/independent_annotations_sample.csv`. It includes agreement,
+a critical-date disagreement, a quotation disagreement, and a deliberately
+flagged synthetic restricted-exposure row. It is not a real case, not a model
+run, and not evidence that VeriSight exposed any material.
+
+From the `agent/` directory, run:
 
 ```bash
+python -m benchmark.evaluate_independent_annotations benchmark/independent_annotations_sample.csv
 python -m benchmark.evaluate_independent_annotations ../benchmark/independent_validation_annotation_template_v2.csv
 python -m unittest tests.test_independent_annotation_quality -v
 ```
