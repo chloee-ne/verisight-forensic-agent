@@ -151,7 +151,9 @@ annotator identities, a 64-character source-document SHA-256, and valid page
 numbers. When two annotators disagree or only one supplies a value, a distinct
 adjudicator, a rationale, and the corresponding adjudicated field are required.
 It reports exact agreement for each populated annotation field and unweighted
-Cohen's kappa for categorical fields when computable. Restricted-exposure flags
+Cohen's kappa for categorical fields when computable. Text, quotations and
+critical values preserve case and punctuation while collapsing whitespace;
+categorical labels are compared case-insensitively. Restricted-exposure flags
 are surfaced for manual review.
 
 This is annotation-process quality control only. Cohen's kappa and exact agreement
