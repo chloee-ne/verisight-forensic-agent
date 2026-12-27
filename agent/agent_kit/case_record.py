@@ -103,7 +103,9 @@ class CaseRecord:
         instance.data = data
         if instance.audit_journal.directory.is_symlink():
             raise AuditIntegrityError("audit directory must not be a symbolic link")
-        if instance.audit_journal.path.exists() or instance.audit_journal.path.is_symlink():
+        if instance.audit_journal.path.is_symlink():
+            raise AuditIntegrityError("audit journal must not be a symbolic link")
+        if instance.audit_journal.path.exists():
             instance._verify_embedded_audit(read_only=True)
             instance.audit_integrity = "verified"
         else:
