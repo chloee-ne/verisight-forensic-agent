@@ -91,3 +91,46 @@ This measures **label agreement only**. It does not establish that the reference
 labels are correct, that a cited source is authentic, or that a legal/factual
 claim is true. Do not combine this score with citation traceability into a
 single "forensic accuracy" number.
+
+
+## Cross-document contradiction and critical-field benchmark
+
+A third offline evaluator, \`benchmark.evaluate_memo_quality\`, covers the gap
+between citation traceability and memo-wide reasoning. It evaluates two separate
+things:
+
+1. **Conflict decisions** for source pairs involving dates, amounts, scope,
+   status, and responsibility. Labels are \`contradiction\`,
+   \`not_contradiction\`, and \`insufficient_evidence\`; predictions may also be
+   \`abstain\`. The negative examples deliberately distinguish a real conflict
+   from a revised schedule or different project phase.
+2. **Critical-field extraction** by exact comparison of expected and system
+   values. Only case and whitespace are normalized. Digits, punctuation, dates,
+   currency symbols, and units are preserved, so \`USD 125,000\` does not silently
+   equal \`USD 125000\`.
+
+Run from \`agent/\`:
+
+\`\`\`bash
+python -m benchmark.evaluate_memo_quality benchmark/memo_quality_sample.json
+python -m unittest tests.test_memo_quality_benchmark -v
+\`\`\`
+
+The sample has seven synthetic source-pair decisions and five critical-field
+checks. Its predicted labels and extracted values are static teaching examples,
+not actual VeriSight model outputs. The evaluator reports coverage, accuracy,
+contradiction precision/recall/F1, per-dimension results, and exact field-match
+rate. Abstentions count as misses for recall and as incorrect for overall
+accuracy.
+
+For a real evaluation, export predictions from a pinned VeriSight commit and
+model configuration, then obtain blinded independent reference annotations.
+Keep a separate holdout set; do not tune prompts or code against it. Record
+the annotation protocol, disagreements, adjudications, system version, and
+dataset hash before making performance claims.
+
+This benchmark measures agreement with supplied annotations and exact value
+matching only. It does not prove that reference labels are correct, that source
+documents are authentic, that quotations semantically support a finding, or
+that the agent's legal or forensic conclusions are correct. Never combine these
+scores into a single "forensic accuracy" number.
