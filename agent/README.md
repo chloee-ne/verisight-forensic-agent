@@ -39,6 +39,15 @@ CASE_DIR=../cases/other ./helper setup # work on a different case
 ```
 
 
+## Local evidence retention status
+
+Inspect the local source, derived-artifact availability, recorded privilege cleanup, and provider-retention metadata without changing files or contacting external services:
+
+    ./helper evidence-status RUN_ID
+    ./helper evidence-status RUN_ID --document DOC-REPORT
+
+This is a read-only local inventory. It does not restore originals, recreate transcripts, render pages, inspect transcript contents, or call the model provider/AWS. A missing original must be restored from an authorized records system; a hash is not a backup. See ../docs/EVIDENCE_RETENTION.md for status definitions and recovery limits.
+
 ## Privilege and provider retention workflow
 
 A local privilege flag withdraws facts and purges local derived caches but does not delete the original source or earlier audit/conversation excerpts. Where VeriSight has a recorded Meta Files API upload ID, use the following command to delete that exact upload:
