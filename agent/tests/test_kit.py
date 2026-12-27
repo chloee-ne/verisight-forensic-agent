@@ -359,12 +359,23 @@ class KitTest(unittest.TestCase):
             document_text.TRANSCRIPTION_PROMPT_VERSION,
             fact["transcription_prompt_version"],
         )
-        self.assertEqual("rendered_pages", fact["transcription_source"])
+        self.assertEqual(
+            document_text.cached_text(self.root, "DOC-REPORT")["source"],
+            fact["transcription_source"],
+        )
 
         audit_detail = case.data["audit"][-1]["detail"]
         self.assertEqual(fact["source_document_sha256"], audit_detail["source_document_sha256"])
         self.assertEqual(fact["transcript_sha256"], audit_detail["transcript_sha256"])
         self.assertEqual(fact["source_page_image_sha256"], audit_detail["source_page_image_sha256"])
+
+    def test_source_change_invalidates_the_previous_transcription_cache(self) -> None:
+        self.read(["DOC-REPORT"])
+        source_pdf = self.root / "workspace/inbox/DOC-REPORT.pdf"
+        source_pdf.write_bytes(source_pdf.read_bytes() + b"source-version-changed")
+
+        self.assertIsNone(document_text.cached_text(self.root, "DOC-REPORT"))
+        self.assertIsNone(document_text.page_text(self.root, "DOC-REPORT", 1))
 
     def test_cached_transcript_rejects_wrong_document_identity_or_hash(self) -> None:
         self.read(["DOC-REPORT"])
