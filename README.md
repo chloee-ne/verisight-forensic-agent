@@ -372,3 +372,9 @@ AUDIT_REMOTE_REQUIRED=off AUDIT_LOG_HMAC_REQUIRED=off VERIFICATION=on python -m 
 On Windows PowerShell, set the environment variables with `$env:NAME="value"` before running the second command. The helper's `./helper test` command also explicitly disables remote audit for its offline test run.
 
 The local audit journal is **tamper-evident, not immutable**. A person with sufficient access to the same computer may alter both the journal and local files; HMAC improves detection only when its key is kept separately from that computer or account. Local-first mode is for development and synthetic-data evaluation, not a substitute for independently administered WORM storage or production approval. See [the zero-cost local-first guide](docs/LOCAL_FIRST_ZERO_COST.md) and [production readiness gates](docs/PRODUCTION_READINESS.md).
+
+## Evidence traceability and integrity
+
+New facts recorded by this version are bound to the exact source-document SHA-256 and the SHA-256 of the cached transcription artifact used for quote matching. When a valid source-bound PDF render manifest exists, the fact also records the rendered page-image SHA-256. The case audit event records these provenance hashes, while the case-state hash binds the complete fact, including its quotation and claim. Historical fact records are not retroactively backfilled.
+
+A quote match is checked against the saved transcription, which may be model-generated. It is not by itself an independent verification against the original PDF/image bytes, semantic support for the claim, source authenticity, or legal admissibility. Hashes identify the artifacts but this change does not create a separate immutable archive. Reviewers must retain the original source and relevant transcription artifacts in an approved controlled location and consider OCR/transcription limitations. See [Evidence Traceability and Integrity](docs/EVIDENCE_TRACEABILITY.md) for the precise guarantees and limits.
