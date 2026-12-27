@@ -82,6 +82,10 @@ This command creates the Python virtual environment, installs the required depen
 
 **Data boundary:** verification defaults to on; both global external-processing authorization and a signed case-specific approval are required before case content is sent. Keep `EXTERNAL_DATA_PROCESSING_AUTHORIZED=off` until the organization approves the provider, terms, data location, retention, and disclosure basis, then create and obtain a trusted signature for the matter approval described in [CASE_APPROVAL.md](docs/CASE_APPROVAL.md). Only then may the global switch be set to `on`. The `./helper setup` key check only checks model availability.
 
+## Evidence retention status
+
+The local-only `evidence-status` command inventories source availability, transcript/render artifact presence, and recorded privilege/provider-retention actions for a case run. It does not restore or recreate evidence and performs no API or cloud calls. See [Evidence retention and recovery status](docs/EVIDENCE_RETENTION.md).
+
 ## Case-level external processing approval
 
 The global EXTERNAL_DATA_PROCESSING_AUTHORIZED switch is not sufficient on its own. CASE_APPROVAL_REQUIRED defaults to on, and a signed approval must match the current CASE_ID, objective hash, every inbox document hash, configured provider/model, and the processing purpose.
