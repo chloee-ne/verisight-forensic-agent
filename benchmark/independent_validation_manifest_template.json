@@ -9,7 +9,7 @@
     "approval_date": null
   },
   "system_under_test": {
-    "commit_sha": "a6586f79b5c4eb6764d6b97ab1785a83058c0a8d",
+    "commit_sha": null,
     "release_archive_sha256": null,
     "model_provider": null,
     "api_endpoint": null,
