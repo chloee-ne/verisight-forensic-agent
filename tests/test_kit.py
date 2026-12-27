@@ -317,6 +317,39 @@ class KitTest(unittest.TestCase):
             result["documents"][0]["facts"]["source_binding"],
         )
 
+    def test_evidence_retention_report_returns_no_documents_for_empty_run(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        result = build_retention_report(self.root, self.case().data)
+
+        self.assertEqual("no_documents", result["status"])
+        self.assertEqual(0, result["document_count"])
+        self.assertEqual([], result["documents"])
+
+    def test_evidence_retention_report_detects_current_source_hash_mismatch(self) -> None:
+        from agent_kit.evidence_retention import build_retention_report
+
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Open Severity 1 defects: 21",
+            "The report records open severity-one defects.",
+        )
+        case.data["facts"][0]["source_document_sha256"] = "f" * 64
+        case._save("test_seed_bound_source_hash", "test", {})
+
+        result = build_retention_report(self.root, case.data)
+
+        self.assertEqual("review_required", result["status"])
+        self.assertEqual(
+            "current_source_differs_from_recorded_fact_hashes",
+            result["documents"][0]["facts"]["source_binding"],
+        )
+        self.assertTrue(any("differs from" in message for message in result["documents"][0]["recovery_guidance"]))
+
     def test_privileged_flag_purges_local_derivatives_but_records_remote_review_gap(self) -> None:
         self.read(["DOC-REPORT"], "read source for cache purge test")
         case = self.case()
