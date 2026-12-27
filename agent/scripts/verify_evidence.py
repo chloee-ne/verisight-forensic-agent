@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -29,8 +30,12 @@ def main() -> int:
         parser.error(f"no case record for {args.run_id}")
 
     try:
+        # This command is intentionally offline. Remote WORM verification is a
+        # separate explicit operation: ./helper audit-verify RUN_ID.
+        os.environ["AUDIT_REMOTE_REQUIRED"] = "off"
         case = CaseRecord(ROOT, args.run_id)
         result = case.verify_evidence_provenance()
+        result["remote_audit_verification"] = "not_performed_by_offline_command"
     except (AuditIntegrityError, OSError, ValueError) as error:
         parser.error(f"evidence provenance verification failed: {error}")
 
