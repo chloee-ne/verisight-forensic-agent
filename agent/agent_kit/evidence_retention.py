@@ -235,6 +235,12 @@ def build_retention_report(
             retention_flag.get("provider_retention_review", "not_recorded")
             if retention_flag else "not_recorded"
         )
+        external_processing_may_have_occurred = (
+            retention_flag.get("external_processing_may_have_occurred")
+            if retention_flag
+            and isinstance(retention_flag.get("external_processing_may_have_occurred"), bool)
+            else None
+        )
 
         guidance: list[str] = []
         if audit_integrity != "verified":
@@ -257,6 +263,34 @@ def build_retention_report(
                 "Recovery and re-analysis are blocked while a privilege flag remains active; "
                 "complete the required human review first."
             )
+            if purge_status == "not_recorded":
+                guidance.append(
+                    "No local cache purge is recorded for this privilege flag. Do not assume "
+                    "that transcript, analysis, or rendered-page derivatives were removed."
+                )
+            if rendered_status == "present_unverified":
+                guidance.append(
+                    "Rendered page assets remain present but are unverified. Do not open, use, "
+                    "regenerate, or reprocess them while the privilege flag is active; resolve "
+                    "the privilege and cleanup review through the authorized human workflow."
+                )
+            if not provider_file_recorded:
+                guidance.append(
+                    "No exact provider Files API upload ID is recorded for this run's flag. "
+                    "This does not establish that the document was never processed in an older "
+                    "run or through a non-file model request; a human provider-retention review "
+                    "must investigate those possibilities."
+                )
+            if external_processing_may_have_occurred is None:
+                guidance.append(
+                    "Whether external processing occurred is unknown from this flag's record. "
+                    "Absence of a recorded file ID or read marker is not proof that no disclosure occurred."
+                )
+            if analysis_removed == 0:
+                guidance.append(
+                    "The shared analysis-cache directory was not inspected by this report; "
+                    "its current contents and document-level presence are unknown."
+                )
         if source_status != "present":
             guidance.append(
                 "The original source is not safely available in the inbox. Restore it only "
@@ -374,6 +408,8 @@ def build_retention_report(
                 "rendered_page_files_removed": rendered_removed,
             },
             "provider_retention": {
+                "assessment_scope": "selected_run_record_only",
+                "external_processing_may_have_occurred": external_processing_may_have_occurred,
                 "file_id_recorded": provider_file_recorded,
                 "deletion_status": provider_deletion_status,
                 "retention_review": provider_retention_review,
