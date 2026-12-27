@@ -51,6 +51,7 @@ After a case has recorded facts, run \`./helper evidence-verify RUN_ID\` from th
 
 Possible overall statuses are:
 
+- \`no_facts\`: the case contains no recorded facts, so there was nothing to verify. This is not a successful evidence verification.
 - \`verified\`: all facts carry provenance and all available consistency checks pass.
 - \`partial\`: no bound fact failed, but one or more legacy facts lack provenance fields. Use \`--strict\` to return a non-zero exit code for legacy facts.
 - \`failed\`: at least one current provenance check failed. Do not rely on the affected fact until its source and derived artifacts are reconciled.
