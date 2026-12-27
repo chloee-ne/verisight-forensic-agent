@@ -14,7 +14,7 @@ The study owner creates a release manifest before any hold-out data is opened. R
 - Case-approval configuration and data-processing approval identifier (never store a private key or token).
 - Evaluation date, operator and test environment.
 
-For the current production-candidate baseline, start from commit a6586f79b5c4eb6764d6b97ab1785a83058c0a8d. Any material code, prompt, provider or model change requires a new evaluation identifier and frozen manifest.
+At study registration, select the intended release from the current main branch or a reviewed release tag, then record its exact commit SHA and release-archive SHA-256 in the manifest. Do not rely on an older SHA copied from this plan or a previous readiness snapshot. Any material code, prompt, provider or model change requires a new evaluation identifier and frozen manifest.
 
 ## 2. Data governance and blind hold-out
 
