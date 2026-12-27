@@ -434,12 +434,15 @@ class CaseRecord:
                 raise CaseError(
                     f"{document_id} is flagged as confidential and can never be cited"
                 )
-            document_text.get_document(self.root, document_id)
-            text = document_text.page_text(self.root, document_id, page)
-            if text is None:
+            evidence_context = document_text.page_evidence(
+                self.root, document_id, page
+            )
+            if evidence_context is None:
                 raise CaseError(
                     f"{document_id} has not been analyzed yet; call analyze_document first"
                 )
+            document = evidence_context["document"]
+            text = evidence_context["text"]
             if not document_text.quote_on_page(quote, text):
                 raise CaseError(
                     f"quote not found on {document_id} page {page}; copy the exact words from the document"
@@ -465,6 +468,13 @@ class CaseRecord:
             "id": self._next_fact_id(),
             "item": item,
             "document_id": document_id,
+            "source_filename": document["file"],
+            "source_modality": document["modality"],
+            "source_document_sha256": document["sha256"],
+            "source_page_image_sha256": evidence_context["rendered_page_sha256"],
+            "transcript_sha256": evidence_context["transcript_sha256"],
+            "transcription_prompt_version": evidence_context["transcription_prompt_version"],
+            "transcription_source": evidence_context["transcription_source"],
             "page": page,
             "quote": quote,
             "claim": str(claim),
@@ -480,6 +490,11 @@ class CaseRecord:
                 "fact": fact["id"],
                 "item": item,
                 "document_id": document_id,
+                "source_document_sha256": fact["source_document_sha256"],
+                "source_page_image_sha256": fact["source_page_image_sha256"],
+                "transcript_sha256": fact["transcript_sha256"],
+                "transcription_prompt_version": fact["transcription_prompt_version"],
+                "transcription_source": fact["transcription_source"],
                 "page": page,
             },
         )
