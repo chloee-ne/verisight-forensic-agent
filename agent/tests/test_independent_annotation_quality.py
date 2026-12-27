@@ -80,6 +80,14 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
             0.0,
             result["fields"]["ground_truth_value"]["exact_agreement_rate"],
         )
+        self.assertEqual(
+            1.0,
+            result["fields"]["signature_reference_provenance"]["exact_agreement_rate"],
+        )
+        self.assertEqual(
+            1.0,
+            result["fields"]["signer_attribution_status"]["exact_agreement_rate"],
+        )
 
     def test_kappa_is_null_when_expected_agreement_is_one(self) -> None:
         row = make_row()
@@ -224,8 +232,8 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         sample = Path(__file__).parents[1] / "benchmark" / "independent_annotations_sample.csv"
         result = evaluate_csv(sample)
         self.assertEqual("SYNTHETIC-STUDY-001", result["study_id"])
-        self.assertEqual(4, result["annotation_units"])
-        self.assertEqual(4, result["document_versions"])
+        self.assertEqual(5, result["annotation_units"])
+        self.assertEqual(5, result["document_versions"])
         self.assertEqual(3, result["rows_requiring_adjudication"])
         self.assertEqual(3, result["rows_with_adjudication_record"])
         self.assertEqual(1, result["restricted_exposure_flagged_units"])
