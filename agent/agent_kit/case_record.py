@@ -36,6 +36,22 @@ class FactLimitError(CaseError):
 ITEM_ID = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 
 
+def _path_has_symlink_component(root: Path, path: Path) -> bool:
+    """Return True when any path component from root through path is a symlink."""
+    try:
+        relative = path.relative_to(root)
+    except ValueError:
+        return True
+    current = root
+    if current.is_symlink():
+        return True
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
 class CaseRecord:
     def __init__(self, root: Path, run_id: str) -> None:
         self.root = root
@@ -84,8 +100,11 @@ class CaseRecord:
             or run_id in {".", ".."}
         ):
             raise AuditIntegrityError("case run ID is invalid")
-        path = root / "workspace" / "case_records" / f"{run_id}.json"
-        if path.is_symlink() or not path.is_file():
+        case_directory = root / "workspace" / "case_records"
+        path = case_directory / f"{run_id}.json"
+        if _path_has_symlink_component(root, path):
+            raise AuditIntegrityError("case record path contains a symbolic link")
+        if not path.is_file():
             raise AuditIntegrityError("case record is missing or not a regular file")
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -105,10 +124,8 @@ class CaseRecord:
             root, run_id, create=False, enable_remote=False
         )
         instance.data = data
-        if instance.audit_journal.directory.is_symlink():
-            raise AuditIntegrityError("audit directory must not be a symbolic link")
-        if instance.audit_journal.path.is_symlink():
-            raise AuditIntegrityError("audit journal must not be a symbolic link")
+        if _path_has_symlink_component(root, instance.audit_journal.path):
+            raise AuditIntegrityError("audit journal path contains a symbolic link")
         if instance.audit_journal.path.exists():
             instance._verify_embedded_audit(read_only=True)
             instance.audit_integrity = "verified"
