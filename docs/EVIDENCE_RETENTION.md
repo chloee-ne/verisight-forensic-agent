@@ -33,6 +33,7 @@ The report exposes an `audit_verification` object:
 - `remote_anchor_status: not_checked` is explicit because this command never contacts S3 or another remote audit backend. When remote audit is configured, `audit_warnings` says that its WORM/Object Lock status remains unknown.
 
 Without HMAC, a party able to rewrite both the local case snapshot and journal could recompute the unkeyed hashes. Even with HMAC, this local report does not independently attest host integrity, key custody, or provider-side deletion. The production-readiness and security/privacy gates remain separate; the local no-cost profile is not approved for restricted case materials.
+
 ## Status interpretation
 
 - `available`: the local source and currently inspectable derived artifacts appear available and the case audit is verified; this is not a provenance or authenticity verification.
