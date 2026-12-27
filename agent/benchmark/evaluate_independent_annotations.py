@@ -209,16 +209,13 @@ def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
             elif left_raw and right_raw and left != right:
                 row_has_difference = True
 
-            if (
-                left_raw
-                and _clean(row.get("annotator_1_restricted_exposure")) in POSITIVE_EXPOSURE_VALUES
-            ) or (
-                right_raw
-                and _clean(row.get("annotator_2_restricted_exposure")) in POSITIVE_EXPOSURE_VALUES
-            ) or (
-                _clean(row.get("adjudicated_restricted_exposure")) in POSITIVE_EXPOSURE_VALUES
-            ):
-                exposure_units.add(unit_id)
+        exposure_values = (
+            _clean(row.get("annotator_1_restricted_exposure")),
+            _clean(row.get("annotator_2_restricted_exposure")),
+            _clean(row.get("adjudicated_restricted_exposure")),
+        )
+        if any(value in POSITIVE_EXPOSURE_VALUES for value in exposure_values):
+            exposure_units.add(unit_id)
 
         if row_has_difference:
             disagreement_count += 1
