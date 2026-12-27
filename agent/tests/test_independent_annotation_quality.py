@@ -81,6 +81,14 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
             result["fields"]["ground_truth_value"]["exact_agreement_rate"],
         )
 
+    def test_kappa_is_null_when_expected_agreement_is_one(self) -> None:
+        row = make_row()
+        row["annotator_1_claim_support"] = "supports"
+        row["annotator_2_claim_support"] = "supports"
+        result = evaluate_rows([row])
+        self.assertEqual(1.0, result["fields"]["claim_support"]["exact_agreement_rate"])
+        self.assertIsNone(result["fields"]["claim_support"]["cohen_kappa"])
+
     def test_duplicate_evaluation_unit_id_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "duplicate evaluation_unit_id"):
             evaluate_rows([make_row(), make_row()])
