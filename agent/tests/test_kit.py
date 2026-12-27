@@ -377,6 +377,26 @@ class KitTest(unittest.TestCase):
         self.assertIsNone(document_text.cached_text(self.root, "DOC-REPORT"))
         self.assertIsNone(document_text.page_text(self.root, "DOC-REPORT", 1))
 
+    def test_page_evidence_rejects_source_change_during_verification(self) -> None:
+        self.read(["DOC-REPORT"])
+        original_loader = document_text._load_cached_text
+
+        def change_source_after_loading(root, document):
+            loaded = original_loader(root, document)
+            source_path = root / "workspace/inbox" / document["file"]
+            source_path.write_bytes(source_path.read_bytes() + b"changed-during-check")
+            return loaded
+
+        with mock.patch.object(
+            document_text,
+            "_load_cached_text",
+            side_effect=change_source_after_loading,
+        ):
+            with self.assertRaisesRegex(
+                document_text.DocumentError, "changed during evidence verification"
+            ):
+                document_text.page_evidence(self.root, "DOC-REPORT", 1)
+
     def test_cached_transcript_rejects_wrong_document_identity_or_hash(self) -> None:
         self.read(["DOC-REPORT"])
         document = document_text.get_document(self.root, "DOC-REPORT")
