@@ -181,6 +181,28 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing required columns"):
                 evaluate_csv(path)
 
+    def test_checked_in_synthetic_sample_is_valid_and_reports_expected_flags(self) -> None:
+        sample = Path(__file__).parents[1] / "benchmark" / "independent_annotations_sample.csv"
+        result = evaluate_csv(sample)
+        self.assertEqual("SYNTHETIC-STUDY-001", result["study_id"])
+        self.assertEqual(4, result["annotation_units"])
+        self.assertEqual(4, result["document_versions"])
+        self.assertEqual(3, result["rows_requiring_adjudication"])
+        self.assertEqual(3, result["rows_with_adjudication_record"])
+        self.assertEqual(1, result["restricted_exposure_flagged_units"])
+        self.assertEqual(
+            ["UNIT-004"],
+            result["restricted_exposure_unit_ids"],
+        )
+        self.assertEqual(
+            1.0,
+            result["fields"]["claim_support"]["exact_agreement_rate"],
+        )
+        self.assertEqual(
+            0.0,
+            result["fields"]["ground_truth_value"]["exact_agreement_rate"],
+        )
+
     def test_csv_reader_accepts_utf8_bom(self) -> None:
         row = make_row()
         with tempfile.TemporaryDirectory() as temp_dir:
