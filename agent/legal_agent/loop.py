@@ -12,6 +12,7 @@ from pathlib import Path
 
 import openai
 from agent_kit import settings, tools
+from agent_kit.case_record import CaseRecord
 from agent_kit.progress import load_progress, new_run, resume, save_progress
 from openai import OpenAI
 
@@ -38,10 +39,12 @@ def drive(
 ) -> dict:
     status = "running"
     while status == "running":
-        # Revalidate before every remote turn. A newly added or changed document
-        # invalidates the signed case approval and stops further disclosure.
+        # Revalidate every document retained by this run before replaying its full
+        # conversation. Another run may have added a privilege flag since this run read it.
+        case = CaseRecord.load_if_exists_read_only(root, run_id)
+        document_ids = case.referenced_document_ids() if case is not None else []
         settings.require_external_data_processing_authorized(
-            root, purpose="investigation"
+            root, purpose="investigation", document_ids=document_ids
         )
         turn += 1
         if turn == last_turn:
@@ -93,8 +96,10 @@ def resume_run(*, root: Path, run_id: str, client: OpenAI, turns: int = 15) -> d
     step = resume(root, run_id)
     if step["message"] is None:
         return {"run_id": run_id, "status": step["status"], "note": step["note"]}
+    case = CaseRecord.load_if_exists_read_only(root, run_id)
+    document_ids = case.referenced_document_ids() if case is not None else []
     settings.require_external_data_processing_authorized(
-        root, purpose="resume"
+        root, purpose="resume", document_ids=document_ids
     )
     progress = load_progress(root, run_id)
     messages = progress["messages"] + [user(step["message"])]
