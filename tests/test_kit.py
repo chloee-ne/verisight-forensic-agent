@@ -345,6 +345,36 @@ class KitTest(unittest.TestCase):
         with self.assertRaisesRegex(document_text.DocumentError, "symbolic link"):
             document_text.cached_text(self.root, "DOC-REPORT")
 
+    def test_privilege_flag_is_recorded_when_source_path_is_unsafe(self) -> None:
+        self.read(["DOC-REPORT"])
+        case = self.case()
+        case.record_fact(
+            "not_ready",
+            "DOC-REPORT",
+            1,
+            "Synthetic fact before source-path privilege review",
+            "test only",
+        )
+        source = self.root / "workspace" / "inbox" / "DOC-REPORT.pdf"
+        relocated = self.root / "external-original.pdf"
+        source.rename(relocated)
+        try:
+            source.symlink_to(relocated)
+        except (OSError, NotImplementedError) as error:
+            relocated.rename(source)
+            self.skipTest(f"file symlinks are unavailable: {type(error).__name__}")
+        try:
+            flag = case.flag_privileged(
+                "DOC-REPORT", "synthetic source-path privilege screening test"
+            )
+            self.assertEqual("failed", flag["local_cache_purge"]["status"])
+            self.assertTrue(case.flagged("DOC-REPORT"))
+            self.assertEqual([], case.data["facts"])
+            self.assertNotIn("DOC-REPORT", case.data["read_ids"])
+        finally:
+            source.unlink(missing_ok=True)
+            relocated.rename(source)
+
     def test_privilege_flag_is_recorded_when_cache_path_is_unsafe(self) -> None:
         self.read(["DOC-REPORT"])
         case = self.case()
