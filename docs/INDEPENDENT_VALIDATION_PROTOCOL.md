@@ -49,7 +49,7 @@ Reviewers should label:
 - Whether the financial calculation is arithmetically correct and whether its inputs are traceable.
 - Signature-reference provenance and signer attribution status, separately from visual similarity.
 
-Use benchmark/independent_annotation_template.csv as a starter schema; extend it for the matter-specific protocol. Do not treat reviewer labels or model-generated labels as ground truth.
+Use benchmark/independent_validation_annotation_template_v2.csv for the current two-annotator and adjudication schema. Record any matter-specific extension in the frozen study manifest before annotation begins. Do not treat reviewer labels or model-generated labels as ground truth.
 
 ## 4. Required evaluation dimensions
 
