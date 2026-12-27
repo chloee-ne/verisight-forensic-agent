@@ -119,13 +119,18 @@ def run_verification(ctx, memo: dict) -> dict:
     if not isinstance(memo, dict):
         return _failure("memo must be an object")
 
+    structure_problems = []
     conclusion = memo.get("conclusion")
     if not isinstance(conclusion, str) or not conclusion.strip():
-        return _failure("memo must contain a non-empty string 'conclusion'")
+        structure_problems.append(
+            "memo must contain a non-empty string 'conclusion'"
+        )
 
-    gaps = memo.get("gaps")
-    if not isinstance(gaps, str):
-        return _failure("memo must contain a string 'gaps' section")
+    raw_gaps = memo.get("gaps")
+    gaps_is_string = isinstance(raw_gaps, str)
+    gaps = raw_gaps if gaps_is_string else ""
+    if not gaps_is_string:
+        structure_problems.append("memo must contain a string 'gaps' section")
 
     case = ctx.case
     checklist = case.data["checklist"]
@@ -133,7 +138,7 @@ def run_verification(ctx, memo: dict) -> dict:
     if not checklist:
         return {
             "passed": False,
-            "feedback": [
+            "feedback": structure_problems + [
                 "there is no checklist yet: call set_checklist first"
             ],
         }
@@ -141,16 +146,20 @@ def run_verification(ctx, memo: dict) -> dict:
     validation = _validate_findings(memo, checklist)
 
     if isinstance(validation, dict):
-        return validation
+        return {
+            "passed": False,
+            "feedback": structure_problems + list(validation.get("feedback") or []),
+        }
 
     findings, problems = validation
+    problems = structure_problems + problems
 
     unresolved_items = [
         item
         for item, finding in findings.items()
         if finding.get("status") in ("not_proven", "escalated")
     ]
-    if unresolved_items and not gaps.strip():
+    if unresolved_items and gaps_is_string and not gaps.strip():
         problems.append(
             "memo gaps must explain the unresolved findings for: "
             + ", ".join(sorted(unresolved_items))
