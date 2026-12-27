@@ -128,6 +128,10 @@ MEMO = (
                         "quote": "Mr. Lindgren confirmed the system is ready for go-live",
                     }
                 ],
+                "claim_type": "fact",
+                "reasoning": "",
+                "counterevidence": [],
+                "counterevidence_assessment": "No material counterevidence was identified in the reviewed non-confidential records.",
             }
         ],
         "gaps": "Timing unknown.",
