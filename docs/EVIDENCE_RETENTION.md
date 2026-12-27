@@ -24,13 +24,13 @@ For each document referenced by the selected case record, the command reports:
 
 ## Status interpretation
 
-- `available`: the local source and currently inspectable derived artifacts appear available; this is not a provenance or authenticity verification.
+- `available`: the local source and currently inspectable derived artifacts appear available and the case audit is verified; this is not a provenance or authenticity verification.
 - `recorded_purge`: one or more missing artifacts are explained by a completed privilege purge recorded in this run.
-- `review_required`: there is a missing or un-attributed artifact, an unavailable source, an incomplete purge, or an unresolved provider-retention item.
+- `review_required`: there is a missing or un-attributed artifact, an unavailable source, an incomplete purge, an unresolved provider-retention item, an unverified case audit, or facts that remain unbound/mismatched to the current source version.
 - `blocked_by_privilege_review`: a privilege flag remains active. Do not regenerate derivatives or re-analyze the document until the required human review is complete.
 - `no_documents`: the selected run has no document IDs to inspect.
 
-Artifact-level `purged_by_recorded_privilege_action` means only that this run's case record reports a completed cleanup and a positive removal count for that artifact category. Attribution is limited to this run's recorded privilege flags. A purge recorded in another run may therefore appear as `missing_unattributed` here.
+Artifact-level `purged_by_recorded_privilege_action` means only that this run's case record reports a completed cleanup and a positive removal count for that artifact category. Attribution is limited to this run's recorded privilege flags. A purge recorded in another run may therefore appear as `missing_unattributed` here. If the case audit is not verified, purge metadata is treated as untrusted and is never used to attribute a missing artifact.
 
 ## Recovery boundaries
 
