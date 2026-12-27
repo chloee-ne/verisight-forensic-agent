@@ -142,7 +142,8 @@ def _normalize_field(field: str, value: Any) -> str:
             "no": "no", "false": "no", "0": "no",
             "unknown": "unknown",
         }
-        return boolean_aliases[_clean(value)]
+        normalized_boolean = _clean(value)
+        return boolean_aliases.get(normalized_boolean, normalized_boolean)
     normalized = " ".join(str(value).strip().split())
     return normalized.casefold() if field in CATEGORICAL_FIELDS else normalized
 
