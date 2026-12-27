@@ -482,7 +482,9 @@ class CaseRecord:
                 "warnings": warnings,
             })
 
-        if failed_count:
+        if not facts:
+            overall = "no_facts"
+        elif failed_count:
             overall = "failed"
         elif legacy_count:
             overall = "partial"
