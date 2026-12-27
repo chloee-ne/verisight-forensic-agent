@@ -375,12 +375,25 @@ def page_evidence(root: Path, document_id: str, page: int) -> dict | None:
             f"page {page} is outside the validated page sequence for {document_id}"
         )
 
+    source_path = root / "workspace/inbox" / document["file"]
+    if _sha256_file(source_path) != document["sha256"]:
+        raise DocumentError(
+            f"source document {document_id} changed during evidence verification; "
+            "reanalyze it before recording a fact"
+        )
+
     rendered_page_sha256 = None
     if document["modality"] == "pdf":
-        source_path = root / "workspace/inbox" / document["file"]
         manifest = _verified_render_manifest(source_path)
         if manifest is not None:
             rendered_page_sha256 = manifest["pages"][page - 1]["sha256"]
+
+    # Recheck after manifest/page-image validation to narrow the source-file TOCTOU window.
+    if _sha256_file(source_path) != document["sha256"]:
+        raise DocumentError(
+            f"source document {document_id} changed while evidence was being verified; "
+            "reanalyze it before recording a fact"
+        )
 
     return {
         "document": document,
