@@ -134,3 +134,29 @@ matching only. It does not prove that reference labels are correct, that source
 documents are authentic, that quotations semantically support a finding, or
 that the agent's legal or forensic conclusions are correct. Never combine these
 scores into a single "forensic accuracy" number.
+
+
+## Independent annotation quality control
+
+Once the independent annotation CSV has been populated, validate it and calculate
+field-level inter-annotator agreement from the `agent/` directory:
+
+```bash
+python -m benchmark.evaluate_independent_annotations ../benchmark/independent_validation_annotation_template_v2.csv
+python -m unittest tests.test_independent_annotation_quality -v
+```
+
+The checker requires a unique `evaluation_unit_id` and type for each row, distinct
+annotator identities, a 64-character source-document SHA-256, and valid page
+numbers. When two annotators disagree or only one supplies a value, a distinct
+adjudicator, a rationale, and the corresponding adjudicated field are required.
+It reports exact agreement for each populated annotation field and unweighted
+Cohen's kappa for categorical fields when computable. Restricted-exposure flags
+are surfaced for manual review.
+
+This is annotation-process quality control only. Cohen's kappa and exact agreement
+describe consistency between annotators; they do not prove that either annotation
+is correct. The tool makes no model/API calls, uses only the Python standard
+library, and must not be described as a live-model accuracy benchmark. Keep the
+CSV and resulting report in an access-controlled study workspace because the
+annotation fields may contain sensitive evidence excerpts.
