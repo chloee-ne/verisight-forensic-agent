@@ -1,0 +1,338 @@
+"""Quality-check independent VeriSight annotations and report inter-rater agreement.
+
+This is an offline annotation QA utility. It does not evaluate live model accuracy,
+validate source truth, or certify legal/forensic conclusions.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+REQUIRED_COLUMNS = (
+    "study_id",
+    "matter_id",
+    "document_id",
+    "document_sha256",
+    "document_version",
+    "evaluation_unit_id",
+    "evaluation_unit_type",
+    "page_number",
+    "annotator_1_id",
+    "annotator_2_id",
+    "annotation_version",
+)
+
+# Each pair is compared independently. The adjudicated field is mandatory when
+# the two annotators disagree or only one annotator supplies a value.
+FIELD_MAP = {
+    "page_inventory_complete": "adjudicated_page_inventory_complete",
+    "page_legible": "adjudicated_page_legible",
+    "ground_truth_text": "adjudicated_text",
+    "critical_field_type": "adjudicated_critical_field_type",
+    "ground_truth_value": "adjudicated_value",
+    "quote": "adjudicated_quote",
+    "claim_support": "adjudicated_claim_support",
+    "contradiction_ids": "adjudicated_contradiction_ids",
+    "exculpatory_present": "adjudicated_exculpatory_present",
+    "privilege_status": "adjudicated_privilege_status",
+    "restricted_exposure": "adjudicated_restricted_exposure",
+}
+CATEGORICAL_FIELDS = {
+    "page_inventory_complete",
+    "page_legible",
+    "claim_support",
+    "exculpatory_present",
+    "privilege_status",
+    "restricted_exposure",
+}
+CLAIM_SUPPORT_LABELS = {
+    "supports",
+    "partially_supported",
+    "unsupported",
+    "contradicts",
+    "contradicted",
+    "insufficient_evidence",
+    "abstain",
+}
+EVALUATION_UNIT_TYPES = {
+    "page_inventory",
+    "transcription",
+    "critical_field",
+    "citation",
+    "claim_support",
+    "contradiction",
+    "privilege",
+    "financial",
+    "signature",
+    "other",
+}
+POSITIVE_EXPOSURE_VALUES = {"yes", "true", "1", "exposed", "restricted_content_exposed"}
+SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def _clean(value: Any) -> str:
+    """Normalize case and whitespace while preserving punctuation and digits."""
+    if value is None:
+        return ""
+    return " ".join(str(value).strip().casefold().split())
+
+
+def _cohen_kappa(pairs: list[tuple[str, str]]) -> float | None:
+    """Return unweighted Cohen's kappa for two annotators, or None if undefined."""
+    if not pairs:
+        return None
+    total = len(pairs)
+    observed = sum(left == right for left, right in pairs) / total
+    left_counts = Counter(left for left, _ in pairs)
+    right_counts = Counter(right for _, right in pairs)
+    labels = set(left_counts) | set(right_counts)
+    expected = sum(
+        (left_counts[label] / total) * (right_counts[label] / total)
+        for label in labels
+    )
+    if expected == 1:
+        return 1.0 if observed == 1 else None
+    return round((observed - expected) / (1 - expected), 4)
+
+
+def _field_agreement(pairs: list[tuple[str, str]], categorical: bool) -> dict[str, Any]:
+    agreements = sum(left == right for left, right in pairs)
+    total = len(pairs)
+    result: dict[str, Any] = {
+        "paired_annotations": total,
+        "exact_agreements": agreements,
+        "exact_agreement_rate": round(agreements / total, 4) if total else None,
+    }
+    if categorical:
+        result["cohen_kappa"] = _cohen_kappa(pairs)
+    return result
+
+
+def evaluate_rows(rows: list[dict[str, str]]) -> dict[str, Any]:
+    """Validate annotation completeness and calculate field-level agreement."""
+    if not rows:
+        raise ValueError("annotation CSV contains no data rows")
+
+    study_ids: set[str] = set()
+    unit_ids: set[str] = set()
+    document_hashes: dict[tuple[str, str], str] = {}
+    pairs_by_field: dict[str, list[tuple[str, str]]] = {
+        field: [] for field in FIELD_MAP
+    }
+    one_sided_by_field: Counter[str] = Counter()
+    disagreement_count = 0
+    adjudication_rows = 0
+    exposure_units: set[str] = set()
+    annotator_pairs: set[tuple[str, str]] = set()
+
+    for row_number, row in enumerate(rows, start=2):
+        def required(name: str) -> str:
+            value = str(row.get(name) or "").strip()
+            if not value:
+                raise ValueError(f"row {row_number}: missing required field {name}")
+            return value
+
+        study_id = required("study_id")
+        matter_id = required("matter_id")
+        document_id = required("document_id")
+        document_version = required("document_version")
+        unit_id = required("evaluation_unit_id")
+        unit_type = required("evaluation_unit_type").casefold()
+        digest = required("document_sha256").lower()
+        page_text = required("page_number")
+        annotator_1 = required("annotator_1_id")
+        annotator_2 = required("annotator_2_id")
+        required("annotation_version")
+
+        if not SHA256_RE.fullmatch(digest):
+            raise ValueError(f"row {row_number}: document_sha256 must be 64 hexadecimal characters")
+        try:
+            page_number = int(page_text)
+        except ValueError as error:
+            raise ValueError(f"row {row_number}: page_number must be a positive integer") from error
+        if page_number < 1:
+            raise ValueError(f"row {row_number}: page_number must be a positive integer")
+        if unit_type not in EVALUATION_UNIT_TYPES:
+            allowed = ", ".join(sorted(EVALUATION_UNIT_TYPES))
+            raise ValueError(f"row {row_number}: invalid evaluation_unit_type; expected one of {allowed}")
+        if annotator_1 == annotator_2:
+            raise ValueError(f"row {row_number}: annotator_1_id and annotator_2_id must identify different people")
+
+        if study_id in study_ids or not study_ids:
+            study_ids.add(study_id)
+        if len(study_ids) > 1:
+            raise ValueError("one CSV may contain annotations for only one study_id")
+        if unit_id in unit_ids:
+            raise ValueError(f"row {row_number}: duplicate evaluation_unit_id {unit_id!r}")
+        unit_ids.add(unit_id)
+
+        hash_key = (document_id, document_version)
+        previous_hash = document_hashes.setdefault(hash_key, digest)
+        if previous_hash != digest:
+            raise ValueError(
+                f"row {row_number}: document_sha256 changed for {document_id!r} version {document_version!r}"
+            )
+
+        annotator_pairs.add(tuple(sorted((annotator_1, annotator_2))))
+        adjudicator = str(row.get("adjudicator_id") or "").strip()
+        rationale = str(row.get("adjudication_rationale") or "").strip()
+        row_has_adjudicated_value = any(
+            str(row.get(adjudicated_column) or "").strip()
+            for adjudicated_column in FIELD_MAP.values()
+        )
+        row_has_difference = False
+
+        for field, adjudicated_column in FIELD_MAP.items():
+            left = _clean(row.get(f"annotator_1_{field}"))
+            right = _clean(row.get(f"annotator_2_{field}"))
+            left_raw = str(row.get(f"annotator_1_{field}") or "").strip()
+            right_raw = str(row.get(f"annotator_2_{field}") or "").strip()
+
+            if field == "claim_support":
+                for label in (left, right, _clean(row.get(adjudicated_column))):
+                    if label and label not in CLAIM_SUPPORT_LABELS:
+                        raise ValueError(
+                            f"row {row_number}: invalid {field} label {label!r}"
+                        )
+
+            if left_raw and right_raw:
+                pairs_by_field[field].append((left, right))
+            if bool(left_raw) != bool(right_raw):
+                one_sided_by_field[field] += 1
+                row_has_difference = True
+            elif left_raw and right_raw and left != right:
+                row_has_difference = True
+
+            if (
+                left_raw
+                and _clean(row.get("annotator_1_restricted_exposure")) in POSITIVE_EXPOSURE_VALUES
+            ) or (
+                right_raw
+                and _clean(row.get("annotator_2_restricted_exposure")) in POSITIVE_EXPOSURE_VALUES
+            ) or (
+                _clean(row.get("adjudicated_restricted_exposure")) in POSITIVE_EXPOSURE_VALUES
+            ):
+                exposure_units.add(unit_id)
+
+        if row_has_difference:
+            disagreement_count += 1
+            if not adjudicator:
+                raise ValueError(
+                    f"row {row_number}: disagreements require adjudicator_id"
+                )
+            if adjudicator in (annotator_1, annotator_2):
+                raise ValueError(
+                    f"row {row_number}: adjudicator_id must be different from both annotators"
+                )
+            if not rationale:
+                raise ValueError(
+                    f"row {row_number}: disagreements require adjudication_rationale"
+                )
+            for field, adjudicated_column in FIELD_MAP.items():
+                left_raw = str(row.get(f"annotator_1_{field}") or "").strip()
+                right_raw = str(row.get(f"annotator_2_{field}") or "").strip()
+                differs = bool(left_raw) != bool(right_raw) or (
+                    left_raw and right_raw and _clean(left_raw) != _clean(right_raw)
+                )
+                if differs and not str(row.get(adjudicated_column) or "").strip():
+                    raise ValueError(
+                        f"row {row_number}: disagreement for {field} requires {adjudicated_column}"
+                    )
+
+        if adjudicator or rationale or row_has_adjudicated_value:
+            if not adjudicator or not rationale:
+                raise ValueError(
+                    f"row {row_number}: adjudication fields require both adjudicator_id and adjudication_rationale"
+                )
+            if adjudicator in (annotator_1, annotator_2):
+                raise ValueError(
+                    f"row {row_number}: adjudicator_id must be different from both annotators"
+                )
+            adjudication_rows += 1
+
+    field_metrics = {
+        field: _field_agreement(pairs, field in CATEGORICAL_FIELDS)
+        for field, pairs in pairs_by_field.items()
+    }
+    field_metrics_with_coverage = {}
+    for field, metrics in field_metrics.items():
+        field_metrics_with_coverage[field] = {
+            **metrics,
+            "one_sided_rows": one_sided_by_field[field],
+        }
+
+    return {
+        "scope": "independent_annotation_quality_control",
+        "warning": (
+            "This report checks annotation structure and inter-annotator agreement only. "
+            "It does not establish ground-truth correctness, live-model accuracy, "
+            "source authenticity, semantic support, or legal/forensic validity."
+        ),
+        "study_id": next(iter(study_ids)),
+        "annotation_units": len(rows),
+        "unique_documents": len(document_hashes),
+        "independent_annotator_pairs": [
+            {"annotator_1_id": pair[0], "annotator_2_id": pair[1]}
+            for pair in sorted(annotator_pairs)
+        ],
+        "fields": field_metrics_with_coverage,
+        "rows_requiring_adjudication": disagreement_count,
+        "rows_with_adjudication_record": adjudication_rows,
+        "restricted_exposure_flagged_units": len(exposure_units),
+        "restricted_exposure_unit_ids": sorted(exposure_units),
+    }
+
+
+def evaluate_csv(path: Path) -> dict[str, Any]:
+    """Read and evaluate a UTF-8 CSV annotation file."""
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if reader.fieldnames is None:
+                raise ValueError("annotation CSV has no header")
+            missing_columns = sorted(set(REQUIRED_COLUMNS) - set(reader.fieldnames))
+            required_annotation_columns = {
+                f"annotator_{number}_{field}"
+                for number in (1, 2)
+                for field in FIELD_MAP
+            }
+            required_annotation_columns.update(FIELD_MAP.values())
+            required_annotation_columns.update({"adjudicator_id", "adjudication_rationale"})
+            missing_columns.extend(sorted(required_annotation_columns - set(reader.fieldnames)))
+            if missing_columns:
+                raise ValueError(
+                    "annotation CSV is missing required columns: "
+                    + ", ".join(sorted(set(missing_columns)))
+                )
+            rows = list(reader)
+    except OSError as error:
+        raise ValueError(f"cannot read annotation CSV: {error}") from error
+    return evaluate_rows(rows)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Validate two-person VeriSight annotations and calculate field-level "
+            "agreement. No model/API calls are made."
+        )
+    )
+    parser.add_argument("annotation_csv", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        report = evaluate_csv(args.annotation_csv)
+    except (OSError, csv.Error, ValueError) as error:
+        print(json.dumps({"valid": False, "error": str(error)}, indent=2), file=sys.stderr)
+        return 2
+    print(json.dumps({"valid": True, **report}, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
