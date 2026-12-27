@@ -128,9 +128,18 @@ MEMO = (
                         "quote": "Mr. Lindgren confirmed the system is ready for go-live",
                     }
                 ],
+                "claim_type": "fact",
+                "reasoning": "",
+                "counterevidence": [],
+                "counterevidence_assessment": "No material counterevidence was identified in the reviewed non-confidential records.",
             }
         ],
         "gaps": "Timing unknown.",
+        "quality_review": {
+            "cross_finding_review": "Reviewed the available records for conflicts in date, scope and status.",
+            "limitations": ["Timing is not established by the available source."],
+            "contradictions": [],
+        },
     },
 )
 

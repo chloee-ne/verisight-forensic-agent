@@ -1020,6 +1020,22 @@ class KitTest(unittest.TestCase):
                 self.assertEqual(original, case.data["memo"])
                 self.assertEqual(event_count, len(case.data["audit"]))
 
+    def test_verify_claims_marks_no_eligible_findings_as_skipped(self) -> None:
+        from verification import verify_claims
+
+        memo = {
+            "findings": [{
+                "item": "not_ready",
+                "status": "escalated",
+                "summary": "Needs human review.",
+                "citations": [],
+            }]
+        }
+        result = verify_claims.run_verification(self.ctx(), memo)
+        self.assertTrue(result["passed"])
+        self.assertTrue(result["skipped"])
+        self.assertEqual([], result["feedback"])
+
     def test_verify_claims_reports_unsupported_findings(self) -> None:
         from verification import verify_claims
 
