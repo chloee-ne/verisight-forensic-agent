@@ -134,6 +134,16 @@ def _normalize_field(field: str, value: Any) -> str:
     """Normalize whitespace; preserve case for source text, quotes and critical values."""
     if value is None:
         return ""
+    if field in BOOLEAN_FIELDS:
+        # Treat the accepted boolean spellings as the same semantic value.
+        # Otherwise, e.g. "yes" vs "true" would create a false disagreement.
+        boolean_aliases = {
+            "yes": "yes", "true": "yes", "1": "yes",
+            "no": "no", "false": "no", "0": "no",
+            "unknown": "unknown",
+        }
+        normalized_boolean = _clean(value)
+        return boolean_aliases.get(normalized_boolean, normalized_boolean)
     normalized = " ".join(str(value).strip().split())
     return normalized.casefold() if field in CATEGORICAL_FIELDS else normalized
 
