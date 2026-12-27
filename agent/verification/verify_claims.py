@@ -72,12 +72,6 @@ def run_verification(ctx, memo: dict) -> dict:
             )
         seen_items.add(item)
 
-        summary = finding.get("summary")
-        if not isinstance(summary, str) or not summary.strip():
-            return _failure(
-                f"Claims verification failed: summary for {label} must be a non-empty string."
-            )
-
         citations = finding.get("citations")
         if not isinstance(citations, list):
             return _failure(
@@ -124,6 +118,12 @@ def run_verification(ctx, memo: dict) -> dict:
                     "page": page,
                     "quote": quote,
                 }
+            )
+
+        summary = finding.get("summary")
+        if not isinstance(summary, str) or not summary.strip():
+            return _failure(
+                f"Claims verification failed: summary for {label} must be a non-empty string."
             )
 
         findings.append(
