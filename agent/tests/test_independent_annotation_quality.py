@@ -112,6 +112,16 @@ class IndependentAnnotationQualityTest(unittest.TestCase):
         }
         self.assertTrue(expected.issubset(columns), sorted(expected - columns))
 
+    def test_reversing_annotator_columns_is_rejected(self) -> None:
+        first = make_row("U-001")
+        second = make_row("U-002")
+        second["annotator_1_id"], second["annotator_2_id"] = (
+            second["annotator_2_id"],
+            second["annotator_1_id"],
+        )
+        with self.assertRaisesRegex(ValueError, "same two annotators"):
+            evaluate_rows([first, second])
+
     def test_same_annotator_cannot_fill_both_independent_columns(self) -> None:
         row = make_row()
         row["annotator_2_id"] = row["annotator_1_id"]
