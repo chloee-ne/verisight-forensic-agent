@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -61,15 +62,30 @@ def assert_no_active_privilege_flags(root: Path, document_ids: list[str]) -> Non
     directory = root / "workspace" / "case_records"
     if _path_has_symlink_component(root, directory):
         raise CaseError("case-record directory contains a symbolic link; external processing is blocked")
-    if not directory.exists():
+    try:
+        directory_info = directory.lstat()
+    except FileNotFoundError:
         return
-    if not directory.is_dir():
+    except OSError as error:
+        raise CaseError(
+            "case-record directory cannot be inspected; external processing is blocked"
+        ) from error
+    if not stat.S_ISDIR(directory_info.st_mode):
         raise CaseError("case-record path is not a directory; external processing is blocked")
 
+    # Path.glob() can suppress filesystem scanning errors. Use os.scandir directly
+    # so a permission or I/O failure cannot look like an empty privilege registry.
     try:
-        record_paths = sorted(directory.glob("*.json"))
+        with os.scandir(directory) as entries:
+            record_paths = sorted(
+                directory / entry.name
+                for entry in entries
+                if entry.name.endswith(".json")
+            )
     except OSError as error:
-        raise CaseError("case records cannot be safely enumerated; external processing is blocked") from error
+        raise CaseError(
+            "case records cannot be safely enumerated; external processing is blocked"
+        ) from error
 
     for path in record_paths:
         if _path_has_symlink_component(root, path) or not path.is_file():
