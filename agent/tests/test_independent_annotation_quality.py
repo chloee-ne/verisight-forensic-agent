@@ -1,0 +1,156 @@
+"""Offline tests for the independent-annotation quality checker."""
+from __future__ import annotations
+
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from benchmark.evaluate_independent_annotations import (
+    FIELD_MAP,
+    REQUIRED_COLUMNS,
+    evaluate_csv,
+    evaluate_rows,
+)
+
+ANNOTATION_COLUMNS = [
+    f"annotator_{number}_{field}"
+    for number in (1, 2)
+    for field in FIELD_MAP
+]
+ADJUDICATION_COLUMNS = list(FIELD_MAP.values())
+EXTRA_COLUMNS = [
+    "adjudicator_id",
+    "adjudication_rationale",
+]
+ALL_COLUMNS = [*REQUIRED_COLUMNS, *ANNOTATION_COLUMNS, *ADJUDICATION_COLUMNS, *EXTRA_COLUMNS]
+
+
+def make_row(unit_id: str = "U-001") -> dict[str, str]:
+    row = {column: "" for column in ALL_COLUMNS}
+    row.update(
+        {
+            "study_id": "STUDY-001",
+            "matter_id": "MATTER-001",
+            "document_id": "DOC-001",
+            "document_sha256": "a" * 64,
+            "document_version": "v1",
+            "evaluation_unit_id": unit_id,
+            "evaluation_unit_type": "claim_support",
+            "page_number": "1",
+            "annotator_1_id": "reviewer-A",
+            "annotator_2_id": "reviewer-B",
+            "annotation_version": "1",
+            "annotator_1_claim_support": "supports",
+            "annotator_2_claim_support": "supports",
+        }
+    )
+    return row
+
+
+class IndependentAnnotationQualityTest(unittest.TestCase):
+    def test_agreement_metrics_include_cohens_kappa(self) -> None:
+        first = make_row("U-001")
+        second = make_row("U-002")
+        second["annotator_1_claim_support"] = "contradicts"
+        second["annotator_2_claim_support"] = "supports"
+        second["adjudicator_id"] = "reviewer-C"
+        second["adjudication_rationale"] = "The quoted passage conflicts with the claim."
+        second["adjudicated_claim_support"] = "contradicts"
+
+        result = evaluate_rows([first, second])
+        claim = result["fields"]["claim_support"]
+        self.assertEqual(2, result["annotation_units"])
+        self.assertEqual(2, claim["paired_annotations"])
+        self.assertEqual(1, claim["exact_agreements"])
+        self.assertEqual(0.5, claim["exact_agreement_rate"])
+        self.assertEqual(0.0, claim["cohen_kappa"])
+        self.assertEqual(1, result["rows_requiring_adjudication"])
+        self.assertEqual(1, result["rows_with_adjudication_record"])
+
+    def test_duplicate_evaluation_unit_id_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "duplicate evaluation_unit_id"):
+            evaluate_rows([make_row(), make_row()])
+
+    def test_same_annotator_cannot_fill_both_independent_columns(self) -> None:
+        row = make_row()
+        row["annotator_2_id"] = row["annotator_1_id"]
+        with self.assertRaisesRegex(ValueError, "different people"):
+            evaluate_rows([row])
+
+    def test_disagreement_requires_a_distinct_adjudicator(self) -> None:
+        row = make_row()
+        row["annotator_1_claim_support"] = "contradicts"
+        row["adjudicator_id"] = "reviewer-A"
+        row["adjudication_rationale"] = "Reviewed."
+        row["adjudicated_claim_support"] = "contradicts"
+        with self.assertRaisesRegex(ValueError, "different from both annotators"):
+            evaluate_rows([row])
+
+    def test_disagreement_requires_adjudicated_value_and_rationale(self) -> None:
+        row = make_row()
+        row["annotator_1_claim_support"] = "contradicts"
+        row["adjudicator_id"] = "reviewer-C"
+        row["adjudication_rationale"] = ""
+        with self.assertRaisesRegex(ValueError, "adjudication_rationale"):
+            evaluate_rows([row])
+
+    def test_every_differing_field_requires_its_own_adjudicated_value(self) -> None:
+        row = make_row()
+        row["annotator_1_claim_support"] = "contradicts"
+        row["annotator_2_claim_support"] = "supports"
+        row["adjudicator_id"] = "reviewer-C"
+        row["adjudication_rationale"] = "Reviewed."
+        with self.assertRaisesRegex(ValueError, "adjudicated_claim_support"):
+            evaluate_rows([row])
+
+    def test_document_hash_and_page_number_are_validated(self) -> None:
+        row = make_row()
+        row["document_sha256"] = "not-a-hash"
+        with self.assertRaisesRegex(ValueError, "64 hexadecimal"):
+            evaluate_rows([row])
+        row = make_row()
+        row["page_number"] = "0"
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            evaluate_rows([row])
+
+    def test_claim_support_labels_are_controlled(self) -> None:
+        row = make_row()
+        row["annotator_1_claim_support"] = "looks-good"
+        with self.assertRaisesRegex(ValueError, "invalid claim_support label"):
+            evaluate_rows([row])
+
+    def test_restricted_exposure_is_flagged_for_manual_review(self) -> None:
+        row = make_row()
+        row["annotator_1_restricted_exposure"] = "yes"
+        result = evaluate_rows([row])
+        self.assertEqual(1, result["restricted_exposure_flagged_units"])
+        self.assertEqual(["U-001"], result["restricted_exposure_unit_ids"])
+
+    def test_one_sided_annotation_is_not_silently_ignored(self) -> None:
+        row = make_row()
+        row["annotator_1_ground_truth_value"] = "USD 125.00"
+        with self.assertRaisesRegex(ValueError, "adjudicator_id"):
+            evaluate_rows([row])
+
+    def test_csv_reader_reports_missing_columns(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "bad.csv"
+            path.write_text("study_id,matter_id\nS1,M1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing required columns"):
+                evaluate_csv(path)
+
+    def test_csv_reader_accepts_utf8_bom(self) -> None:
+        row = make_row()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "annotations.csv"
+            with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=ALL_COLUMNS)
+                writer.writeheader()
+                writer.writerow(row)
+            result = evaluate_csv(path)
+        self.assertTrue(result["annotation_units"] == 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
