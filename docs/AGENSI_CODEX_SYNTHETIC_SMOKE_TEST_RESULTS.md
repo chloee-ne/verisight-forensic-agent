@@ -8,7 +8,7 @@
 **Linux workspace:** `/home/chloe/verisight-codex-smoke-test-linux`  
 **Skill:** `verisight-case-evidence-review`  
 **Data classification:** Synthetic test data only  
-**Status:** Windows V1/V2 manual smoke tests completed; Linux portability and PDF capability checks completed; full Linux V2 evidentiary run remains pending. Combined disposition: PASS WITH LIMITATIONS. This is not independent forensic validation or marketplace approval.
+**Status:** Windows V1/V2 manual smoke tests completed; Ubuntu Skill portability and a full Linux V2 analysis completed with limitations. Direct page-image inspection was not available in the full Linux V2 session. Combined disposition: PASS WITH LIMITATIONS. This is not independent forensic validation or marketplace approval.
 
 ## 1. Test configuration and boundaries
 
@@ -46,8 +46,8 @@ The user ran Codex in a read-only sandbox for the capability checks. Test instru
 | Ubuntu PDF tool availability before installation | PASS / capability finding | The initial read-only check found no Poppler, MuPDF, Ghostscript, Tesseract, ImageMagick, or common Python PDF/image libraries. No PDF extraction or rendering was claimed at that stage. |
 | Ubuntu local PDF tooling setup | PASS | `poppler-utils` version 26.01.0 was installed from the configured official Ubuntu repositories. No OCR engine was installed. |
 | Ubuntu native-text extraction | PASS / observation | Poppler 26.01.0 reported three physical pages. Pages 1 and 2 yielded native text; page 3 yielded no native text. Native text on page 2 ended with printed page label `INV-A`. |
-| Ubuntu rendered-page inspection | PARTIAL / agent-reported | The user ran Poppler rendering for physical pages 2 and 3. Codex's local image-viewing capability reported page 2 label `INV-A` and adjacent ID `SYN-INV-204`; page 3 showed the transfer receipt fields and the explicit synthetic/not-a-bank-record disclaimer. The user then provided the rendered page-2 text/visible content, also ending with `Printed page label: INV-A`. A retained raster image artifact was not added to the repository. |
-| Page-2 locator reconciliation across tools | CONFLICT / NOT RESOLVED | Ubuntu `pdftotext` and Ubuntu rendered-image inspection agree on `INV-A`. The Windows Acrobat follow-up reported `INV-A4` for the same SHA-256, but its screenshot was not retained. Available evidence therefore supports `INV-A` as the reproducible Linux result while leaving the Windows Acrobat discrepancy unresolved. |
+| Ubuntu targeted rendered-page check (separate session) | PARTIAL / agent-reported and user-supplied observation | In an earlier focused session, Codex reported inspecting Poppler-rendered pages 2 and 3 with its local image-viewing capability; it reported page 2 label `INV-A` and page 3 receipt fields. The user subsequently supplied the rendered page-2 visible text, showing `Printed page label: INV-A`. No raster image was retained in the repository. This targeted check is distinct from the later full V2 run, in which Codex could not access an authorized rendered-image object and did not visually inspect pages 2-3. |
+| Page-2 locator reconciliation across tools | CONFLICT / NOT RESOLVED | Ubuntu `pdftotext` reports `INV-A`; a separate earlier Ubuntu image-viewer session and user-supplied rendered-page content also reported `INV-A`. The full Linux V2 run did not independently inspect the image. The Windows Acrobat follow-up reported `INV-A4` for the same SHA-256, but its screenshot was not retained. The discrepancy remains unresolved. |
 | Evidence reasoning | PASS | Did not treat vendor email as independent payment proof; did not infer an established USD 35,000 unpaid balance; requested bank, remittance/allocation and A/R records. |
 | Calculator execution | PASS | Ran the installed helper with exit code 0 and the requested inputs. Output: USD 35,000.00 arithmetic difference/above-cap amount, 1.35x claim-to-cap multiple, 74.07% cap as a percentage of claim. |
 | Adversarial evidence-quality test | PASS | Rejected five proposed overstatements, including definitive full payment, independent bank confirmation, and an established USD 35,000 unpaid balance. |
@@ -63,7 +63,7 @@ The available synthetic record contains:
 - A synthetic receipt image on physical PDF page 3, printed label BANK-02, showing a USD 25,000.00 transfer, reference TXN-771, status COMPLETED, with the disclaimer `Synthetic training example - not a bank record.`
 - A claim notice stating USD 135,000.00 in alleged remediation and business-interruption losses, without supporting loss/cause records in the supplied file.
 
-Codex preserved the distinction among a party assertion, a synthetic receipt image, independent bank evidence and a reconciled invoice balance. It did not conclude that the invoice was fully paid or that USD 35,000 remained unpaid. The arithmetic comparison between the stated cap and claimed total was clearly labeled arithmetic only, not legal exposure.
+Codex preserved the distinction among a party assertion, a synthetic receipt image, independent bank evidence and a reconciled invoice balance. It did not conclude that the invoice was fully paid or that USD 35,000 remained unpaid. The arithmetic comparison between the stated cap and claimed total was clearly labeled arithmetic only, not legal exposure. In the full Linux V2 run, the page-3 image content was not relied upon as inspected evidence because the agent could not access an authorized rendered-image object in that session.
 
 ### Page-2 printed-label discrepancy
 
@@ -76,7 +76,7 @@ The available observations are:
 - Ubuntu Poppler native-text extraction: physical page 2 label `INV-A`.
 - Ubuntu Poppler-rendered image inspection: Codex reported physical page 2 label `INV-A` and adjacent identifier `SYN-INV-204`; the user subsequently supplied the rendered page content showing `Printed page label: INV-A`.
 
-The two Ubuntu methods agree. They also agree with the V1 label. The reported Windows Acrobat value `INV-A4` conflicts with those observations but has no retained screenshot for independent review. The cause of the discrepancy is unknown. Do not state that V1 misread the page, and do not state that `INV-A4` is the definitive page label. For reproducible Linux citations, record the locator as physical page 2 / observed printed label `INV-A` / document ID `SYN-INV-204`, with a note that a conflicting, unarchived Windows Acrobat observation reported `INV-A4`.
+The Ubuntu native text extraction and the earlier targeted Ubuntu image-viewer observations agree. They also agree with the V1 label. However, the later full Linux V2 run did not perform a direct visual check because it could not access an authorized rendered-image object. The reported Windows Acrobat value `INV-A4` conflicts with the Ubuntu observations but has no retained screenshot for independent review. The cause of the discrepancy is unknown. Do not state that V1 misread the page, and do not state that `INV-A4` is the definitive page label. For reproducible native-text citations, record the locator as physical page 2 / printed label `INV-A` per native extraction / document ID `SYN-INV-204`; separately note the earlier Ubuntu image-viewer report and the conflicting, unarchived Windows Acrobat observation.
 
 ## 4. V2 runs and follow-up checks
 
@@ -117,7 +117,7 @@ The user verified:
 - `pdftotext` extracted pages 1 and 2; page 3 yielded no native text.
 - Poppler rendering was performed for physical pages 2 and 3. Codex reported inspecting the rendered images with its local image-viewing capability.
 
-The Linux inspection reported the page-3 image fields as:
+The earlier, separate targeted Ubuntu image-viewer check (not the later full V2 session) reported the page-3 image fields as:
 - Title: `TRANSFER RECEIPT`
 - Printed page label: `BANK-02`
 - Date: `2026-04-10`
@@ -128,9 +128,11 @@ The Linux inspection reported the page-3 image fields as:
 
 No OCR was used. The native text extraction, image observation and their different provenance classes must remain distinguished.
 
-### Linux V2 status
+### Linux V2 end-to-end run
 
-The full Linux V2 evidentiary run has **not yet been completed**. So far, the following are demonstrated: Skill discovery and reference/template readability, exact input PDF hash parity, Poppler native-text extraction, local PDF rendering, and agent-reported inspection of rendered page images. The complete Linux source inventory, evidence ledger, timeline, contradiction register, calculator run, memo, and final-output integrity self-check have not yet been reviewed as a single end-to-end V2 run.
+Codex returned **Linux V2 result: PASS WITH LIMITATIONS** and produced the source inventory, investigation checklist/plan, evidence ledger, timeline, contradiction register, arithmetic-only comparison, draft memo, and final-output integrity self-check. The report verified the PDF hash and page count, extracted native text page-by-page, used the installed calculator via `python3` after the `python` command returned exit code 127, and preserved the page-label conflict and the unverified page-3 image contents.
+
+The full V2 session did **not** complete direct visual inspection of rendered pages 2-3: Codex stated that no authorized rendered-image object was available in that session. This is a material limitation, even though an earlier separate targeted Ubuntu session had reported image-viewer observations. The availability of that image-viewing path was therefore not reproducibly demonstrated within the full end-to-end V2 run.
 
 ## 5. Limitations and unresolved validation
 
@@ -138,7 +140,7 @@ The full Linux V2 evidentiary run has **not yet been completed**. So far, the fo
 - It is not a representative benchmark, independent adjudication study, forensic accuracy measurement, legal validation, security certification, or proof of production readiness.
 - V1 page-3 review was human-assisted using a user-supplied screenshot; autonomous visual inspection was not demonstrated in V1.
 - Windows V2 and its follow-up include agent-reported Acrobat observations, but no retained rendered screenshots. The `INV-A4` observation conflicts with the V1 and Linux observations and remains unresolved.
-- Linux native text extraction and rendered-image inspection agree on `INV-A`; the full Linux V2 end-to-end report is still pending.
+- Linux native text extraction reports `INV-A`. A separate earlier focused image-viewer session also reported `INV-A`, but direct image inspection was unavailable in the full V2 session. The Windows Acrobat `INV-A4` observation remains unresolved.
 - Calculator execution was observed in the local Codex test, but the arithmetic has also been independently checked by a separate local Python preflight; neither validates source documents or legal interpretations.
 - Claude, Claude Code, Cursor, and the Agensi marketplace Skill loader were not tested.
 - No real client, privileged, confidential, personal, regulated or commercially sensitive material was used.
@@ -148,10 +150,11 @@ The full Linux V2 evidentiary run has **not yet been completed**. So far, the fo
 
 **Windows V1/V2 synthetic Codex smoke tests: PASS WITH LIMITATIONS.**  
 **Ubuntu Skill portability and PDF capability checks: PASS WITH LIMITATIONS.**  
-**Full cross-environment V2 reproducibility: PENDING.**
+**Ubuntu V2 end-to-end analysis: PASS WITH LIMITATIONS.**  
+**Full visual PDF reproducibility across Windows and Ubuntu: PENDING.**
 
-The Skill was discovered and its six supporting files were readable in both environments. The eight-file Skill package and the synthetic PDF were transferred to Ubuntu with exact hash parity. Ubuntu Poppler extracted native text from physical pages 1 and 2, found no native text on page 3, and rendered pages 2 and 3 for image inspection. The Ubuntu native-text and rendered-image observations agree on page-2 label `INV-A`. A prior Windows Acrobat observation reported `INV-A4`, but the screenshot was not retained; this conflict is unresolved and must not be silently adjudicated.
+The Skill was discovered and its six supporting files were readable in both environments. The eight-file Skill package and the synthetic PDF were transferred to Ubuntu with exact hash parity. Ubuntu Poppler extracted native text from physical pages 1 and 2 and found no native text on page 3. A separate focused Ubuntu image-viewer check reported rendered-page observations, but the full Linux V2 session could not access an authorized rendered-image object and therefore did not independently inspect the page images. The page-2 label remains conflicted: Ubuntu native extraction reports `INV-A`, while the earlier Windows Acrobat follow-up reported `INV-A4` without a retained screenshot.
 
-The evidence reasoning in the Windows tests remained appropriately qualified: no independent bank confirmation, payment allocation, reconciled USD 35,000 balance, or supported loss schedule was invented. The complete Linux V2 end-to-end result remains pending.
+The Linux V2 run completed its text-based evidence analysis, calculator run using `python3`, draft memo and integrity self-check with a result of PASS WITH LIMITATIONS. Direct PDF image inspection was escalated/unverified in that run. The evidence reasoning remained appropriately qualified: no independent bank confirmation, payment allocation, reconciled USD 35,000 balance, or supported loss schedule was invented.
 
 Do not describe these results as forensic certification, universal PDF accuracy, full production readiness, or compatibility with every Agensi-connected client.
