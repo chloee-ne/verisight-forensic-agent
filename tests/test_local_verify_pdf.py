@@ -20,6 +20,7 @@ from local_verify.pdf import (
     PDFExtractionError,
     SourceChangedError,
     extract_pdf,
+    verify_pdf_quote,
 )
 
 
@@ -134,6 +135,52 @@ class LocalPDFAdapterTests(unittest.TestCase):
     def test_missing_file_is_rejected(self):
         with self.assertRaises(PDFExtractionError):
             extract_pdf(self.root / "missing.pdf")
+
+
+    def test_public_entrypoint_extracts_and_verifies_against_the_same_source_pdf(self):
+        source = self.root / "invoice-entrypoint.pdf"
+        _write_pdf(source, ["INVOICE TOTAL IS 125 DOLLARS"])
+        result = verify_pdf_quote(
+            path=source,
+            page_number=1,
+            quote="INVOICE TOTAL IS 125 DOLLARS",
+        )
+        self.assertEqual(result["status"], "exact_match")
+        self.assertEqual(result["page_extraction_status"], "text_extracted")
+        self.assertEqual(result["parser"]["name"], "pypdf")
+        self.assertIsNotNone(result["page_text_sha256"])
+
+    def test_public_entrypoint_flags_a_page_without_native_text(self):
+        source = self.root / "scanned-entrypoint.pdf"
+        _write_pdf(source, [None])
+        result = verify_pdf_quote(
+            path=source,
+            page_number=1,
+            quote="A quote that is not available",
+        )
+        self.assertEqual(result["status"], "page_not_readable")
+        self.assertEqual(result["page_extraction_status"], "no_native_text")
+
+    def test_public_entrypoint_detects_expected_source_hash_mismatch(self):
+        source = self.root / "hash-mismatch.pdf"
+        _write_pdf(source, ["KNOWN SOURCE CONTENT"])
+        result = verify_pdf_quote(
+            path=source,
+            page_number=1,
+            quote="KNOWN SOURCE CONTENT",
+            expected_sha256="0" * 64,
+        )
+        self.assertEqual(result["status"], "source_changed")
+
+    def test_public_entrypoint_rejects_out_of_range_page(self):
+        source = self.root / "one-page.pdf"
+        _write_pdf(source, ["ONLY PAGE"])
+        with self.assertRaises(ValueError):
+            verify_pdf_quote(
+                path=source,
+                page_number=2,
+                quote="ONLY PAGE",
+            )
 
 
 if __name__ == "__main__":
