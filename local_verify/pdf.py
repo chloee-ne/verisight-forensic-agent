@@ -199,4 +199,5 @@ def verify_pdf_quote(
         "page_extraction_status": page["extraction_status"],
         "page_text_sha256": page["text_sha256"],
         "parser": extraction["parser"],
+        "source": extraction["source"],
     }
