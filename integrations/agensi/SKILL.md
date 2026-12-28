@@ -180,11 +180,14 @@ Never claim that a request was submitted, evidence released, a reviewer approved
 
 ### 10. Draft and quality-check the memo
 
-Use `templates/forensic-memo.md`. Every checklist item must have one of these statuses:
+Use `templates/forensic-memo.md`. Every checklist item must have exactly one of these statuses:
 
+- `open` — the question is identified but review is not yet complete or no outcome status has been assigned;
 - `proven` — sufficient, traceable evidence supports the specific factual proposition, with material contrary evidence addressed;
 - `not_proven` — the accessible record does not establish the proposition;
 - `escalated` — a specific human evidence request or review is pending.
+
+Use the same status for the same checklist item in the checklist and memo. Do not treat `open` as equivalent to `not_proven`: an unresolved question is not necessarily a proposition that has been assessed and found unsupported. Keep source-support labels such as `supports`, `contradicts`, `partly_supports`, and `insufficient_evidence` separate from checklist outcome statuses.
 
 Cite only ledger entries that can be traced to the source. State limitations and unresolved questions plainly. Make recommendations about evidence collection or review, not legal outcomes. Leave final approval to a qualified human.
 
