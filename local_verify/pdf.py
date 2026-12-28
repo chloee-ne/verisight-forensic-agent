@@ -152,3 +152,47 @@ def extract_pdf(path: str | Path) -> dict:
             "PDF page text order and layout may differ from the rendered page.",
         ],
     }
+
+
+def verify_pdf_quote(
+    *,
+    path: str | Path,
+    page_number: int,
+    quote: str,
+    expected_sha256: str | None = None,
+) -> dict:
+    """Extract the source PDF and verify a quote on the requested physical page.
+
+    This is the preferred public entry point because the page text is obtained
+    directly from the same PDF whose SHA-256 is checked before returning.
+    """
+    if isinstance(page_number, bool) or not isinstance(page_number, int) or page_number < 1:
+        raise ValueError("page_number must be a positive integer")
+
+    extraction = extract_pdf(path)
+    if page_number > extraction["page_count"]:
+        raise ValueError(
+            f"page_number {page_number} is outside the PDF page range "
+            f"1..{extraction['page_count']}"
+        )
+
+    page = extraction["pages"][page_number - 1]
+    page_text = (
+        page["text"]
+        if page["extraction_status"] == "text_extracted"
+        else None
+    )
+    expected = expected_sha256 or extraction["source"]["sha256"]
+    result = verify_page_quote(
+        source_path=path,
+        expected_sha256=expected,
+        page_number=page_number,
+        page_text=page_text,
+        quote=quote,
+    )
+    return {
+        **result,
+        "page_extraction_status": page["extraction_status"],
+        "page_text_sha256": page["text_sha256"],
+        "parser": extraction["parser"],
+    }
