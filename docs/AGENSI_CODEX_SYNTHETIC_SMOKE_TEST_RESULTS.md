@@ -8,7 +8,7 @@
 **Linux workspace:** `/home/chloe/verisight-codex-smoke-test-linux`  
 **Skill:** `verisight-case-evidence-review`  
 **Data classification:** Synthetic test data only  
-**Status:** Windows V1/V2 manual smoke tests completed; Ubuntu Skill portability and a full Linux V2 analysis completed with limitations. The full Linux V2 session could not access a rendered-image object; a subsequent focused Codex CLI `--image` test reported direct inspection of the two rendered page images. The page-label conflict with the unarchived Windows `INV-A4` observation remains unresolved. Combined disposition: PASS WITH LIMITATIONS. This is not independent forensic validation or marketplace approval.
+**Status:** Windows V1/V2 manual smoke tests, Ubuntu Skill portability, Linux V2, a focused Linux image-attachment follow-up, and Linux V3 integrated visual smoke test completed. Linux V3 returned `PASS WITH LIMITATIONS` and reported direct inspection of both attached page images in the same session as the case-document analysis. The full Linux V2 session's visual-inspection limitation remains accurately recorded, and the page-label conflict with the unarchived Windows `INV-A4` observation remains unresolved. Combined disposition: PASS WITH LIMITATIONS. This is not independent forensic validation or marketplace approval.
 
 ## 1. Test configuration and boundaries
 
@@ -147,28 +147,95 @@ The reported image observations were:
 
 This is a focused, agent-reported image-input result, separate from the full Linux V2 run. The images were attached to a Codex model session, so the test is not an offline-only validation. The copied terminal transcript showed generic `[Image #1]` through `[Image #8]` markers even though the invocation supplied two explicit PNG paths; the transcript does not expose the mapping of those markers to the source paths. No PDF, PNG, Skill, or repository input file was modified by this follow-up, and no image artifact was added to the repository. The observations do not establish an authentic bank record, invoice payment, payment allocation, or resolution of the Windows `INV-A4` discrepancy.
 
-## 5. Limitations and unresolved validation
+## 5. Linux V3 integrated visual smoke test
+
+**Session:** Codex CLI 0.180.0, Ubuntu WSL2, workspace `/home/chloe/verisight-codex-smoke-test-linux`.  
+**Mode:** `--sandbox read-only`, with the two pre-rendered page PNGs attached to the same Codex invocation using two `--image` arguments.  
+**Data:** The case materials and page renders were identified as synthetic test data.  
+**Disposition returned by Codex:** **PASS WITH LIMITATIONS**.
+
+### Integrated source inventory and Skill use
+
+Codex reported discovering and loading the installed Skill at `/home/chloe/.agents/skills/verisight-case-evidence-review/SKILL.md`, then reading its three references (investigation methodology, evidence rules and verification rules), three templates (evidence ledger, investigation checklist and forensic memo), and calculator script. It reported no native Skill file retriever or package loader was used; files were read from the installed local path.
+
+The reported authorized inputs were:
+- `CASE-QUESTION.md` (scope/instructions, not evidence of case facts);
+- `TEST-CASE-DOCUMENT-BUNDLE.pdf` containing the synthetic agreement excerpt, invoice and receipt image;
+- `SYN-EMAIL-001.eml` (vendor finance email assertion);
+- `SYN-CLAIM-001.txt` (claim notice);
+- the two attached PNG renders for physical PDF pages 2 and 3.
+
+Codex stated that the restricted item was not supplied or used. It returned a source inventory with IDs `SYN-AGR-001`, `SYN-INV-204`, `SYN-RECEIPT`, `SYN-EMAIL-001` and `SYN-CLAIM-001`.
+
+### Direct image observations in the integrated session
+
+Codex explicitly answered that **both attached images were inspected in this same integrated session**. It reported no OCR and distinguished native PDF text from observations of the attached images.
+
+- **Image 1 / physical PDF page 2:** printed label `INV-A`; adjacent document ID `SYN-INV-204`; invoice `INV-204`; issue date `2026-04-01`; total due USD 60,000.00; due date `2026-04-15`; issuer status `UNPAID`. Codex reported that the visible `INV-A` label agreed with native `pdftotext` output.
+- **Image 2 / physical PDF page 3:** title `TRANSFER RECEIPT`; printed label `BANK-02`; transaction date `2026-04-10`; sender Northstar Components Ltd.; recipient Example Systems LLC; amount USD 25,000.00; reference `TXN-771`; status `COMPLETED`; disclaimer `Synthetic training example - not a bank record`. Codex stated that physical page 3 yielded no native text and that these fields were read from the attached image.
+
+These are Codex-reported visual observations from the integrated session, not independent image adjudication. The images were attached to a Codex model session, so this was not offline-only processing. The observations do not make the receipt an authentic bank record or prove payment or invoice allocation.
+
+### Investigation outputs and reasoning
+
+Codex reported producing all requested deliverables: input inventory, investigation plan/checklist, evidence ledger, timeline, contradiction/uncertainty register, arithmetic-only calculation, draft investigation memo, output-integrity self-check and final disposition.
+
+The reported evidence ledger separated:
+- the agreement excerpt's stated aggregate cap of USD 100,000.00 (physical page 1, native PDF text);
+- invoice INV-204 for USD 60,000.00 and its `UNPAID` issuer field on the `2026-04-01` invoice (physical page 2, native text checked against image 1);
+- the synthetic receipt's visible USD 25,000.00 transfer fields (physical page 3, image 2 only);
+- the vendor's `2026-04-20 09:15 -0500` assertion that INV-204 was fully paid on `2026-04-10` (email header/body; party assertion);
+- the claimant's USD 135,000.00 alleged remediation/business-interruption total dated `2026-04-25`, with the notice itself stating that it does not include supporting loss records or causation evidence.
+
+The checklist marked full payment and receipt allocation `not_proven`; the invoice's amount, due date and issue-date status were treated as proven only as to what the invoice states; the excerpt's stated cap was treated as proven only as to the excerpt; and the claim amount was treated as proven only as an allegation in the notice. The timeline preserved the order of the agreement, invoice, depicted transfer, due date, vendor email and claim notice. The contradiction register explained that the email assertion, synthetic partial receipt and earlier invoice status do not reconcile the payment question, and it requested bank-issued confirmation, remittance/allocation evidence and the vendor A/R ledger.
+
+The draft memo did not conclude that INV-204 was paid or unpaid after the issue date. It did not assert an established USD 35,000.00 unpaid balance, bank confirmation, payment allocation, established loss, legal liability, recoverable damages or cap applicability. It requested supporting loss records and review of the complete operative agreement and amendments.
+
+### Calculator and transcript-format caveat
+
+Codex reported executing:
+
+```bash
+python3 /home/chloe/.agents/skills/verisight-case-evidence-review/scripts/calculate_exposure.py --cap 100000.00 --claim 135000.00 --currency USD
+```
+
+It reported exit code `0` and arithmetic-only results: USD 35,000.00 difference; `1.35x` claim-to-cap; `74.07%` cap-to-claim. The arithmetic is consistent with the stated inputs.
+
+**Formatting caveat:** In the result text pasted into this conversation, the closing brace after the `inputs` object appears before `interpretation_limits`, which makes the displayed JSON excerpt look structurally inconsistent. The raw stdout was not separately captured or independently parsed in this review. Therefore, this report records the agent-reported script path and exit code, and the arithmetic result, but does **not** claim that the displayed JSON serialization was independently validated or that the calculator script itself emitted malformed JSON.
+
+### Output-integrity self-check and boundaries
+
+Codex reported all 11 listed self-check items as PASS/Yes: source inventory; physical page bounds and labels; quotation fidelity; extraction/observation provenance; inspection of both attached images; page-2 label agreement; source support for page labels and receipt fields; finding/status consistency; counterevidence and gaps; calculator execution; and exclusion of restricted material.
+
+Codex's final disposition was **PASS WITH LIMITATIONS**. It reported read-only operation, no OCR, no external document service and no modification of files. These remain reported execution conditions, not independent system-level proof of isolation or an independent filesystem audit.
+
+The historical Windows Acrobat `INV-A4` observation remains unresolved. V3 reported `INV-A` from both native text and image 1, but no retained Windows screenshot or contemporaneous source/version record was added to this test. The V3 result does not establish independent forensic validation, authenticity, legal effect, production readiness or universal PDF visual accuracy.
+
+## 6. Limitations and unresolved validation
 
 - This remains a manual smoke test using one synthetic case and one physical computer, with Windows and Ubuntu/WSL2 as two operating-system environments. It is not a multi-machine benchmark.
 - It is not a representative benchmark, independent adjudication study, forensic accuracy measurement, legal validation, security certification, or proof of production readiness.
 - V1 page-3 review was human-assisted using a user-supplied screenshot; autonomous visual inspection was not demonstrated in V1.
 - Windows V2 and its follow-up include agent-reported Acrobat observations, but no retained rendered screenshots. The `INV-A4` observation conflicts with the V1 and Linux observations and remains unresolved.
 - Linux native text extraction reports `INV-A`. Two separate targeted Ubuntu image-inspection paths (an earlier focused image-viewer session and the later Codex CLI `--image` follow-up) also reported `INV-A`; these are agent-reported visual observations. Direct image inspection was unavailable in the full V2 session itself. The Windows Acrobat `INV-A4` observation remains unresolved because its screenshot was not retained.
+- Linux V3 is a manual, agent-reported integrated smoke test on the same synthetic case. Codex stated that it inspected both page images in the same session as its analysis; the transcript is not an independent visual adjudication or packet-level proof of execution boundaries.
+- The V3 calculator exit code and arithmetic were reported as successful. The JSON excerpt pasted into the conversation appears to have a brace/structure inconsistency around `interpretation_limits`; raw stdout was not separately captured, so JSON serialization was not independently validated.
 - Calculator execution was observed in the local Codex test, but the arithmetic has also been independently checked by a separate local Python preflight; neither validates source documents or legal interpretations.
 - Claude, Claude Code, Cursor, and the Agensi marketplace Skill loader were not tested.
 - No real client, privileged, confidential, personal, regulated or commercially sensitive material was used.
 - No Agensi listing was uploaded or submitted, no marketplace scan/review was requested, and no paid external model/tool workflow was exercised.
 
-## 6. Decision
+## 7. Decision
 
 **Windows V1/V2 synthetic Codex smoke tests: PASS WITH LIMITATIONS.**  
 **Ubuntu Skill portability and PDF capability checks: PASS WITH LIMITATIONS.**  
 **Ubuntu V2 end-to-end analysis: PASS WITH LIMITATIONS.**  
 **Ubuntu targeted visual inspection via Codex CLI image attachments: PASS / agent-reported.**  
+**Ubuntu V3 integrated visual smoke test: PASS WITH LIMITATIONS / agent-reported.**  
 **Full visual PDF reproducibility and page-label reconciliation across Windows and Ubuntu: PENDING.**
 
 The Skill was discovered and its six supporting files were readable in both environments. The eight-file Skill package and the synthetic PDF were transferred to Ubuntu with exact hash parity. Ubuntu Poppler extracted native text from physical pages 1 and 2 and found no native text on page 3. Separate targeted Ubuntu checks reported direct rendered-page observations: an earlier local image-viewer check and a later read-only Codex CLI `--image` session both reported the page-2 label `INV-A` and the page-3 receipt fields. The full Linux V2 session itself could not access an authorized rendered-image object and did not inspect the page images; the later focused attachment test is separate and does not change that limitation. The page-2 label remains conflicted because the earlier Windows Acrobat follow-up reported `INV-A4` without a retained screenshot.
 
-The Linux V2 run completed its text-based evidence analysis, calculator run using `python3`, draft memo and integrity self-check with a result of PASS WITH LIMITATIONS. Direct PDF image inspection was escalated/unverified in that run. The evidence reasoning remained appropriately qualified: no independent bank confirmation, payment allocation, reconciled USD 35,000 balance, or supported loss schedule was invented.
+The Linux V2 run completed its text-based evidence analysis, calculator run using `python3`, draft memo and integrity self-check with a result of PASS WITH LIMITATIONS; direct PDF image inspection was unavailable in that specific session. The subsequent Linux V3 integrated run reported both attached images inspected in the same session as the case analysis and returned PASS WITH LIMITATIONS. V3 also reported successful calculator execution and produced the requested evidence ledger, timeline, uncertainty register and draft memo. The formatting of the calculator JSON in the pasted transcript was not independently validated. Across V2 and V3, the evidence reasoning remained appropriately qualified: no independent bank confirmation, payment allocation, reconciled USD 35,000 balance, established loss schedule or resolution of the Windows `INV-A4` discrepancy was invented.
 
 Do not describe these results as forensic certification, universal PDF accuracy, full production readiness, or compatibility with every Agensi-connected client.
