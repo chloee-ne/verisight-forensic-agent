@@ -42,7 +42,7 @@ class LocalVerificationCoreTests(unittest.TestCase):
         self.assertEqual(result["status"], "normalized_match")
 
     def test_normalization_handles_smart_quotes_and_unicode(self):
-        self.assertEqual(normalize_text("“Cafe\u0301”\u00a0—  OK"), '"Café" - ok')
+        self.assertEqual(normalize_text("“Cafe\u0301”\u00a0—  OK"), '"café" - ok')
 
     def test_not_found(self):
         self.assertEqual(self.verify(quote="The invoice total is $126.00.")["status"], "not_found")
