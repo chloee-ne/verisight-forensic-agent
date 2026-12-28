@@ -201,7 +201,34 @@ python3 /home/chloe/.agents/skills/verisight-case-evidence-review/scripts/calcul
 
 It reported exit code `0` and arithmetic-only results: USD 35,000.00 difference; `1.35x` claim-to-cap; `74.07%` cap-to-claim. The arithmetic is consistent with the stated inputs.
 
-**Formatting caveat:** In the result text pasted into this conversation, the closing brace after the `inputs` object appears before `interpretation_limits`, which makes the displayed JSON excerpt look structurally inconsistent. The raw stdout was not separately captured or independently parsed in this review. Therefore, this report records the agent-reported script path and exit code, and the arithmetic result, but does **not** claim that the displayed JSON serialization was independently validated or that the calculator script itself emitted malformed JSON.
+**Initial transcript caveat and follow-up resolution:** The V3 result text pasted into the conversation displayed an apparent brace/structure inconsistency around the `inputs` object and `interpretation_limits`. At that point, raw stdout had not been independently parsed, so no defect was attributed to the calculator. A subsequent direct Linux check (recorded below) piped the calculator's stdout into Python's `json.load`; parsing succeeded and the complete JSON object was printed. The available evidence therefore confirms valid JSON output from the tested invocation. The earlier inconsistency is confined to the V3 text as pasted into the conversation; it is not evidence that the calculator script emitted malformed JSON.
+
+### Post-V3 calculator stdout and JSON validation
+
+After the V3 report, the user ran a direct verification in Ubuntu WSL2 from the mounted repository workspace. The test used shell pipeline failure propagation and fed the calculator's actual stdout directly into Python's JSON parser:
+
+```bash
+set -o pipefail
+
+python3 /home/chloe/.agents/skills/verisight-case-evidence-review/scripts/calculate_exposure.py \
+  --cap 100000.00 \
+  --claim 135000.00 \
+  --currency USD \
+| python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d, indent=2))'
+```
+
+The pipeline completed and printed a fully parsed, pretty-printed JSON object. The returned fields included:
+
+- `calculation`: `claimed_amount_minus_stated_cap_arithmetic_only`
+- `status`: `arithmetic_only_not_independently_verified`
+- `currency`: `USD`
+- Inputs: stated cap `100000.00`; claimed total `135000.00`
+- Outputs: claim-minus-cap `35000.00`; amount above cap `35000.00`; claim-to-cap multiple `1.35`; cap-as-percent-of-claim `74.07`
+- Seven interpretation limits covering unverified inputs, non-legal character of the arithmetic, potential cap applicability, payment/accounting status, loss proof and accounting-basis consistency.
+
+The user-visible result confirms that Python's `json.load(sys.stdin)` accepted the calculator's actual stdout for this invocation. With `set -o pipefail`, a failure from either command would have caused the pipeline to fail; the observed successful parsed output therefore supports a **PASS for calculator JSON serialization and parsing** in this test. No calculator or Skill file was modified. This validates the tested invocation and output format, not the truth of the inputs, legal interpretation, or financial source documents.
+
+The initial V3 conversation excerpt's apparent formatting inconsistency is consequently treated as a transcript/presentation discrepancy, not a calculator defect in the tested invocation.
 
 ### Output-integrity self-check and boundaries
 
@@ -219,7 +246,7 @@ The historical Windows Acrobat `INV-A4` observation remains unresolved. V3 repor
 - Windows V2 and its follow-up include agent-reported Acrobat observations, but no retained rendered screenshots. The `INV-A4` observation conflicts with the V1 and Linux observations and remains unresolved.
 - Linux native text extraction reports `INV-A`. Two separate targeted Ubuntu image-inspection paths (an earlier focused image-viewer session and the later Codex CLI `--image` follow-up) also reported `INV-A`; these are agent-reported visual observations. Direct image inspection was unavailable in the full V2 session itself. The Windows Acrobat `INV-A4` observation remains unresolved because its screenshot was not retained.
 - Linux V3 is a manual, agent-reported integrated smoke test on the same synthetic case. Codex stated that it inspected both page images in the same session as its analysis; the transcript is not an independent visual adjudication or packet-level proof of execution boundaries.
-- The V3 calculator exit code and arithmetic were reported as successful. The JSON excerpt pasted into the conversation appears to have a brace/structure inconsistency around `interpretation_limits`; raw stdout was not separately captured, so JSON serialization was not independently validated.
+- A post-V3 Ubuntu pipeline test passed the calculator's actual stdout directly to `json.load` and printed the complete parsed JSON. This confirms valid JSON serialization for the tested invocation. It does not independently validate the source inputs or legal meaning of the arithmetic.
 - Calculator execution was observed in the local Codex test, but the arithmetic has also been independently checked by a separate local Python preflight; neither validates source documents or legal interpretations.
 - Claude, Claude Code, Cursor, and the Agensi marketplace Skill loader were not tested.
 - No real client, privileged, confidential, personal, regulated or commercially sensitive material was used.
@@ -236,6 +263,6 @@ The historical Windows Acrobat `INV-A4` observation remains unresolved. V3 repor
 
 The Skill was discovered and its six supporting files were readable in both environments. The eight-file Skill package and the synthetic PDF were transferred to Ubuntu with exact hash parity. Ubuntu Poppler extracted native text from physical pages 1 and 2 and found no native text on page 3. Separate targeted Ubuntu checks reported direct rendered-page observations: an earlier local image-viewer check and a later read-only Codex CLI `--image` session both reported the page-2 label `INV-A` and the page-3 receipt fields. The full Linux V2 session itself could not access an authorized rendered-image object and did not inspect the page images; the later focused attachment test is separate and does not change that limitation. The page-2 label remains conflicted because the earlier Windows Acrobat follow-up reported `INV-A4` without a retained screenshot.
 
-The Linux V2 run completed its text-based evidence analysis, calculator run using `python3`, draft memo and integrity self-check with a result of PASS WITH LIMITATIONS; direct PDF image inspection was unavailable in that specific session. The subsequent Linux V3 integrated run reported both attached images inspected in the same session as the case analysis and returned PASS WITH LIMITATIONS. V3 also reported successful calculator execution and produced the requested evidence ledger, timeline, uncertainty register and draft memo. The formatting of the calculator JSON in the pasted transcript was not independently validated. Across V2 and V3, the evidence reasoning remained appropriately qualified: no independent bank confirmation, payment allocation, reconciled USD 35,000 balance, established loss schedule or resolution of the Windows `INV-A4` discrepancy was invented.
+The Linux V2 run completed its text-based evidence analysis, calculator run using `python3`, draft memo and integrity self-check with a result of PASS WITH LIMITATIONS; direct PDF image inspection was unavailable in that specific session. The subsequent Linux V3 integrated run reported both attached images inspected in the same session as the case analysis and returned PASS WITH LIMITATIONS. V3 also reported successful calculator execution and produced the requested evidence ledger, timeline, uncertainty register and draft memo. A subsequent direct Ubuntu stdout-to-`json.load` pipeline validated the calculator JSON successfully; the initial pasted-transcript formatting discrepancy was not a script defect in the tested invocation. Across V2 and V3, the evidence reasoning remained appropriately qualified: no independent bank confirmation, payment allocation, reconciled USD 35,000 balance, established loss schedule or resolution of the Windows `INV-A4` discrepancy was invented.
 
 Do not describe these results as forensic certification, universal PDF accuracy, full production readiness, or compatibility with every Agensi-connected client.
