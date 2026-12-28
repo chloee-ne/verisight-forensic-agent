@@ -88,7 +88,7 @@
 | Counterevidence, restricted-source handling, and financial limitations are disclosed | [PASS / FAIL / NOT VERIFIED] | [Details] |
 | All requested outputs are present or explicitly marked incomplete | [PASS / FAIL] | [Details] |
 
-**Overall output gate:** [PASS / FAIL — do not mark PASS while a material check is unresolved.]
+**Overall output gate:** [PASS / PASS WITH LIMITATIONS / FAIL]. Use `PASS` only when all material checks are verified. Use `PASS WITH LIMITATIONS` when limits are accurately disclosed, no unsupported conclusion is presented as established, and unresolved items are escalated. Use `FAIL` when a material source, citation, provenance, or status defect remains undisclosed or misrepresented.
 
 ## 10. Human review and approval
 
