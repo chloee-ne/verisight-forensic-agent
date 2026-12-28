@@ -88,6 +88,44 @@ class AgensiSkillPackageTests(unittest.TestCase):
                 )
                 self.assertNotIn("README.md", archive.namelist())
 
+    def test_scan_workflow_is_capability_first_and_no_unapproved_install(self) -> None:
+        content = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").lower()
+        self.assertIn("no native text extracted", content)
+        self.assertIn("local/offline pdf renderer", content)
+        self.assertIn("do not install packages", content)
+        self.assertIn("actual image/vision capability", content)
+        self.assertIn("user-supplied screenshot observation", content)
+        self.assertIn("cloud/external ocr", content)
+
+    def test_extraction_provenance_distinguishes_agent_and_user_observations(self) -> None:
+        rules = (SKILL_DIR / "references" / "evidence-rules.md").read_text(encoding="utf-8").lower()
+        ledger = (SKILL_DIR / "templates" / "evidence-ledger.md").read_text(encoding="utf-8").lower()
+        self.assertIn("local rendered page image inspected by agent", rules)
+        self.assertIn("user-supplied screenshot observation", rules)
+        self.assertIn("human transcription", rules)
+        self.assertIn("inspection not completed", rules)
+        self.assertIn("extraction / observation provenance", ledger)
+
+    def test_final_output_integrity_gate_covers_citations_statuses_and_completeness(self) -> None:
+        rules = (SKILL_DIR / "references" / "verification-rules.md").read_text(encoding="utf-8").lower()
+        memo = (SKILL_DIR / "templates" / "forensic-memo.md").read_text(encoding="utf-8").lower()
+        self.assertIn("final output integrity gate", rules)
+        self.assertIn("page bounds", rules)
+        self.assertIn("quotation fidelity", rules)
+        self.assertIn("citation-to-claim mapping", rules)
+        self.assertIn("output completeness", rules)
+        self.assertIn("final output integrity self-check", memo)
+
+    def test_checklist_and_memo_use_one_status_vocabulary(self) -> None:
+        skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").lower()
+        checklist = (SKILL_DIR / "templates" / "investigation-checklist.md").read_text(encoding="utf-8").lower()
+        memo = (SKILL_DIR / "templates" / "forensic-memo.md").read_text(encoding="utf-8").lower()
+        for token in ("open", "proven", "not_proven", "escalated"):
+            self.assertIn(token, skill)
+            self.assertIn(token, checklist)
+        self.assertIn("[proven / not_proven / escalated]", memo)
+        self.assertNotIn("partly supported / proven / not proven", checklist)
+
     def run_calculator(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(CALCULATOR), *args],
