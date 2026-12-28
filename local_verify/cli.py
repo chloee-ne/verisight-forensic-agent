@@ -160,11 +160,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 quote=args.quote,
                 expected_sha256=args.expected_sha256,
             )
-            # Include source identity without exposing the full path.
-            result["source"] = {
-                "filename": Path(args.pdf).name,
-                "size_bytes": Path(args.pdf).stat().st_size,
-            }
             payload = _json_text(result) if args.format == "json" else _verify_csv(result)
         _emit(payload, args.output)
         return 0
