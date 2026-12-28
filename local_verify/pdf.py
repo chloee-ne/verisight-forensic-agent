@@ -182,7 +182,11 @@ def verify_pdf_quote(
         if page["extraction_status"] == "text_extracted"
         else None
     )
-    expected = expected_sha256 or extraction["source"]["sha256"]
+    expected = (
+        extraction["source"]["sha256"]
+        if expected_sha256 is None
+        else expected_sha256
+    )
     result = verify_page_quote(
         source_path=path,
         expected_sha256=expected,
