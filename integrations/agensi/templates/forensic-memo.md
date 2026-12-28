@@ -19,6 +19,7 @@
 - **Date range:** [Range]  
 - **Method:** [Inventory, source reading, citation checks, contradiction review, arithmetic.]  
 - **Tools / limitations:** [Only tools actually used and known limitations.]  
+- **PDF extraction / observation provenance:** [Native text, local OCR, agent-inspected rendered page, user-supplied screenshot, human transcription, or external tool/provider; identify who inspected each scan page.]  
 - **Privilege / confidentiality treatment:** [High-level handling statement; do not disclose protected content.]
 
 ## 3. Key timeline
@@ -31,7 +32,7 @@
 
 ### [I-01] [Neutral factual question]
 
-**Status:** [PROVEN / NOT PROVEN / ESCALATED]  
+**Status:** [proven / not_proven / escalated]  
 **Finding:** [One or two sentences.]  
 **Evidence:** [Document ID, verified PDF page index + printed label if present, or **page not verified** with confirmed section/heading; exact quotation and extraction method.]  
 **Counterevidence / qualification:** [Material contrary or limiting evidence.]  
@@ -74,7 +75,22 @@
 - Financial calculations are arithmetic on stated inputs and are not an opinion on legal entitlement or accounting recognition.
 - No conclusion should be relied upon for legal, audit, regulatory, expert, or filing purposes without review and approval by the appropriate qualified professional.
 
-## 9. Human review and approval
+## 9. Final output integrity self-check
+
+| Check | Result | Notes / unresolved limitation |
+|---|---|---|
+| Every cited document ID exists in the source inventory | [PASS / FAIL / NOT VERIFIED] | [Details] |
+| Every physical PDF page index is within the confirmed page count | [PASS / FAIL / NOT VERIFIED] | [Details; printed label kept separate] |
+| Every exact quotation was checked against the cited source | [PASS / FAIL / NOT VERIFIED] | [Details] |
+| Extraction and observation provenance is stated for each material citation | [PASS / FAIL / NOT VERIFIED] | [Identify who inspected screenshots/pages] |
+| Every material finding maps to a ledger entry and supports the exact claim | [PASS / FAIL / NOT VERIFIED] | [Details] |
+| Checklist and memo statuses are consistent (`open`, `proven`, `not_proven`, `escalated`) | [PASS / FAIL] | [Details] |
+| Counterevidence, restricted-source handling, and financial limitations are disclosed | [PASS / FAIL / NOT VERIFIED] | [Details] |
+| All requested outputs are present or explicitly marked incomplete | [PASS / FAIL] | [Details] |
+
+**Overall output gate:** [PASS / FAIL — do not mark PASS while a material check is unresolved.]
+
+## 10. Human review and approval
 
 **Reviewer:** [Name / qualification]  
 **Review date:** [YYYY-MM-DD]  
