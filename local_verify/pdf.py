@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from .core import sha256_file
+from .core import sha256_file, verify_page_quote
 
 
 class PDFExtractionError(RuntimeError):
