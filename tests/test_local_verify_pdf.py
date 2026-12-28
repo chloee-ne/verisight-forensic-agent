@@ -1,0 +1,140 @@
+"""Synthetic PDF tests for the local pypdf adapter."""
+from __future__ import annotations
+
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from pypdf import PdfWriter
+from pypdf.generic import (
+    DecodedStreamObject,
+    DictionaryObject,
+    NameObject,
+)
+
+from local_verify.core import verify_page_quote
+from local_verify.pdf import (
+    EncryptedPDFError,
+    PDFExtractionError,
+    SourceChangedError,
+    extract_pdf,
+)
+
+
+def _add_text_page(writer: PdfWriter, text: str | None) -> None:
+    page = writer.add_blank_page(width=612, height=792)
+    if text is None:
+        return
+
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    font_ref = writer._add_object(font)
+    font_map = DictionaryObject({NameObject("/F1"): font_ref})
+    resources = DictionaryObject({NameObject("/Font"): font_map})
+    page[NameObject("/Resources")] = resources
+
+    # Fixture strings intentionally use a simple PDF literal-string-safe alphabet.
+    content = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("ascii")
+    stream = DecodedStreamObject()
+    stream.set_data(content)
+    page[NameObject("/Contents")] = writer._add_object(stream)
+
+
+def _write_pdf(path: Path, page_texts: list[str | None], password: str | None = None) -> None:
+    writer = PdfWriter()
+    for text in page_texts:
+        _add_text_page(writer, text)
+    if password is not None:
+        writer.encrypt(user_password=password)
+    with path.open("wb") as stream:
+        writer.write(stream)
+
+
+class LocalPDFAdapterTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.root = Path(self.temp_dir.name)
+
+    def test_extracts_text_and_preserves_physical_page_order(self):
+        source = self.root / "two-pages.pdf"
+        _write_pdf(source, ["FIRST PAGE INVOICE TOTAL 125", "SECOND PAGE PAYMENT RECEIVED"])
+        result = extract_pdf(source)
+
+        self.assertEqual(result["page_count"], 2)
+        self.assertEqual([page["page_number"] for page in result["pages"]], [1, 2])
+        self.assertIn("FIRST PAGE INVOICE TOTAL 125", result["pages"][0]["text"])
+        self.assertIn("SECOND PAGE PAYMENT RECEIVED", result["pages"][1]["text"])
+        self.assertEqual(result["parser"]["name"], "pypdf")
+        self.assertEqual(result["source"]["sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+
+    def test_extracted_text_can_feed_deterministic_quote_verification(self):
+        source = self.root / "invoice.pdf"
+        _write_pdf(source, ["INVOICE TOTAL IS 125 DOLLARS"])
+        extraction = extract_pdf(source)
+        page = extraction["pages"][0]
+        result = verify_page_quote(
+            source_path=source,
+            expected_sha256=extraction["source"]["sha256"],
+            page_number=page["page_number"],
+            page_text=page["text"],
+            quote="INVOICE TOTAL IS 125 DOLLARS",
+        )
+        self.assertEqual(result["status"], "exact_match")
+
+    def test_no_text_page_is_flagged_without_claiming_it_is_blank(self):
+        source = self.root / "scan-like.pdf"
+        _write_pdf(source, [None])
+        result = extract_pdf(source)
+
+        self.assertEqual(result["pages"][0]["extraction_status"], "no_native_text")
+        self.assertEqual(result["pages"][0]["text"], "")
+        self.assertIn(
+            {"code": "no_native_text_layer", "page": 1},
+            result["warnings"],
+        )
+        self.assertTrue(any("may be scanned" in item for item in result["limitations"]))
+
+    def test_invalid_pdf_fails_closed(self):
+        source = self.root / "not-really-a-pdf.pdf"
+        source.write_bytes(b"this is not a PDF")
+        with self.assertRaises(PDFExtractionError):
+            extract_pdf(source)
+
+    def test_encrypted_pdf_is_not_decrypted_or_prompted(self):
+        source = self.root / "encrypted.pdf"
+        _write_pdf(source, ["CONFIDENTIAL"], password="not-used")
+        with self.assertRaises(EncryptedPDFError):
+            extract_pdf(source)
+
+    def test_wrong_extension_is_rejected(self):
+        source = self.root / "document.txt"
+        source.write_text("plain text", encoding="utf-8")
+        with self.assertRaises(PDFExtractionError):
+            extract_pdf(source)
+
+    def test_source_change_during_extraction_is_detected(self):
+        source = self.root / "changing.pdf"
+        _write_pdf(source, ["SOURCE SNAPSHOT"])
+        real_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+        with patch(
+            "local_verify.pdf.sha256_file",
+            side_effect=[real_hash, "0" * 64],
+        ):
+            with self.assertRaises(SourceChangedError):
+                extract_pdf(source)
+
+    def test_missing_file_is_rejected(self):
+        with self.assertRaises(PDFExtractionError):
+            extract_pdf(self.root / "missing.pdf")
+
+
+if __name__ == "__main__":
+    unittest.main()
