@@ -120,10 +120,13 @@ class AgensiSkillPackageTests(unittest.TestCase):
         skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8").lower()
         checklist = (SKILL_DIR / "templates" / "investigation-checklist.md").read_text(encoding="utf-8").lower()
         memo = (SKILL_DIR / "templates" / "forensic-memo.md").read_text(encoding="utf-8").lower()
-        for token in ("open", "proven", "not_proven", "escalated"):
-            self.assertIn(token, skill)
-            self.assertIn(token, checklist)
-        self.assertIn("[proven / not_proven / escalated]", memo)
+        statuses = ("open", "proven", "not_proven", "escalated")
+        for token in statuses:
+            with self.subTest(status=token):
+                self.assertIn(f"`{token}`", skill)
+                self.assertIn(f"`{token}`", checklist)
+                self.assertIn(token, memo)
+        self.assertIn("[open / proven / not_proven / escalated]", memo)
         self.assertNotIn("partly supported / proven / not proven", checklist)
 
     def run_calculator(self, *args: str) -> subprocess.CompletedProcess[str]:
