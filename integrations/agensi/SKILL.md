@@ -100,7 +100,13 @@ Use the available document-reading tools; do not assume a specific vendor's tool
 - Read the complete relevant page or section, not just a search snippet.
 - For PDFs, confirm the page mapping before citing. Record the one-based PDF page index and the printed page label separately when they differ.
 - Capture exact quotations with a verified page reference only when the agent can confirm the source page. Otherwise label the page **not verified** and use a confirmed section or heading as the location.
-- For scanned or complex pages, identify OCR/page-image extraction and request a visual or human check for critical quotations, table values, handwritten content, rotated pages, stamps, or ambiguous layouts.
+- **Scanned-page handling (capability-first):** For every page with missing or weak native text, record `no native text extracted`; do not call it blank or unreadable unless that condition was separately checked.
+- Check only for PDF rendering and image-inspection capabilities actually exposed by the active agent. If an approved local/offline PDF renderer is already installed, render only the page(s) needed to a temporary workspace. Do not install packages, download binaries, or upload the source PDF merely to make rendering work.
+- Inspect a rendered page only through an actual image/vision capability available in the current agent. Opening a viewer, requesting GUI permission, or seeing an application window is not itself proof that the page was rendered and inspected. Record the exact page and method actually used.
+- If no local renderer or image-inspection capability is available, or GUI access cannot be completed, stop and request a page image or screenshot from an authorized human through the approved environment. Attribute resulting facts to `user-supplied screenshot observation` or `human transcription`; never describe them as the agent's own visual inspection. Preserve the screenshot identifier and the claimed PDF page mapping when available.
+- Use OCR only through an already available, approved local/offline capability. Do not install OCR packages or use cloud/external OCR without explicit approval after disclosing the provider, purpose, data sent, destination, and any cost. Label OCR-derived text as OCR, and check critical names, dates, amounts, identifiers, and table values against the rendered image or a human review.
+- If page-specific source content cannot be checked, use `page not verified`; do not fill missing fields from the case question, filenames, summaries, or another source's description.
+- Preserve the original PDF. Keep temporary renders separate from source files and exclude them from deliverables unless specifically requested and authorized.
 - Identify who created the record, who received it, whether it was internal or distributed externally, and whether distribution is actually evidenced.
 - Distinguish a fact recorded at the time from a planned action, forecast, proposal, target, later recollection, or disputed assertion.
 - Record both supporting evidence and contradictory or qualifying evidence.
@@ -181,6 +187,8 @@ Use `templates/forensic-memo.md`. Every checklist item must have one of these st
 - `escalated` — a specific human evidence request or review is pending.
 
 Cite only ledger entries that can be traced to the source. State limitations and unresolved questions plainly. Make recommendations about evidence collection or review, not legal outcomes. Leave final approval to a qualified human.
+
+Before returning the outputs, complete the final integrity gate in `references/verification-rules.md`. Use the exact checklist/memo status tokens `open`, `proven`, `not_proven`, and `escalated`; do not substitute `partly supported`, `not proven`, or another variant as an item status. Keep source-support labels such as `supports`, `contradicts`, and `insufficient_evidence` separate from checklist outcome statuses.
 
 ## Available tools and MCP discipline
 

@@ -7,10 +7,12 @@
 **Prepared by / date:** [Name / YYYY-MM-DD]
 
 > Checklist items should be factual, specific, and answerable from documents. Include counterevidence. Do not formulate an item as a legal conclusion.
+>
+> Use only these item-status tokens: `open` (not yet resolved), `proven` (the specific factual proposition passes traceability and claim-support review), `not_proven` (the accessible record does not establish it), or `escalated` (a specific human review/evidence request is pending). Do not use `partly supported` or `not proven` as alternative status spellings. Describe partial source support in the notes column instead.
 
 | Item ID | Neutral factual question | Evidence that would resolve it | Primary sources to seek | Corroboration / counterevidence | Date window | Status | Notes / evidence IDs |
 |---|---|---|---|---|---|---|---|
-| I-01 | [Question] | [Specific criteria] | [Primary records] | [Contrary sources] | [Dates] | [Open / partly supported / proven / not proven / escalated] | [E-IDs] |
+| I-01 | [Question] | [Specific criteria] | [Primary records] | [Contrary sources] | [Dates] | [open / proven / not_proven / escalated] | [E-IDs] |
 | I-02 | [Question] | [Specific criteria] | [Primary records] | [Contrary sources] | [Dates] | [Status] | [E-IDs] |
 | I-03 | [Question] | [Specific criteria] | [Primary records] | [Contrary sources] | [Dates] | [Status] | [E-IDs] |
 

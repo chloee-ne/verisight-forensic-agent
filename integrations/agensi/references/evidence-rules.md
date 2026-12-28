@@ -22,6 +22,19 @@ Do not cite a search snippet when the underlying page or file can be read. If a 
 - If page-level extraction or page rendering is unavailable, say so. Do not claim comprehensive reading or exact page-level citations.
 - PDF page mapping, scan interpretation, OCR quality, and table extraction vary by the buyer's agent, model, and tools. This Skill makes no universal accuracy guarantee.
 
+### Extraction method and observation provenance
+
+Record both the method and who performed the observation. Use precise descriptions such as:
+
+- `native PDF text layer` — text extracted from the PDF's embedded text layer, with page boundaries preserved.
+- `local rendered page image inspected by agent` — a specific physical PDF page was rendered locally and actually examined through the active agent's image/vision capability.
+- `local OCR` — OCR was run locally/offline; identify the engine/version when available and disclose that OCR may misread content.
+- `user-supplied screenshot observation` — the human supplied a screenshot of a rendered page. Attribute the observation to the screenshot/user, not to direct agent inspection of the original PDF.
+- `human transcription` — a human supplied a transcription; do not describe it as a verified quotation unless it was checked against the source page.
+- `external tool output` — identify the tool/provider, approval, and data sent; do not describe it as local processing.
+
+A viewer opening, an attempted GUI call, or a permission prompt does not establish that a page was visually inspected. Record `inspection not completed` when appropriate. A screenshot can support only the visible content and only the page mapping that can be established from the screenshot; do not infer hidden or cropped content. Keep source quotation separate from operator description or agent interpretation.
+
 ## 2. Keep evidence and interpretation separate
 
 **Source statement:** What the document literally says.

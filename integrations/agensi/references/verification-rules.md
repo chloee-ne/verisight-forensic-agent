@@ -66,7 +66,24 @@ Before drafting or submitting:
 - Open evidence requests and missing primary records are listed.
 - Limitations and human-review requirements are visible.
 
-## 7. Human review gates
+## 7. Final output integrity gate
+
+Before returning a ledger, checklist, timeline, contradiction register, calculation, or memo, perform this self-check and disclose any item that could not be verified:
+
+1. **Source inventory:** Every cited document ID appears in the actual source inventory. Do not create IDs from filenames or infer missing files.
+2. **Page bounds:** Each cited physical PDF page index is a positive one-based integer within the confirmed PDF page count. A printed page label is a separate value and must match what is visible or be marked `not verified`.
+3. **Quotation fidelity:** Exact quotations are checked against the cited source. Paraphrases and task descriptions are labelled as such and are never placed inside quotation marks as source text.
+4. **Observation provenance:** Every page observation identifies whether it came from native text, local OCR, an agent-inspected rendered image, a user-supplied screenshot, human transcription, or an external tool. Do not claim agent visual inspection when a GUI action merely opened or attempted to open a viewer.
+5. **Citation-to-claim mapping:** Every material memo finding points to an evidence-ledger entry; the ledger entry points to the source locator. A traceable quote must also semantically support the proposition.
+6. **Status consistency:** Checklist item statuses use only `open`, `proven`, `not_proven`, or `escalated`. The memo repeats the same status for the same item. Source-support labels such as `supports` or `contradicts` are not checklist statuses.
+7. **Counterevidence and gaps:** Material contrary evidence, missing attachments, scope limits, and unresolved conflicts are stated. An absent record means `not located in the material reviewed`, not that the event did not occur.
+8. **Restricted content:** Privileged/restricted sources are excluded or handled under an explicit qualified-review authorization. Do not reveal or infer withheld content.
+9. **Financial arithmetic:** Each input has a source and classification (claimed, invoiced, due, paid, or reconciled); currency and scope match; formulas and rounding are shown. Arithmetic is not a legal or accounting conclusion.
+10. **Output completeness:** All requested deliverables are present, or the output clearly says why a deliverable could not be completed. Do not silently omit a failed or unavailable step.
+
+If any check fails, correct the output where the source permits; otherwise mark the issue `not verified`/`page not verified`, explain the limitation, and escalate where necessary. Never manufacture a pass to make the memo look complete.
+
+## 8. Human review gates
 
 Require qualified human review for:
 
