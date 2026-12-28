@@ -6,6 +6,7 @@ from .pdf import (
     PDFExtractionError,
     SourceChangedError,
     extract_pdf,
+    verify_pdf_quote,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "normalize_text",
     "sha256_file",
     "verify_page_quote",
+    "verify_pdf_quote",
 ]
