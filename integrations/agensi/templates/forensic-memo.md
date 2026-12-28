@@ -32,7 +32,7 @@
 
 ### [I-01] [Neutral factual question]
 
-**Status:** [proven / not_proven / escalated]  
+**Status:** [open / proven / not_proven / escalated]  
 **Finding:** [One or two sentences.]  
 **Evidence:** [Document ID, verified PDF page index + printed label if present, or **page not verified** with confirmed section/heading; exact quotation and extraction method.]  
 **Counterevidence / qualification:** [Material contrary or limiting evidence.]  
