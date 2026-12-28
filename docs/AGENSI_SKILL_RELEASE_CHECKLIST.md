@@ -79,6 +79,9 @@ No external model or Agensi tool is required by the current package. Plan the Ag
 - The Skill can instruct the buyer's own agent to read buyer-supplied files; it does not bundle a PDF parser, OCR engine, document reader, or transcription pipeline.
 - Exact page citations are conditional on page-aware extraction or a visible page check. Distinguish physical PDF page index from printed page label.
 - Scans, rotated/faint pages, multi-column layouts, tables, handwriting, stamps, and complex pages can be misread. Mark a page **not verified** when the agent cannot confirm the source-page mapping.
+- For a page with missing or weak native text, record **no native text extracted** rather than assuming it is blank. Render only the necessary page(s) with an already installed, approved local/offline renderer, and inspect them through an actual image/vision capability; a viewer launch or GUI permission prompt alone is not proof of inspection. Do not install PDF/OCR packages or use cloud OCR for this workflow by default.
+- When direct agent image inspection is unavailable or incomplete, request an authorized human-supplied screenshot and record that provenance explicitly. Never present screenshot observations as the agent's own inspection of the original PDF.
+- Run the Skill's final output-integrity gate before returning a memo: validate source IDs, physical page bounds, printed labels, exact quotations, extraction provenance, citation-to-claim mapping, consistent item statuses, counterevidence, restricted-source handling, financial labels, and requested-output completeness.
 - Agent names listed by Agensi/support are not proof that the Skill has been tested in each client. Validate file access, PDF reading, page mapping, reference retrieval, and script execution separately for each target environment before making a tested-compatibility claim.
 
 ## Product positioning
