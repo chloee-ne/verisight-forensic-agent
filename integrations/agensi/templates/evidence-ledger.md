@@ -16,9 +16,9 @@
 
 ## Evidence entries
 
-| Evidence ID | Checklist item | Document ID | Page / section | Exact quotation or field | Source date | Event / reporting date | Source character | What it directly establishes | Interpretation (separate) | Limitation / counterevidence | Reviewer status |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| E-001 | [Item] | [ID] | [Verified PDF page index + printed label, or 'page not verified' + confirmed section] | > [Exact wording] | [Date] | [Date/period] | [Primary / assertion / summary / inference] | [Neutral proposition] | [Carefully qualified interpretation] | [What remains unknown] | [Unreviewed / accepted / disputed] |
+| Evidence ID | Checklist item | Document ID | Page / section | Extraction / observation provenance | Exact quotation or field | Source date | Event / reporting date | Source character | What it directly establishes | Interpretation (separate) | Limitation / counterevidence | Reviewer status |
+|---|---|---|---| --- |---|---|---|---|---|---|---|---|
+| E-001 | [Item] | [ID] | [Verified PDF page index + printed label, or 'page not verified' + confirmed section] | [Native text / local OCR / agent-inspected page image / user-supplied screenshot observation / human transcription / external tool + provider] | > [Exact wording] | [Date] | [Date/period] | [Primary / assertion / summary / inference] | [Neutral proposition] | [Carefully qualified interpretation] | [What remains unknown] | [Unreviewed / accepted / disputed] |
 
 ## Contradiction and qualification register
 
@@ -37,4 +37,5 @@
 - **Documents not reviewed:** [List and reason]
 - **Privileged/restricted exclusions:** [Restricted reference only; do not reproduce protected content]
 - **Known transcription/OCR limits:** [Details]
+- **Observation provenance:** [Who inspected each rendered page/screenshot and by what method; note incomplete GUI attempts]
 - **Outstanding reviewer decisions:** [List]
