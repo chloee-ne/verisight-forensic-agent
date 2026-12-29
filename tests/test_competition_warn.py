@@ -16,7 +16,7 @@ class CompetitionWarnTest(unittest.TestCase):
     def test_keyword_rules_flag_the_sample_traps(self):
         _, rows = run(SAMPLES / "hard_case.pdf", SAMPLES / "hard_candidates.json")
         kinds = {r["candidate_id"]: [w["kind"] for w in r.get("warnings", [])] for r in rows}
-        self.assertEqual(kinds["h4"], ["draft"])
+        self.assertEqual(kinds["h4"], ["draft", "exception"])
         self.assertEqual(kinds["h1"], [])
         self.assertEqual(kinds["h8"], ["exception"])
 
