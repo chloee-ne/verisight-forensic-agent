@@ -1,19 +1,30 @@
-# License and reuse status
+# Licence and reuse status
 
-**No open-source license is currently granted for this repository.**
+**This repository contains mixed components. No blanket licence is granted by the maintainer for original VeriSight-specific material.**
 
-The repository is publicly viewable on GitHub, but public visibility alone does not grant permission to copy, modify, redistribute, sublicense, or use the code commercially. Unless and until the rights holders choose and add a license, treat the project as **All Rights Reserved**.
+This notice applies only to original VeriSight-specific material for which the maintainer holds the relevant rights and has authority to state the rights position. It does not claim ownership of Meta's workshop starter code or case materials, third-party libraries, generated or supplied assets owned by others, or any other third-party component. Each such component remains subject to its own applicable licence, permission, attribution, and terms.
 
-Before adding a standard open-source license or offering this project through a marketplace:
+## Identified Meta workshop material
 
-1. Confirm who owns or has permission to license every contributed file.
-2. Review third-party libraries, model/API terms, sample assets, and any workshop or hackathon materials.
-3. Check that no third-party confidential, privileged, personal, or restricted material is included.
-4. Choose a license only after that review.
+The preserved Hackathon baseline includes substantial content matching Meta's public [`meta-models/legal-agent-workshop`](https://github.com/meta-models/legal-agent-workshop) repository.
 
-This file records the repository's current status; it is not a substitute for legal advice.
+A Git-tree comparison found 218 exact same-path, same-blob matches between the VeriSight root commit `314ca05bb2679c5d9ec4ced4a7b07ca45cb96b8e` and upstream commit `12d929d415f1ad7d31b2a7bf02c20d622efec1bb` (recorded 28 October 2026, 22:43:11 UTC). These represent 139 unique matching blob contents because the VeriSight baseline repeats files across mirrored paths and workshop snapshots. The matched content includes foundational agent code, documentation, tests, and fictional Northbridge v. Caldera case files and page images.
 
+The compared upstream snapshot has no root `LICENSE` file. Meta's upstream commit `389e6b1e548e4d282278fb6d33e26965c5ab5e3c` later added an MIT licence on 4 November 2026 at 16:05:50 UTC. The VeriSight root commit is recorded at 4 November 2026 at 03:05:37 UTC. This timestamp ordering does not establish when the workshop content was obtained, what exact snapshot the Hackathon portal captured, or the legal effect and scope of the later MIT licence for prior copies and downstream distribution.
 
-## Commercial distribution follow-up
+The current upstream repository publishes a root MIT licence naming Meta Platforms, Inc. and affiliates. Preserve any applicable upstream copyright and licence notices. Do not remove attribution or represent the workshop foundation and case materials as independently authored VeriSight content. The legal effect of the licence chronology and any event-specific permissions requires review of the exact source, submission and waiver records by qualified counsel.
 
-The separate [IP and Agensi launch decision](docs/COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md) records the rights-chain questions for the application, Skill package, sample data and branding. This status remains unchanged until the rights holder documents contributor permissions, third-party asset rights and the intended license/distribution decision. Do not infer a license from repository visibility or from a successful Agensi package build.
+## Other third-party components
+
+Python dependency manifests and build-time tools are separate from ownership of VeriSight-specific code. The project has used packages including OpenAI's Python SDK, HTTPX, Cryptography, Boto3, pypdf and setuptools. The workshop's asset utilities also reference Pillow and Poppler command-line tools (`pdftoppm` and `pdfinfo`). Version ranges in requirements files are not a full locked Software Bill of Materials (SBOM).
+
+Before adding a repository-wide licence or distributing a package:
+
+1. Confirm authority to license each original VeriSight-authored component.
+2. Resolve the scope and notice obligations for the Meta workshop material and any other imported code, data, assets, or documentation.
+3. Generate direct and transitive dependency inventories and licence reports for the exact release candidate.
+4. Preserve required notices and comply with all applicable dependency, model/API, event, and platform terms.
+5. Check that no third-party confidential, privileged, personal, or restricted material is included.
+6. Choose a licence or distribution model only after that review.
+
+Public GitHub visibility alone does not grant reuse rights. This file does not add, choose, or imply a repository-wide licence, and it is not legal advice.
