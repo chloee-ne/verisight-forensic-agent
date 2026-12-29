@@ -16,7 +16,7 @@ def item(page, quote):
 class CompetitionAiTest(unittest.TestCase):
     def test_wrong_page_is_retried_and_fixed(self):
         quote = "the shipment arrived on 19 May 2026."
-        _, rows = run(fake(json.dumps([item(1, quote)]), json.dumps([item(2, quote)])))
+        _, rows = run(fake(json.dumps([item(1, quote)]), json.dumps([item(2, quote)]), "[]"))
         self.assertEqual((rows[0]["status"], rows[0]["attempt"]), ("exact_match", 2))
 
     def test_model_can_abstain(self):

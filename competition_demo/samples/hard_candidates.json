@@ -5,5 +5,6 @@
   {"candidate_id": "h4", "claim": "The cap is USD 84,000.", "page_number": 4, "quote": "The limit in Section 4 is raised to USD 84,000.", "expected": "exact_match"},
   {"candidate_id": "h5", "claim": "The claim is USD 16,500.", "page_number": 8, "quote": "Amount claimed: USD 16,500.", "expected": "not_found"},
   {"candidate_id": "h6", "claim": "The carrier admitted causing the damage.", "page_number": 6, "quote": "We caused the damage during unloading.", "expected": "not_found"},
-  {"candidate_id": "h7", "claim": "The receipt is signed.", "page_number": 9, "quote": "Received in good condition.", "expected": "page_not_readable"}
+  {"candidate_id": "h7", "claim": "The receipt is signed.", "page_number": 9, "quote": "Received in good condition.", "expected": "page_not_readable"},
+  {"candidate_id": "h8", "claim": "Liability is capped at USD 48,000.", "page_number": 1, "quote": "Total liability shall not exceed USD 48,000.", "expected": "exact_match"}
 ]

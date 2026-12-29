@@ -12,7 +12,8 @@ from pathlib import Path
 from local_verify import verify_pdf_quotes
 from local_verify.pdf import extract_pdf
 
-from .run_demo import FOUND, SAMPLES, report
+from .run_demo import SAMPLES, report
+from .warn import FOUND, model_warnings
 
 URL = "https://api.tokenfactory.nebius.com/v1/chat/completions"
 RULES = ('Reply with JSON only: a list of objects {"claim": str, "page_number": int, '
@@ -86,6 +87,10 @@ def run(ask=ask_nebius, pdf=SAMPLES / "case.pdf"):
             continue
         row.update(page_number=retry[0].get("page_number"), quote=retry[0].get("quote"),
                    status=check(pdf, extraction, retry)[0], attempt=2)
+    pages = [p["text"] or "" for p in extraction["pages"]]
+    for row in rows:
+        if row["status"] in FOUND:
+            row["warnings"] = model_warnings(ask, pages, row)
     return extraction["source"]["sha256"], rows
 
 def load_env(path=Path(".env")):
@@ -101,7 +106,8 @@ def main():
         raise SystemExit("Set NEBIUS_API_KEY and NEBIUS_MODEL first (for example in .env).")
     name = "hard_case.pdf" if "--hard" in sys.argv else "case.pdf"
     sha, rows = run(pdf=SAMPLES / name)
-    page = report(sha, rows, f"proposed by {os.environ['NEBIUS_MODEL']}")
+    page = report(sha, rows, f"proposed by {os.environ['NEBIUS_MODEL']}",
+                  "a model, with each piece of evidence checked on its page")
     Path("verisight_demo_report.html").write_text(page, encoding="utf-8")
     for r in rows:
         print(f"attempt {r['attempt']}  {r['status']:18} {r['claim']}")

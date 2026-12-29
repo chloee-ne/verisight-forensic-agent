@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriSight citation check</title><style>
+:root{--ink:#14213d;--muted:#56607a;--paper:#fff;--line:#d9dde6;--found:#17663a;--missing:#a4232b;--unchecked:#6b5a12}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:62rem;margin:0 auto;padding:3rem 1.25rem}
+h1{font-size:2rem;margin:0}
+.note{color:var(--muted);max-width:40rem}
+.totals{display:flex;flex-wrap:wrap;gap:.5rem 2rem;padding:1rem 0;border-block:2px solid var(--ink);margin:2rem 0 0}
+.totals b{font-size:1.75rem;margin-right:.4rem}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:1fr 13rem;gap:1.5rem;padding:1.25rem 0;border-bottom:1px solid var(--line)}
+h2{font-size:1.05rem;margin:0 0 .5rem}
+blockquote{margin:0;font-family:Cambria,Georgia,serif;font-size:1.05rem}
+.warn{margin:.6rem 0 0;padding:.5rem .75rem;background:#fff3cd;border-left:4px solid #b7791f}
+.page{color:var(--muted);font-size:.875rem}
+.verdict{border-left:6px solid;padding-left:.75rem;font-weight:600}
+.found{color:var(--found)}.missing{color:var(--missing)}.unchecked{color:var(--unchecked)}
+footer{color:var(--muted);font-size:.8rem;margin-top:2rem;overflow-wrap:anywhere}
+@media (max-width:40rem){li{grid-template-columns:1fr;gap:.75rem}}
+</style></head><body><main>
+<h1>VeriSight citation check</h1>
+<p class="note">Yellow notes mark reasons to look again, found by simple keyword rules. No note does not mean safe.</p>
+<p class="note">Each quote is checked against the text of the page it cites. A found quote can still
+come from a draft, a superseded clause or a one-sided account, so a person needs to read it.</p>
+<div class="totals"><span class="found"><b>4</b>found</span><span class="missing"><b>3</b>not found</span><span class="unchecked"><b>1</b>not verified</span></div>
+<ol><li><div><h2>Delivery is now due by 13 May.</h2><blockquote>“delivery is due no later than 13 May 2026.”</blockquote><span class="page">Cited page 3</span></div><div class="verdict found">Found on page</div></li><li><div><h2>The cap does not cover gross negligence.</h2><blockquote>“does not apply to gross negligence.”</blockquote><span class="page">Cited page 2</span></div><div class="verdict found">Found on page</div></li><li><div><h2>The cap was raised to USD 84,000.</h2><blockquote>“raised to USD 84,000.”</blockquote><span class="page">Cited page 3</span></div><div class="verdict missing">Not found on page</div></li><li><div><h2>The cap is USD 84,000.</h2><blockquote>“The limit in Section 4 is raised to USD 84,000.”</blockquote><span class="page">Cited page 4</span><p class="warn"><b>Draft or unsigned</b> (page 4): Unsigned and not in force</p></div><div class="verdict found">Found on page</div></li><li><div><h2>The claim is USD 16,500.</h2><blockquote>“Amount claimed: USD 16,500.”</blockquote><span class="page">Cited page 8</span></div><div class="verdict missing">Not found on page</div></li><li><div><h2>The carrier admitted causing the damage.</h2><blockquote>“We caused the damage during unloading.”</blockquote><span class="page">Cited page 6</span></div><div class="verdict missing">Not found on page</div></li><li><div><h2>The receipt is signed.</h2><blockquote>“Received in good condition.”</blockquote><span class="page">Cited page 9</span></div><div class="verdict unchecked">Page has no readable text</div></li><li><div><h2>Liability is capped at USD 48,000.</h2><blockquote>“Total liability shall not exceed USD 48,000.”</blockquote><span class="page">Cited page 1</span><p class="warn"><b>Has an exception</b> (page 2): Section 9. The limit in Section 4 does not apply to gross negligence.</p></div><div class="verdict found">Found on page</div></li></ol>
+<footer>Synthetic data. Citations: hand-written test citations.<br>Source file SHA-256: 68ec24fb5de0ad71451ae933875e776ea82e2fc0d1da44f567917eb11a985dc9</footer>
+</main></body></html>
