@@ -1,23 +1,21 @@
-"""Synthetic PDF tests for the local pypdf adapter."""
+"""Synthetic PDF tests for the local pypdf snapshot adapter."""
 from __future__ import annotations
 
 import hashlib
 import tempfile
 import unittest
+from unittest import mock as _verisight_mock
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from pypdf import PdfReader as RealPdfReader
 from pypdf import PdfWriter
-from pypdf.generic import (
-    DecodedStreamObject,
-    DictionaryObject,
-    NameObject,
-)
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from local_verify.core import verify_page_quote
 from local_verify.pdf import (
     EncryptedPDFError,
     PDFExtractionError,
+    PDFResourceLimitError,
     SourceChangedError,
     extract_pdf,
     verify_pdf_quote,
@@ -75,20 +73,24 @@ class LocalPDFAdapterTests(unittest.TestCase):
         self.assertIn("SECOND PAGE PAYMENT RECEIVED", result["pages"][1]["text"])
         self.assertEqual(result["parser"]["name"], "pypdf")
         self.assertEqual(result["source"]["sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+        self.assertEqual(result["source"]["processing_basis"], "hashed_local_snapshot")
 
-    def test_extracted_text_can_feed_deterministic_quote_verification(self):
-        source = self.root / "invoice.pdf"
-        _write_pdf(source, ["INVOICE TOTAL IS 125 DOLLARS"])
-        extraction = extract_pdf(source)
-        page = extraction["pages"][0]
-        result = verify_page_quote(
-            source_path=source,
-            expected_sha256=extraction["source"]["sha256"],
-            page_number=page["page_number"],
-            page_text=page["text"],
-            quote="INVOICE TOTAL IS 125 DOLLARS",
-        )
-        self.assertEqual(result["status"], "exact_match")
+    def test_parser_reads_snapshot_even_if_original_path_is_replaced_after_copy(self):
+        source = self.root / "snapshot.pdf"
+        _write_pdf(source, ["ORIGINAL SNAPSHOT TEXT"])
+        original_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+
+        def replace_path_then_parse(snapshot, strict=False):
+            _write_pdf(source, ["REPLACED PATH TEXT"])
+            snapshot.seek(0)
+            return RealPdfReader(snapshot, strict=strict)
+
+        with patch("local_verify.pdf.PdfReader", side_effect=replace_path_then_parse):
+            result = extract_pdf(source)
+
+        self.assertEqual(result["source"]["sha256"], original_hash)
+        self.assertIn("ORIGINAL SNAPSHOT TEXT", result["pages"][0]["text"])
+        self.assertNotIn("REPLACED PATH TEXT", result["pages"][0]["text"])
 
     def test_no_text_page_is_flagged_without_claiming_it_is_blank(self):
         source = self.root / "scan-like.pdf"
@@ -121,23 +123,50 @@ class LocalPDFAdapterTests(unittest.TestCase):
         with self.assertRaises(PDFExtractionError):
             extract_pdf(source)
 
-    def test_source_change_during_extraction_is_detected(self):
+    def test_source_change_during_snapshot_copy_is_detected(self):
         source = self.root / "changing.pdf"
         _write_pdf(source, ["SOURCE SNAPSHOT"])
-        real_hash = hashlib.sha256(source.read_bytes()).hexdigest()
         with patch(
-            "local_verify.pdf.sha256_file",
-            side_effect=[real_hash, "0" * 64],
+            "local_verify.pdf._file_signature",
+            side_effect=[(1, 2, 3, 4, 5), (1, 2, 3, 999, 5)],
         ):
             with self.assertRaises(SourceChangedError):
                 extract_pdf(source)
+    def test_snapshot_is_closed_when_copy_is_interrupted(self):
+        source = self.root / "interrupted.pdf"
+        _write_pdf(source, ["INTERRUPT DURING SNAPSHOT"])
+
+        snapshot = Mock()
+        snapshot.write.side_effect = KeyboardInterrupt
+
+        with patch(
+            "local_verify.pdf.tempfile.SpooledTemporaryFile",
+            return_value=snapshot,
+        ):
+            with self.assertRaises(KeyboardInterrupt):
+                extract_pdf(source)
+
+        snapshot.close.assert_called_once_with()
 
     def test_missing_file_is_rejected(self):
         with self.assertRaises(PDFExtractionError):
             extract_pdf(self.root / "missing.pdf")
 
+    def test_source_size_limit_fails_before_parser(self):
+        source = self.root / "oversized.pdf"
+        source.write_bytes(b"x" * 32)
+        with patch("local_verify.pdf.MAX_PDF_BYTES", 16):
+            with self.assertRaises(PDFResourceLimitError):
+                extract_pdf(source)
 
-    def test_public_entrypoint_extracts_and_verifies_against_the_same_source_pdf(self):
+    def test_page_count_limit_is_enforced(self):
+        source = self.root / "too-many-pages.pdf"
+        _write_pdf(source, ["ONE PAGE"])
+        with patch("local_verify.pdf.MAX_PDF_PAGES", 0):
+            with self.assertRaises(PDFResourceLimitError):
+                extract_pdf(source)
+
+    def test_public_entrypoint_extracts_and_verifies_against_same_snapshot(self):
         source = self.root / "invoice-entrypoint.pdf"
         _write_pdf(source, ["INVOICE TOTAL IS 125 DOLLARS"])
         result = verify_pdf_quote(
@@ -145,12 +174,16 @@ class LocalPDFAdapterTests(unittest.TestCase):
             page_number=1,
             quote="INVOICE TOTAL IS 125 DOLLARS",
         )
+        self.assertEqual(result["schema_version"], 1)
+        self.assertEqual(result["verification_basis"], "pdf_snapshot_extracted_text")
         self.assertEqual(result["status"], "exact_match")
+        self.assertEqual(result["quote_evaluation"], "performed")
         self.assertEqual(result["page_extraction_status"], "text_extracted")
         self.assertEqual(result["parser"]["name"], "pypdf")
         self.assertIsNotNone(result["page_text_sha256"])
+        self.assertEqual(result["match_index_space"], "extracted_page_text")
 
-    def test_public_entrypoint_flags_a_page_without_native_text(self):
+    def test_public_entrypoint_flags_a_page_without_native_text_as_not_evaluated(self):
         source = self.root / "scanned-entrypoint.pdf"
         _write_pdf(source, [None])
         result = verify_pdf_quote(
@@ -158,10 +191,13 @@ class LocalPDFAdapterTests(unittest.TestCase):
             page_number=1,
             quote="A quote that is not available",
         )
+        self.assertEqual(result["verification_basis"], "pdf_snapshot_extracted_text")
         self.assertEqual(result["status"], "page_not_readable")
+        self.assertEqual(result["quote_evaluation"], "not_evaluated")
+        self.assertIsNone(result["match_count"])
         self.assertEqual(result["page_extraction_status"], "no_native_text")
 
-    def test_public_entrypoint_detects_expected_source_hash_mismatch(self):
+    def test_public_entrypoint_expected_hash_mismatch_is_not_evaluated(self):
         source = self.root / "hash-mismatch.pdf"
         _write_pdf(source, ["KNOWN SOURCE CONTENT"])
         result = verify_pdf_quote(
@@ -170,7 +206,11 @@ class LocalPDFAdapterTests(unittest.TestCase):
             quote="KNOWN SOURCE CONTENT",
             expected_sha256="0" * 64,
         )
+        self.assertEqual(result["verification_basis"], "pdf_snapshot_extracted_text")
         self.assertEqual(result["status"], "source_changed")
+        self.assertEqual(result["quote_evaluation"], "not_evaluated")
+        self.assertIsNone(result["match_count"])
+        self.assertIsNone(result["match_spans"])
 
     def test_public_entrypoint_rejects_out_of_range_page(self):
         source = self.root / "one-page.pdf"
@@ -182,6 +222,63 @@ class LocalPDFAdapterTests(unittest.TestCase):
                 quote="ONLY PAGE",
             )
 
+
+    def test_public_entrypoint_rejects_invalid_expected_hash_before_pdf_parse(self):
+        source = self.root / "invalid-expected-hash.pdf"
+        _write_pdf(source, ["SHOULD NOT BE PARSED"])
+        with patch("local_verify.pdf.extract_pdf") as extract:
+            with self.assertRaises(ValueError):
+                verify_pdf_quote(
+                    path=source,
+                    page_number=1,
+                    quote="SHOULD NOT BE PARSED",
+                    expected_sha256="invalid",
+                )
+        extract.assert_not_called()
+
+    def test_memory_error_aborts_pdf_extraction(self):
+        source = self.root / "memory-error.pdf"
+        _write_pdf(source, ["TRIGGER MEMORY ERROR"])
+
+        class MemoryErrorPage:
+            def extract_text(self):
+                raise MemoryError("simulated memory exhaustion")
+
+        class FakeReader:
+            is_encrypted = False
+            pages = [MemoryErrorPage()]
+
+        with patch("local_verify.pdf.PdfReader", return_value=FakeReader()):
+            with self.assertRaises(PDFExtractionError) as raised:
+                extract_pdf(source)
+
+        self.assertIsInstance(raised.exception.__cause__, MemoryError)
+
+
+    def test_memory_error_during_snapshot_copy_is_wrapped_and_snapshot_is_closed(self):
+        source = self.root / "snapshot-memory-error.pdf"
+        _write_pdf(source, ["SIMULATED SNAPSHOT MEMORY ERROR"])
+
+        class FailingSnapshot:
+            def __init__(self):
+                self.closed = False
+
+            def write(self, _chunk):
+                raise MemoryError("simulated snapshot memory exhaustion")
+
+            def close(self):
+                self.closed = True
+
+        snapshot = FailingSnapshot()
+        with _verisight_mock.patch(
+            "local_verify.pdf.tempfile.SpooledTemporaryFile",
+            return_value=snapshot,
+        ):
+            with self.assertRaises(PDFExtractionError) as raised:
+                extract_pdf(source)
+
+        self.assertTrue(snapshot.closed)
+        self.assertIsInstance(raised.exception.__cause__, MemoryError)
 
 if __name__ == "__main__":
     unittest.main()

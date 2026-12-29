@@ -1,17 +1,24 @@
-"""Local PDF text extraction using pypdf only.
-
-This adapter reads an existing PDF text layer. It never performs OCR, network
-requests, model calls, uploads, or password guessing/decryption.
-"""
+"""Local PDF text extraction from a hashed, stable local snapshot using pypdf."""
 from __future__ import annotations
 
 import hashlib
+import os
+import stat
+import tempfile
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import BinaryIO
 
 from pypdf import PdfReader
 
-from .core import sha256_file, verify_page_quote
+from .core import _verify_page_quote_with_digest
+
+# Hard limits protect the CLI from unbounded input size and pathological page counts.
+# The spool keeps small snapshots in memory and rolls larger ones to a local temp file.
+MAX_PDF_BYTES = 100 * 1024 * 1024
+MAX_PDF_PAGES = 10_000
+SNAPSHOT_MEMORY_BYTES = 8 * 1024 * 1024
+READ_CHUNK_BYTES = 1024 * 1024
 
 
 class PDFExtractionError(RuntimeError):
@@ -23,7 +30,11 @@ class EncryptedPDFError(PDFExtractionError):
 
 
 class SourceChangedError(PDFExtractionError):
-    """The source PDF changed while it was being inspected."""
+    """The opened source file changed while its immutable snapshot was made."""
+
+
+class PDFResourceLimitError(PDFExtractionError):
+    """The PDF exceeds a configured local processing limit."""
 
 
 def _pypdf_version() -> str:
@@ -33,12 +44,81 @@ def _pypdf_version() -> str:
         return "unknown"
 
 
-def extract_pdf(path: str | Path) -> dict:
-    """Extract native text page-by-page and return source-bound provenance.
+def _file_signature(metadata: os.stat_result) -> tuple[int, int, int, int, int]:
+    """Metadata used to detect ordinary mutation while copying an opened file."""
+    return (
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
 
-    Pages without extractable text are marked no_native_text. That does not
-    prove a page is blank: it may contain scanned images or unsupported encodings.
-    Per-page parser failures are recorded without silently treating the page as blank.
+
+def _make_source_snapshot(source: Path) -> tuple[BinaryIO, str, int]:
+    """Copy one opened regular file into an immutable parser snapshot and hash it.
+
+    The parser consumes the spool, never the mutable source path. File metadata is
+    checked before and after copying to reject ordinary concurrent modifications.
+    """
+    snapshot = tempfile.SpooledTemporaryFile(
+        max_size=SNAPSHOT_MEMORY_BYTES, mode="w+b"
+    )
+    try:
+        with source.open("rb") as source_stream:
+            before = os.fstat(source_stream.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise PDFExtractionError("source PDF is not a regular file")
+            if before.st_size > MAX_PDF_BYTES:
+                raise PDFResourceLimitError(
+                    f"source PDF exceeds the {MAX_PDF_BYTES}-byte processing limit"
+                )
+
+            digest = hashlib.sha256()
+            total_bytes = 0
+            while True:
+                chunk = source_stream.read(READ_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > MAX_PDF_BYTES:
+                    raise PDFResourceLimitError(
+                        f"source PDF exceeds the {MAX_PDF_BYTES}-byte processing limit"
+                    )
+                digest.update(chunk)
+                snapshot.write(chunk)
+
+            after = os.fstat(source_stream.fileno())
+            if (
+                _file_signature(before) != _file_signature(after)
+                or total_bytes != before.st_size
+            ):
+                raise SourceChangedError(
+                    "source PDF changed while its local snapshot was being created"
+                )
+
+        snapshot.seek(0)
+        return snapshot, digest.hexdigest(), total_bytes
+    except MemoryError as error:
+        snapshot.close()
+        raise PDFExtractionError(
+            f"source PDF snapshot failed ({type(error).__name__})"
+        ) from error
+    except OSError as error:
+        snapshot.close()
+        raise PDFExtractionError(
+            f"source PDF cannot be snapshotted ({type(error).__name__})"
+        ) from error
+    except BaseException:
+        snapshot.close()
+        raise
+
+
+def extract_pdf(path: str | Path) -> dict:
+    """Extract native text from one immutable local snapshot, page by page.
+
+    A page without extractable text is marked no_native_text. This does not prove
+    the page is blank: it may contain scanned images or unsupported encodings.
     """
     source = Path(path)
     if source.suffix.lower() != ".pdf":
@@ -46,85 +126,78 @@ def extract_pdf(path: str | Path) -> dict:
     if not source.is_file():
         raise PDFExtractionError("source PDF is not a regular readable file")
 
-    try:
-        source_sha256 = sha256_file(source)
-        source_size_bytes = source.stat().st_size
-    except OSError as error:
-        raise PDFExtractionError(
-            f"source PDF cannot be hashed or read ({type(error).__name__})"
-        ) from error
-
+    snapshot, source_sha256, source_size_bytes = _make_source_snapshot(source)
     pages: list[dict] = []
     warnings: list[dict] = []
-
     try:
-        with source.open("rb") as stream:
-            reader = PdfReader(stream, strict=False)
-            if reader.is_encrypted:
-                raise EncryptedPDFError(
-                    "encrypted PDF is not supported; no password was requested or attempted"
-                )
+        with snapshot:
+            try:
+                reader = PdfReader(snapshot, strict=False)
+                if reader.is_encrypted:
+                    raise EncryptedPDFError(
+                        "encrypted PDF is not supported; no password was requested or attempted"
+                    )
 
-            page_count = len(reader.pages)
-            for page_number, page in enumerate(reader.pages, start=1):
-                try:
-                    extracted = page.extract_text()
-                    text = extracted if isinstance(extracted, str) else ""
-                    if text.strip():
-                        page_status = "text_extracted"
-                        text_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
-                    else:
-                        page_status = "no_native_text"
-                        text = ""
-                        text_sha256 = None
-                        warnings.append(
-                            {"code": "no_native_text_layer", "page": page_number}
+                page_count = len(reader.pages)
+                if page_count > MAX_PDF_PAGES:
+                    raise PDFResourceLimitError(
+                        f"PDF has {page_count} pages; limit is {MAX_PDF_PAGES}"
+                    )
+
+                for page_number, page in enumerate(reader.pages, start=1):
+                    try:
+                        extracted = page.extract_text()
+                        text = extracted if isinstance(extracted, str) else ""
+                        if text.strip():
+                            page_status = "text_extracted"
+                            text_sha256 = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                        else:
+                            page_status = "no_native_text"
+                            text = ""
+                            text_sha256 = None
+                            warnings.append(
+                                {"code": "no_native_text_layer", "page": page_number}
+                            )
+                        pages.append(
+                            {
+                                "page_number": page_number,
+                                "extraction_status": page_status,
+                                "text": text,
+                                "character_count": len(text),
+                                "text_sha256": text_sha256,
+                            }
                         )
-                    pages.append(
-                        {
-                            "page_number": page_number,
-                            "extraction_status": page_status,
-                            "text": text,
-                            "character_count": len(text),
-                            "text_sha256": text_sha256,
-                        }
-                    )
-                except Exception as error:
-                    pages.append(
-                        {
-                            "page_number": page_number,
-                            "extraction_status": "extraction_error",
-                            "text": "",
-                            "character_count": 0,
-                            "text_sha256": None,
-                            "error_type": type(error).__name__,
-                        }
-                    )
-                    warnings.append(
-                        {
-                            "code": "page_extraction_error",
-                            "page": page_number,
-                            "error_type": type(error).__name__,
-                        }
-                    )
-    except EncryptedPDFError:
+                    except MemoryError:
+                        raise
+                    except Exception as error:
+                        pages.append(
+                            {
+                                "page_number": page_number,
+                                "extraction_status": "extraction_error",
+                                "text": "",
+                                "character_count": 0,
+                                "text_sha256": None,
+                                "error_type": type(error).__name__,
+                            }
+                        )
+                        warnings.append(
+                            {
+                                "code": "page_extraction_error",
+                                "page": page_number,
+                                "error_type": type(error).__name__,
+                            }
+                        )
+            except EncryptedPDFError:
+                raise
+            except PDFResourceLimitError:
+                raise
+            except Exception as error:
+                raise PDFExtractionError(
+                    f"PDF parsing failed ({type(error).__name__})"
+                ) from error
+    except Exception:
+        # The snapshot context manager has already closed the parser's input.
         raise
-    except Exception as error:
-        raise PDFExtractionError(
-            f"PDF parsing failed ({type(error).__name__})"
-        ) from error
-
-    try:
-        final_sha256 = sha256_file(source)
-    except OSError as error:
-        raise PDFExtractionError(
-            f"source PDF could not be rechecked ({type(error).__name__})"
-        ) from error
-    if final_sha256 != source_sha256:
-        raise SourceChangedError(
-            "source PDF changed during extraction; discard this result and retry "
-            "against a stable source copy"
-        )
 
     if page_count == 0:
         warnings.append({"code": "pdf_has_no_pages"})
@@ -135,6 +208,7 @@ def extract_pdf(path: str | Path) -> dict:
             "filename": source.name,
             "size_bytes": source_size_bytes,
             "sha256": source_sha256,
+            "processing_basis": "hashed_local_snapshot",
         },
         "parser": {
             "name": "pypdf",
@@ -150,6 +224,8 @@ def extract_pdf(path: str | Path) -> dict:
             "A page with no extracted text may be scanned, image-only, blank, or unsupported.",
             "Text extraction does not validate visual appearance, semantic support, authenticity, or truth.",
             "PDF page text order and layout may differ from the rendered page.",
+            f"Input is limited to {MAX_PDF_BYTES} bytes and {MAX_PDF_PAGES} pages; these limits do not bound every decompression or CPU cost.",
+            "The parser reads a local snapshot whose SHA-256 is recorded; this does not prove source authenticity or chain of custody.",
         ],
     }
 
@@ -161,13 +237,16 @@ def verify_pdf_quote(
     quote: str,
     expected_sha256: str | None = None,
 ) -> dict:
-    """Extract the source PDF and verify a quote on the requested physical page.
-
-    This is the preferred public entry point because the page text is obtained
-    directly from the same PDF whose SHA-256 is checked before returning.
-    """
+    """Verify a quote against a page extracted from the same hashed snapshot."""
     if isinstance(page_number, bool) or not isinstance(page_number, int) or page_number < 1:
         raise ValueError("page_number must be a positive integer")
+
+    if expected_sha256 is not None and (
+        not isinstance(expected_sha256, str)
+        or len(expected_sha256) != 64
+        or any(character not in "0123456789abcdef" for character in expected_sha256)
+    ):
+        raise ValueError("expected_sha256 must be a lowercase SHA-256 hex digest")
 
     extraction = extract_pdf(path)
     if page_number > extraction["page_count"]:
@@ -178,24 +257,22 @@ def verify_pdf_quote(
 
     page = extraction["pages"][page_number - 1]
     page_text = (
-        page["text"]
-        if page["extraction_status"] == "text_extracted"
-        else None
+        page["text"] if page["extraction_status"] == "text_extracted" else None
     )
-    expected = (
-        extraction["source"]["sha256"]
-        if expected_sha256 is None
-        else expected_sha256
-    )
-    result = verify_page_quote(
-        source_path=path,
+    source_sha256 = extraction["source"]["sha256"]
+    expected = source_sha256 if expected_sha256 is None else expected_sha256
+    result = _verify_page_quote_with_digest(
+        actual_sha256=source_sha256,
         expected_sha256=expected,
         page_number=page_number,
         page_text=page_text,
+        page_text_origin="pdf_snapshot_extracted_text",
         quote=quote,
     )
     return {
+        "schema_version": 1,
         **result,
+        "verification_basis": "pdf_snapshot_extracted_text",
         "page_extraction_status": page["extraction_status"],
         "page_text_sha256": page["text_sha256"],
         "parser": extraction["parser"],
