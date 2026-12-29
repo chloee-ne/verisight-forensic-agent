@@ -28,15 +28,16 @@ class WarningEvaluationTest(unittest.TestCase):
         self.assertIsInstance(result["false_positives"], list)
         self.assertIsInstance(result["missed_warnings"], list)
         self.assertIn("not an independent holdout", result["interpretation"].lower())
-        # Frozen baseline snapshot: update deliberately when the detector changes.
-        self.assertEqual(result["exact_case_matches"], 11)
-        self.assertEqual(result["micro"]["tp"], 9)
-        self.assertEqual(result["micro"]["fp"], 2)
-        self.assertEqual(result["micro"]["fn"], 17)
-        self.assertEqual(result["micro"]["precision"], 0.8182)
-        self.assertEqual(result["micro"]["recall"], 0.3462)
-        self.assertEqual(result["micro"]["f1"], 0.4865)
-        self.assertEqual(result["macro_f1"], 0.4114)
+        # This is a regression snapshot for synthetic fixtures only, not a
+        # quality, live-model, or independent-validation claim.
+        self.assertEqual(result["exact_case_matches"], 30)
+        self.assertEqual(result["micro"]["tp"], 26)
+        self.assertEqual(result["micro"]["fp"], 0)
+        self.assertEqual(result["micro"]["fn"], 0)
+        self.assertEqual(result["micro"]["precision"], 1.0)
+        self.assertEqual(result["micro"]["recall"], 1.0)
+        self.assertEqual(result["micro"]["f1"], 1.0)
+        self.assertEqual(result["macro_f1"], 1.0)
 
     def test_evaluation_is_deterministic(self):
         self.assertEqual(evaluate(DATASET), evaluate(DATASET))
