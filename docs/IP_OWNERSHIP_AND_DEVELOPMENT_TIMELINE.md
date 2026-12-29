@@ -1,7 +1,7 @@
 # VeriSight AI — IP Ownership & Development Timeline
 
 **Document status:** Public project-history register (non-legal, evidence-qualified)  
-**Version:** 1.0  
+**Version:** 1.1  
 **Prepared:** 29 December 2026  
 **Repository:** https://github.com/chloee-ne/verisight-forensic-agent
 
@@ -123,7 +123,7 @@ Do not represent post-deadline changes as work completed during the Hackathon un
 
 ## 5. Repository licence and third-party components
 
-The repository is a mixed-component project. The maintainer's no-general-licence position applies only to original VeriSight-specific material for which the maintainer actually holds the relevant rights. It does **not** claim ownership of Meta's workshop starter code, workshop case materials, Python dependencies, or other third-party content. The root [`LICENSE_STATUS.md`](../LICENSE_STATUS.md) is being clarified on that basis in this draft.
+The repository is a mixed-component project. The maintainer's no-general-licence position applies only to original VeriSight-specific material for which the maintainer actually holds the relevant rights. It does **not** claim ownership of Meta's workshop starter code, workshop case materials, Python dependencies, or other third-party content. The companion root [`LICENSE_STATUS.md`](../LICENSE_STATUS.md) records this qualified mixed-component position.
 
 ### Meta Legal Agent Workshop source and licence chronology
 
