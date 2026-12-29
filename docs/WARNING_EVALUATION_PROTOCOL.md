@@ -42,6 +42,35 @@ A warning is a request for review, not a finding that a clause is invalid, a par
 
 The keyword baseline is expected to miss synonyms, complex drafting structures, layout-dependent relationships, implicit qualifications, and context spread across documents. It can also flag unrelated material when extracted text is poorly segmented. Report the individual warning classes and error cases; do not collapse them into a single "forensic accuracy" claim.
 
+## Keyword vs. model-assisted comparison
+
+Use `competition_demo.compare_warning_models` to compare the deterministic keyword baseline
+with the configured Nebius model on the same 24 synthetic challenge cases:
+
+```bash
+python -m competition_demo.compare_warning_models --dataset competition_demo/evaluation/warning_challenge_v1.json --output local_evaluation_results/warning_comparison_YYYY-MM-DD.json
+```
+
+The runner makes one sequential API call per case. It records the exact prompt, raw model
+response, checked model warnings, quote-validation diagnostics, dataset SHA-256, Git commit,
+Python version, model identifier, and warning system rules. It does not store the API key.
+The local output directory is git-ignored because raw responses should be reviewed before
+they are shared or committed. Use a new output filename for each run; do not overwrite
+previous results.
+
+Only explicitly synthetic datasets are accepted by the runner. A model warning is counted
+only when its evidence quote appears in the exact page it identifies. Parse failures are
+scored as abstentions and separately counted. Compare per-kind precision/recall/F1 and inspect
+each false positive, missed warning, parse failure, and rejected quote. The model and keyword
+scores are comparable only on this same set; neither score is an independent estimate of
+real-world performance.
+
+This comparison makes external requests to the configured model provider and may incur
+charges. Do not send confidential, privileged, personal, or client documents through this
+runner. It is designed for the bundled synthetic fixture only. The saved model responses are
+untrusted output and must be reviewed; never treat a high score as a legal or forensic
+validation result.
+
 ## Next step: independent annotation
 
 A genuinely independent holdout requires a separate evaluator or qualified reviewers who did not write the detection rules. They should receive a written codebook, independently label each case without seeing VeriSight predictions, and resolve disagreements through documented adjudication. Keep the holdout labels outside the development workflow until the system and prompts are frozen. Prefer synthetic or properly de-identified documents with documented rights to use them.
