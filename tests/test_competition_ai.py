@@ -29,3 +29,12 @@ class CompetitionAiTest(unittest.TestCase):
 
     def test_fenced_reply_is_parsed(self):
         self.assertEqual(parse('```json\n[{"a": 1}]\n```'), [{"a": 1}])
+
+    def test_unreadable_replies_do_not_crash(self):
+        self.assertIsNone(parse("I cannot help"))
+        self.assertIsNone(parse('[{"a": 1},]'))
+        self.assertEqual(parse('<think>[PAGE 3]</think> see [PAGE 1] [{"a": 1}]'), [{"a": 1}])
+
+    def test_unreadable_retry_is_not_counted_as_abstaining(self):
+        _, rows = run(fake(json.dumps([item(9, "made up")]), "sorry"))
+        self.assertEqual(rows[0]["status"], "invalid_candidate")

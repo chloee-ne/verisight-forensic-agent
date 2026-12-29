@@ -30,9 +30,19 @@ def ask_nebius(prompt):
         return json.load(response)["choices"][0]["message"]["content"]
 
 def parse(reply):
-    """Read the JSON list, ignoring any text or code fence around it."""
-    items = json.loads(reply[reply.index("["): reply.rindex("]") + 1])
-    return [i for i in items if isinstance(i, dict)][:20]
+    """Return the first JSON list of objects in the reply, or None if there is none."""
+    text = reply.split("</think>")[-1]
+    start = text.find("[")
+    while start != -1:
+        try:
+            value, _ = json.JSONDecoder().raw_decode(text, start)
+        except ValueError:
+            pass
+        else:
+            if isinstance(value, list) and all(isinstance(i, dict) for i in value):
+                return value[:20]
+        start = text.find("[", start + 1)
+    return None
 
 def check(pdf, extraction, items):
     """Return one status per item; malformed model output never stops the batch."""
@@ -58,6 +68,8 @@ def run(ask=ask_nebius, pdf=SAMPLES / "case.pdf"):
     document = "\n\n".join(f"[PAGE {n}]\n{p['text'] or '(no text)'}"
                            for n, p in enumerate(extraction["pages"], 1))
     items = parse(ask("List up to 6 facts that matter in a delivery dispute.\n\n" + document))
+    if not items:
+        raise SystemExit("The model returned no readable citations. Run again or try another NEBIUS_MODEL.")
     rows = [{"claim": str(i.get("claim", "")), "page_number": i.get("page_number"),
              "quote": i.get("quote"), "status": s, "attempt": 1}
             for i, s in zip(items, check(pdf, extraction, items))]
@@ -65,7 +77,10 @@ def run(ask=ask_nebius, pdf=SAMPLES / "case.pdf"):
         retry = parse(ask(
             f"This citation was rejected ({row['status']}). Claim: {json.dumps(row['claim'])}. "
             f"Quote: {json.dumps(row['quote'])}. Return one corrected object in a list, "
-            f"or [] if the document does not support the claim.\n\n{document}"))[:1]
+            f"or [] if the document does not support the claim.\n\n{document}"))
+        if retry is None:
+            row.update(status="invalid_candidate", attempt=2)
+            continue
         if not retry:
             row.update(status="no_evidence", attempt=2)
             continue
