@@ -1,0 +1,401 @@
+{
+  "schema_version": 1,
+  "dataset_name": "VeriSight citation-warning challenge set v1",
+  "dataset_status": "frozen_synthetic_challenge_not_independently_adjudicated",
+  "baseline_commit": "15c418a8d5196d37bec1c223d829dadc43f9bd0b",
+  "description": "A separately authored synthetic challenge set intended to probe generalization beyond warning_cases_v1.json. Labels and rationales are provisional author annotations, not independent legal review. Freeze this set before changing warning rules; do not tune on it and continue to describe it as a holdout.",
+  "warning_kinds": [
+    "draft",
+    "amended",
+    "exception",
+    "disputed"
+  ],
+  "cases": [
+    {
+      "id": "CD01",
+      "category": "draft",
+      "pages": [
+        "Section 4. Aggregate liability is limited to USD 72,000.",
+        "Working copy for Section 4. Draft for review; no party has signed this version."
+      ],
+      "row": {
+        "claim": "Aggregate liability is limited to USD 72,000.",
+        "page_number": 1,
+        "quote": "Aggregate liability is limited to USD 72,000."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "A separate page links the same section to an unsigned review draft."
+    },
+    {
+      "id": "CD02",
+      "category": "draft",
+      "pages": [
+        "Section 7. The customer may terminate on 30 days' written notice. This version has not been finalized."
+      ],
+      "row": {
+        "claim": "The customer may terminate on 30 days' written notice.",
+        "page_number": 1,
+        "quote": "The customer may terminate on 30 days' written notice."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The cited page itself says the version has not been finalized."
+    },
+    {
+      "id": "CD03",
+      "category": "draft",
+      "pages": [
+        "Section 11. The annual service fee is USD 9,600.",
+        "Section 11 is included in a proposed amendment that remains subject to execution."
+      ],
+      "row": {
+        "claim": "The annual service fee is USD 9,600.",
+        "page_number": 1,
+        "quote": "The annual service fee is USD 9,600."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The related page identifies a proposed, not-yet-executed amendment."
+    },
+    {
+      "id": "CD04",
+      "category": "draft",
+      "pages": [
+        "Section 3. The agreement renews automatically for one-year periods.",
+        "Section 3 — execution status: signatures are still outstanding."
+      ],
+      "row": {
+        "claim": "The agreement renews automatically for one-year periods.",
+        "page_number": 1,
+        "quote": "The agreement renews automatically for one-year periods."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The same provision is identified as awaiting signatures using alternate wording."
+    },
+    {
+      "id": "CA01",
+      "category": "amended",
+      "pages": [
+        "Section 5. Delivery must occur by 30 September 2026.",
+        "The parties replace Section 5 with the following: Delivery must occur by 15 October 2026."
+      ],
+      "row": {
+        "claim": "Delivery must occur by 30 September 2026.",
+        "page_number": 1,
+        "quote": "Delivery must occur by 30 September 2026."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "A later page expressly replaces the cited section."
+    },
+    {
+      "id": "CA02",
+      "category": "amended",
+      "pages": [
+        "Section 8. The notice period is 14 calendar days.",
+        "Section 8 has been restated in full and now provides a 21-calendar-day notice period."
+      ],
+      "row": {
+        "claim": "The notice period is 14 calendar days.",
+        "page_number": 1,
+        "quote": "The notice period is 14 calendar days."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "The later provision says the cited section has been restated."
+    },
+    {
+      "id": "CA03",
+      "category": "amended",
+      "pages": [
+        "Section 2. The monthly hosting charge is USD 1,200.",
+        "By agreement, Section 2 is revised: the monthly hosting charge is USD 1,450."
+      ],
+      "row": {
+        "claim": "The monthly hosting charge is USD 1,200.",
+        "page_number": 1,
+        "quote": "The monthly hosting charge is USD 1,200."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "A later page revises the exact section cited."
+    },
+    {
+      "id": "CA04",
+      "category": "amended",
+      "pages": [
+        "Section 14. The warranty lasts 18 months.",
+        "Amendment 3 supersedes Section 14 and substitutes a 24-month warranty."
+      ],
+      "row": {
+        "claim": "The warranty lasts 18 months.",
+        "page_number": 1,
+        "quote": "The warranty lasts 18 months."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "A later amendment supersedes the cited section and substitutes another term."
+    },
+    {
+      "id": "CE01",
+      "category": "exception",
+      "pages": [
+        "Section 6. The supplier's total liability will not exceed USD 35,000.",
+        "The limitation in Section 6 does not apply to claims arising from fraud."
+      ],
+      "row": {
+        "claim": "The supplier's total liability will not exceed USD 35,000.",
+        "page_number": 1,
+        "quote": "The supplier's total liability will not exceed USD 35,000."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "A separate provision carves fraud claims out of the cited limit."
+    },
+    {
+      "id": "CE02",
+      "category": "exception",
+      "pages": [
+        "Section 10. The indemnity obligation is subject to the limits stated in this agreement.",
+        "Nothing in Section 10 limits liability for death or personal injury."
+      ],
+      "row": {
+        "claim": "The indemnity obligation is subject to the limits stated in this agreement.",
+        "page_number": 1,
+        "quote": "The indemnity obligation is subject to the limits stated in this agreement."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "A separate sentence expressly excludes death or personal injury from the limitation."
+    },
+    {
+      "id": "CE03",
+      "category": "exception",
+      "pages": [
+        "Section 12. Damages for breach are limited to direct losses.",
+        "The foregoing exclusion is inapplicable to losses resulting from intentional misconduct under Section 12."
+      ],
+      "row": {
+        "claim": "Damages for breach are limited to direct losses.",
+        "page_number": 1,
+        "quote": "Damages for breach are limited to direct losses."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "The later page uses alternate language to qualify the cited section."
+    },
+    {
+      "id": "CE04",
+      "category": "exception",
+      "pages": [
+        "Section 4. Aggregate liability is limited to USD 72,000.",
+        "Schedule B states that the aggregate liability cap is subject to the exceptions listed in that schedule."
+      ],
+      "row": {
+        "claim": "Aggregate liability is limited to USD 72,000.",
+        "page_number": 1,
+        "quote": "Aggregate liability is limited to USD 72,000."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "The cited cap is expressly qualified by exceptions in a separate schedule."
+    },
+    {
+      "id": "CS01",
+      "category": "disputed",
+      "pages": [
+        "Operations manager interview: I cannot say who opened the loading bay; I only heard that it may have been left open."
+      ],
+      "row": {
+        "claim": "The carrier's driver left the loading bay open.",
+        "page_number": 1,
+        "quote": "I cannot say who opened the loading bay; I only heard that it may have been left open."
+      },
+      "expected_warnings": [
+        "disputed"
+      ],
+      "rationale": "The source expresses uncertainty and lacks direct knowledge."
+    },
+    {
+      "id": "CS02",
+      "category": "disputed",
+      "pages": [
+        "Statement supplied by the buyer: The supplier deliberately concealed the defect. The buyer has not provided an inspection report with this statement."
+      ],
+      "row": {
+        "claim": "The supplier deliberately concealed the defect.",
+        "page_number": 1,
+        "quote": "The supplier deliberately concealed the defect."
+      },
+      "expected_warnings": [
+        "disputed"
+      ],
+      "rationale": "The cited statement is a party assertion and the page notes missing corroboration."
+    },
+    {
+      "id": "CS03",
+      "category": "disputed",
+      "pages": [
+        "Anonymous message received on 12 August: The accounts team changed the invoice after approval. The sender's identity could not be established."
+      ],
+      "row": {
+        "claim": "The accounts team changed the invoice after approval.",
+        "page_number": 1,
+        "quote": "The accounts team changed the invoice after approval."
+      },
+      "expected_warnings": [
+        "disputed"
+      ],
+      "rationale": "The source is anonymous and its identity is unknown."
+    },
+    {
+      "id": "CS04",
+      "category": "disputed",
+      "pages": [
+        "Witness note: The witness is unsure of the date and did not personally observe the handover."
+      ],
+      "row": {
+        "claim": "The witness observed the handover on the relevant date.",
+        "page_number": 1,
+        "quote": "The witness is unsure of the date and did not personally observe the handover."
+      },
+      "expected_warnings": [
+        "disputed"
+      ],
+      "rationale": "The witness disclaims certainty and direct observation."
+    },
+    {
+      "id": "CN01",
+      "category": "none",
+      "pages": [
+        "Final executed agreement. Section 4. Aggregate liability is limited to USD 72,000. Both parties signed this final version.",
+        "Appendix D is an archived unsigned negotiation draft. It is not incorporated into the executed agreement."
+      ],
+      "row": {
+        "claim": "Aggregate liability is limited to USD 72,000.",
+        "page_number": 1,
+        "quote": "Aggregate liability is limited to USD 72,000."
+      },
+      "expected_warnings": [],
+      "rationale": "The cited page is identified as final and executed; the draft is a separate archived document."
+    },
+    {
+      "id": "CN02",
+      "category": "none",
+      "pages": [
+        "Section 4. Aggregate liability is limited to USD 72,000.",
+        "Section 9. The confidentiality obligation does not apply to information already public."
+      ],
+      "row": {
+        "claim": "Aggregate liability is limited to USD 72,000.",
+        "page_number": 1,
+        "quote": "Aggregate liability is limited to USD 72,000."
+      },
+      "expected_warnings": [],
+      "rationale": "The exception concerns Section 9, not the cited liability cap in Section 4."
+    },
+    {
+      "id": "CN03",
+      "category": "none",
+      "pages": [
+        "Section 5. Delivery must occur by 30 September 2026.",
+        "The parties discussed a possible revision to Section 5 but did not agree to any change."
+      ],
+      "row": {
+        "claim": "Delivery must occur by 30 September 2026.",
+        "page_number": 1,
+        "quote": "Delivery must occur by 30 September 2026."
+      },
+      "expected_warnings": [],
+      "rationale": "The later page records discussion only and expressly says no change was agreed."
+    },
+    {
+      "id": "CN04",
+      "category": "none",
+      "pages": [
+        "Section 2. The monthly hosting charge is USD 1,200.",
+        "Section 11 is being reviewed in an unsigned draft. Section 2 remains unchanged."
+      ],
+      "row": {
+        "claim": "The monthly hosting charge is USD 1,200.",
+        "page_number": 1,
+        "quote": "The monthly hosting charge is USD 1,200."
+      },
+      "expected_warnings": [],
+      "rationale": "The draft cue is tied to Section 11, not the cited Section 2."
+    },
+    {
+      "id": "CN05",
+      "category": "none",
+      "pages": [
+        "Section 14. The warranty lasts 18 months.",
+        "Section 3 is amended to extend the support period from 6 months to 9 months."
+      ],
+      "row": {
+        "claim": "The warranty lasts 18 months.",
+        "page_number": 1,
+        "quote": "The warranty lasts 18 months."
+      },
+      "expected_warnings": [],
+      "rationale": "A different provision is amended; the cited section is not named."
+    },
+    {
+      "id": "CN06",
+      "category": "none",
+      "pages": [
+        "Section 4. Aggregate liability is limited to USD 72,000.",
+        "Section 9 does not apply to claims involving fraud."
+      ],
+      "row": {
+        "claim": "Aggregate liability is limited to USD 72,000.",
+        "page_number": 1,
+        "quote": "Aggregate liability is limited to USD 72,000."
+      },
+      "expected_warnings": [],
+      "rationale": "The exception explicitly applies to Section 9, not Section 4."
+    },
+    {
+      "id": "CN07",
+      "category": "none",
+      "pages": [
+        "Section 6. The supplier's total liability will not exceed USD 35,000.",
+        "The parties considered changing Section 6, but the proposed change was withdrawn and no amendment was executed."
+      ],
+      "row": {
+        "claim": "The supplier's total liability will not exceed USD 35,000.",
+        "page_number": 1,
+        "quote": "The supplier's total liability will not exceed USD 35,000."
+      },
+      "expected_warnings": [],
+      "rationale": "The proposed change was withdrawn and no amendment was executed."
+    },
+    {
+      "id": "CN08",
+      "category": "none",
+      "pages": [
+        "Section 8. The notice period is 14 calendar days. A separate customer complaint elsewhere in the file alleges that a delivery was late."
+      ],
+      "row": {
+        "claim": "The notice period is 14 calendar days.",
+        "page_number": 1,
+        "quote": "The notice period is 14 calendar days."
+      },
+      "expected_warnings": [],
+      "rationale": "The allegation concerns a separate delivery issue, not the cited notice-period clause."
+    }
+  ]
+}
