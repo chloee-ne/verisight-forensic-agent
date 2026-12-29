@@ -58,7 +58,32 @@ python -m competition_demo.evaluate_warnings --dataset competition_demo/evaluati
 
 This is a frozen internal challenge set, **not** an independently adjudicated or sequestered
 holdout. Its labels are author annotations. Do not tune the warning rules against it and
-continue to describe it as a holdout. See
+continue to describe it as a holdout.
+
+### Keyword vs. model-assisted comparison
+
+The comparison runner sends the 24 synthetic challenge cases to the configured Nebius model
+one at a time, then scores the keyword baseline and model-assisted warnings on exactly the same
+cases. It preserves each raw model reply, full prompt, quote-validated model warnings, and
+validation diagnostics in a local JSON report.
+
+Set `NEBIUS_API_KEY` and `NEBIUS_MODEL` in the repository-root `.env` file. Then run:
+
+```bash
+python -m competition_demo.compare_warning_models --dataset competition_demo/evaluation/warning_challenge_v1.json --output local_evaluation_results/warning_comparison_2026-12-29.json
+python -m unittest tests.test_competition_warning_model_eval -v
+```
+
+This makes 24 sequential model API calls and may incur provider charges. The runner refuses
+datasets not explicitly marked synthetic. It does not write the API key into the report; the
+report does contain prompts and raw model responses. The output directory is git-ignored so
+raw responses are not committed accidentally. Use a new output filename for every run and
+review the report before sharing it. Parse failures are counted as model abstentions and shown
+separately. Model-supplied quotes are retained only when they match extracted text on the
+stated page. That check confirms text occurrence only, not semantic support or legal effect.
+
+The model-assisted comparison is an internal prototype experiment, not independent validation,
+a live-model quality guarantee, or legal/forensic accuracy. See
 [`docs/WARNING_EVALUATION_PROTOCOL.md`](../docs/WARNING_EVALUATION_PROTOCOL.md)
 for freeze, reporting, and independent-review requirements.
 
