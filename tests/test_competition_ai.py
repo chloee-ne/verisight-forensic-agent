@@ -2,6 +2,7 @@ import json
 import unittest
 
 from competition_demo.ai_run import parse, run
+from competition_demo.run_demo import SAMPLES
 
 
 def fake(*replies):
@@ -18,6 +19,20 @@ class CompetitionAiTest(unittest.TestCase):
         quote = "the shipment arrived on 19 May 2026."
         _, rows = run(fake(json.dumps([item(1, quote)]), json.dumps([item(2, quote)]), "[]"))
         self.assertEqual((rows[0]["status"], rows[0]["attempt"]), ("exact_match", 2))
+
+    def test_warning_pass_accepts_kind_and_verbatim_evidence(self):
+        warning = {
+            "kind": "draft",
+            "page_number": 4,
+            "quote": "Draft Amendment No. 2. Unsigned and not in force.",
+        }
+        candidate = item(4, "The limit in Section 4 is raised to USD 84,000.")
+        _, rows = run(
+            fake(json.dumps([candidate]), json.dumps([warning])),
+            pdf=SAMPLES / "hard_case.pdf",
+        )
+        self.assertEqual(rows[0]["status"], "exact_match")
+        self.assertEqual(rows[0]["warnings"], [warning])
 
     def test_model_can_abstain(self):
         _, rows = run(fake(json.dumps([item(9, "made up")]), "[]"))
