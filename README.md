@@ -10,6 +10,27 @@ Built with Meta Muse Spark and SAM 3.1 through the Meta Model API, the system an
 
 VeriSight is designed to support human-led investigations, not replace professional judgment.
 
+## The problem
+
+Dispute investigations mean reading many documents and tracing every claim back to a source. An AI summary that guesses, or cites something that is not there, is a liability.
+
+VeriSight is an investigation agent that records findings with document and page references, checks its own draft, and stops to ask a person when evidence is missing.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Case documents] --> B[Plan and checklist]
+    B --> C[Analyze documents]
+    C --> D[Record facts with page references]
+    D --> E{Verification}
+    E -->|gaps found| C
+    E -->|evidence missing| F[Ask a human]
+    E -->|checks pass| G[Memo for human review]
+```
+
+The demo case, *Northbridge v. Caldera*, is a fictional dispute over a failed ERP go-live.
+
 ## Key Features
 
 - **Multimodal document analysis:** Examine documentary evidence and extract relevant quotations.
