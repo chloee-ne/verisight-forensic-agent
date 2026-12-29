@@ -22,11 +22,9 @@ def _ratio(numerator: int, denominator: int) -> float | None:
 def _scores(tp: int, fp: int, fn: int) -> dict:
     precision = _ratio(tp, tp + fp)
     recall = _ratio(tp, tp + fn)
-    f1 = (
-        round(2 * precision * recall / (precision + recall), 4)
-        if precision is not None and recall is not None and precision + recall
-        else None
-    )
+    f1_denominator = 2 * tp + fp + fn
+    # A supported class with no predictions has F1=0, not None.
+    f1 = round(2 * tp / f1_denominator, 4) if f1_denominator else None
     return {
         "tp": tp,
         "fp": fp,
@@ -155,21 +153,25 @@ def main() -> None:
         f"F1={result['micro']['f1']}"
     )
     print(f"Macro F1: {result['macro_f1']}")
-    print("\\nPer warning type:")
+    print()
+    print("Per warning type:")
     for kind, score in result["by_kind"].items():
         print(
             f"  {kind:10} P={score['precision']}  R={score['recall']}  "
             f"F1={score['f1']}  TP={score['tp']} FP={score['fp']} FN={score['fn']}"
         )
     if result["false_positives"]:
-        print("\\nFalse positives:")
+        print()
+        print("False positives:")
         for item in result["false_positives"]:
             print(f"  {item['id']}: {', '.join(item['unexpected'])}")
     if result["missed_warnings"]:
-        print("\\nMissed warnings:")
+        print()
+        print("Missed warnings:")
         for item in result["missed_warnings"]:
             print(f"  {item['id']}: {', '.join(item['missed'])}")
-    print("\\n" + result["interpretation"])
+    print()
+    print(result["interpretation"])
 
 
 if __name__ == "__main__":
