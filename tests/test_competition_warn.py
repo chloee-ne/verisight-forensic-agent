@@ -18,7 +18,7 @@ class CompetitionWarnTest(unittest.TestCase):
         kinds = {r["candidate_id"]: [w["kind"] for w in r.get("warnings", [])] for r in rows}
         self.assertEqual(kinds["h4"], ["draft", "exception"])
         self.assertEqual(kinds["h1"], [])
-        self.assertEqual(kinds["h8"], ["exception"])
+        self.assertEqual(kinds["h8"], ["draft", "exception"])
 
     def test_model_warning_needs_real_evidence(self):
         real = {"kind": "draft", "page_number": 2, "quote": "Unsigned."}
