@@ -1,0 +1,8 @@
+[
+  {"candidate_id": "c1", "claim": "Liability is capped at USD 48,000.", "page_number": 1, "quote": "Total liability shall not exceed USD 48,000.", "expected": "exact_match"},
+  {"candidate_id": "c2", "claim": "Delivery was due by 3 May.", "page_number": 1, "quote": "Delivery  is due no later than 3 May 2026.", "expected": "normalized_match"},
+  {"candidate_id": "c3", "claim": "Pebblebrook admitted fault.", "page_number": 2, "quote": "Pebblebrook accepts full responsibility.", "expected": "not_found"},
+  {"candidate_id": "c4", "claim": "The shipment arrived on 19 May.", "page_number": 1, "quote": "the shipment arrived on 19 May 2026.", "expected": "not_found"},
+  {"candidate_id": "c5", "claim": "A signed receipt exists.", "page_number": 3, "quote": "Received in good order.", "expected": "page_not_readable"},
+  {"candidate_id": "c6", "claim": "An appendix waives the cap.", "page_number": 9, "quote": "The cap does not apply.", "expected": "page_out_of_range"}
+]

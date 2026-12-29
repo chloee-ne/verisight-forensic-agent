@@ -17,3 +17,4 @@ workspace/control.json
 /build/
 /dist/
 *.egg-info/
+verisight_demo_report.html

@@ -3,3 +3,4 @@
 helper text eol=lf
 *.py text eol=lf
 *.gitignore text eol=lf
+*.pdf binary
