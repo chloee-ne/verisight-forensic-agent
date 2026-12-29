@@ -1,10 +1,11 @@
 """Ask a Nebius Token Factory model for citations, check them, allow one retry.
 
 Sends the text of the synthetic sample PDF to the model. Set NEBIUS_API_KEY and
-NEBIUS_MODEL in the environment or in .env, then: python -m competition_demo.ai_run
+NEBIUS_MODEL in the environment or in .env, then: python -m competition_demo.ai_run [--hard]
 """
 import json
 import os
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -83,7 +84,8 @@ def main():
     load_env()
     if not (os.environ.get("NEBIUS_API_KEY") and os.environ.get("NEBIUS_MODEL")):
         raise SystemExit("Set NEBIUS_API_KEY and NEBIUS_MODEL first (for example in .env).")
-    sha, rows = run()
+    name = "hard_case.pdf" if "--hard" in sys.argv else "case.pdf"
+    sha, rows = run(pdf=SAMPLES / name)
     shown = [{**r, "status": f"{r['status']} (retry)" if r["attempt"] == 2 else r["status"]} for r in rows]
     # report() colours by exact status, so retried matches keep their plain name.
     for view, row in zip(shown, rows):

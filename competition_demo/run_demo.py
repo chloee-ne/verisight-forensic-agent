@@ -1,10 +1,11 @@
 """Check proposed citations against the sample PDF and write an HTML report.
 
 The candidates are hand-written stand-ins for model output; no AI is called.
-Run: python -m competition_demo.run_demo
+Run: python -m competition_demo.run_demo [--hard]
 """
 import html
 import json
+import sys
 from pathlib import Path
 
 from local_verify import verify_pdf_quotes
@@ -39,7 +40,8 @@ td,th{{border:1px solid #999;padding:.5rem}}.ok{{background:#dff5e1}}.no{{backgr
 <table><tr><th>Proposed claim</th><th>Page</th><th>Quote</th><th>Result</th></tr>{body}</table>"""
 
 def main():
-    sha, rows = run()
+    hard = "--hard" in sys.argv
+    sha, rows = run(SAMPLES / "hard_case.pdf", SAMPLES / "hard_candidates.json") if hard else run()
     Path("verisight_demo_report.html").write_text(report(sha, rows), encoding="utf-8")
     for r in rows:
         print(f'{r["candidate_id"]}  {r["status"]:18} {r["claim"]}')
