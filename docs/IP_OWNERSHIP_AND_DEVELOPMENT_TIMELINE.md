@@ -15,13 +15,13 @@
 
 VeriSight AI was conceived as an AI-assisted forensic and legal-audit workflow for organizing documentary evidence, examining visual signature features, quantifying contractual financial exposure, and producing traceable investigation reports.
 
-The project maintainer reports that:
-- The original product idea and problem framing originated with the maintainer.
-- No other human individual or organization contributed code, writing, design, data, or other project content.
-- ChatGPT was used as an AI-assisted development tool for code, documentation, and project materials.
-- No third-party code, images, documents, sample data, or designs were knowingly incorporated as project-authored material, other than software libraries and dependencies.
+The project maintainer reports that the original VeriSight product idea and its project-specific problem framing originated with them, and that ChatGPT was used as an AI-assisted development tool for code, documentation, and project materials.
 
-These are maintainer statements, not independently proven facts. Git metadata can help trace commits, but it cannot establish the complete authorship or rights history of every file. The project still requires a per-file asset and dependency audit.
+**Important source finding:** The preserved baseline is not wholly maintainer-authored. It includes substantial starter code, documentation, tests, and fictional case materials from Meta's public `meta-models/legal-agent-workshop` repository. The baseline's own `HANDBOOK.md` instructs participants to clone that workshop repository, and its README describes building on the pre-built `agent_kit` architecture.
+
+A Git-tree comparison found **218 exact same-path, same-blob matches** between the VeriSight root commit and upstream workshop commit `12d929d415f1ad7d31b2a7bf02c20d622efec1bb` (28 October 2026, 22:43:11 UTC). Those path matches represent **139 unique matching blob contents**, because the VeriSight tree contains repeated workshop snapshots and mirrored copies. The matches include core `agent_kit`, agent, script, verification and test files, as well as the Northbridge v. Caldera case files and page images.
+
+The maintainer's statement about originating the VeriSight idea should therefore be kept separate from authorship of the upstream workshop foundation and materials. The maintainer reports no additional project-specific human collaborators beyond that upstream workshop material; this has not been independently verified.
 
 ### AI-assisted development record
 
@@ -123,25 +123,41 @@ Do not represent post-deadline changes as work completed during the Hackathon un
 
 ## 5. Repository licence and third-party components
 
-The repository's [`LICENSE_STATUS.md`](../LICENSE_STATUS.md) states that no open-source licence is currently granted and that the project should be treated as **All Rights Reserved** unless the relevant rights holders document otherwise.
+The repository is a mixed-component project. The maintainer's no-general-licence position applies only to original VeriSight-specific material for which the maintainer actually holds the relevant rights. It does **not** claim ownership of Meta's workshop starter code, workshop case materials, Python dependencies, or other third-party content. The root [`LICENSE_STATUS.md`](../LICENSE_STATUS.md) is being clarified on that basis in this draft.
 
-Public GitHub visibility is not itself a grant of an open-source or commercial reuse licence. This register does not add, choose, or imply a licence.
+### Meta Legal Agent Workshop source and licence chronology
 
-The project uses third-party Python packages. Examples in the development manifests include `pypdf`, `openai`, `httpx`, `cryptography`, and `boto3`. Their licences and terms apply to those dependencies; they are not evidence that the project maintainer owns those libraries.
+- **Upstream repository:** [`meta-models/legal-agent-workshop`](https://github.com/meta-models/legal-agent-workshop).
+- **Pre-licence upstream snapshot compared:** commit `12d929d415f1ad7d31b2a7bf02c20d622efec1bb`, recorded 28 October 2026 at 22:43:11 UTC.
+- **VeriSight preserved root commit:** `314ca05bb2679c5d9ec4ced4a7b07ca45cb96b8e`, recorded 4 November 2026 at 03:05:37 UTC.
+- **MIT licence addition upstream:** commit `389e6b1e548e4d282278fb6d33e26965c5ab5e3c`, “Add MIT license”, recorded 4 November 2026 at 16:05:50 UTC. The earlier upstream snapshot used for the exact comparison contains no `LICENSE` file.
+- The current upstream repository has a root MIT licence naming Meta Platforms, Inc. and affiliates.
 
-Before any external release, prepare separate dependency inventories for:
+The MIT-licence commit post-dates the timestamp of the preserved VeriSight root commit by approximately 13 hours. This chronology **does not establish** when the workshop files were obtained, what exact repository snapshot the Hackathon portal captured, when the portal received the submission, or the legal effect and scope of the later upstream licence for earlier copies and downstream distribution. The portal timestamp and accepted materials remain separate evidence items. Do not assume the current upstream licence automatically resolves every historical or Hackathon-waiver question; qualified counsel should review the source history, relevant permissions and exact event records before redistribution or commercial licensing.
+
+Preserve the upstream copyright and licence notices where applicable. Do not remove attribution or describe the workshop foundation as original VeriSight code. Do not represent the aggregate repository as uniformly proprietary or uniformly open source until the component-level rights review is complete.
+
+### Other third-party dependencies
+
+The baseline dependency manifests list `openai>=2.0,<3`. The later release-candidate manifests list `openai`, `httpx`, `cryptography`, and `boto3`; `pypdf` is now declared by the standalone Local PDF Verification package, and `setuptools` is its build backend requirement. These declarations are version ranges, not a locked dependency inventory. The workshop image-generation utilities also reference Pillow and Poppler command-line tools (`pdftoppm` and `pdfinfo`) for build-time asset generation/rendering.
+
+Before any external release, prepare separate direct and transitive dependency inventories and licence reports for:
 - the preserved Hackathon baseline; and
 - the exact release candidate being distributed.
 
-The current register does not contain a complete Software Bill of Materials (SBOM), full transitive dependency inventory, or a finished licence-notice audit.
+The current register does not contain a complete Software Bill of Materials (SBOM), a fully resolved transitive dependency inventory, or a finished licence-notice audit.
 
 ---
 
 ## 6. Data, documents, branding, and other assets
 
-The repository includes fictional demonstration-case documents and rendered page images. The case objective states that the Northbridge v. Caldera matter and its documents are fictional. The maintainer reports that no outside documents, sample data, images, or design assets were knowingly incorporated.
+The baseline includes the Northbridge v. Caldera workshop case material. The case objective describes the matter and its documents as fictional; the workshop follow-up README describes seven fictional follow-up documents. This fictional status does not make the files maintainer-authored.
 
-These statements should be supported by a private provenance register containing, for each asset:
+A baseline Git-tree inventory found 272 PDF/PNG/JPG file paths representing 80 unique content blobs: 27 PDF, 52 PNG, and one JPEG. All 80 unique asset blobs matched content in the pre-licence upstream workshop snapshot. Multiple core documents and rendered pages appear at mirrored paths in the VeriSight tree. These are repository metadata and hash-comparison findings; they are not a legal determination or a visual authenticity review.
+
+The upstream workshop also contains the page-rendering and signature-asset utility scripts. The baseline scripts identify Poppler and Pillow as build-time tools, and the README describes the case as a workshop simulation. Any later modification or independently created asset should be separately recorded rather than grouped with the upstream files.
+
+A private provenance register should record, for each retained or newly created asset:
 - path and SHA-256;
 - creator or source;
 - creation method and date;
@@ -160,13 +176,14 @@ Do not place real client, privileged, confidential, personal, or restricted evid
 | Item | Current recorded position |
 |---|---|
 | Repository visibility | Public |
-| General open-source licence | None recorded |
-| Rights status | All Rights Reserved pending a documented rights-holder decision |
+| Maintainer-authored VeriSight material | No general open-source licence granted by the maintainer; rights and scope still require review |
+| Meta workshop foundation and case assets | Identified in the baseline by exact path/blob comparison; current upstream repo has MIT, with historical timing/scope questions open |
+| Aggregate repository rights status | Mixed components; not accurately described by one blanket proprietary or open-source label yet |
 | Hackathon baseline | Preserved by annotated tag `hackathon-submission-5094` |
 | Local PDF Verification 0.1.0 | Later development proposal in Draft PR #53 |
 | Full dependency/SBOM audit | Open |
 | Per-file asset provenance audit | Open |
-| Legal review of event waiver | Open |
+| Legal review of upstream licence chronology and event waiver | Open |
 | Commercial distribution approval | Not established by this register |
 
 Until these gates are closed:
@@ -196,10 +213,11 @@ These are interim risk controls, not a determination that commercial distributio
 - [ ] Avoid claiming that AI output is necessarily unique, exclusive, or copyright-protected.
 
 ### Dependencies and assets
+- [ ] Resolve the licensing and notice requirements for the Meta Legal Agent Workshop starter material, including the pre-licence snapshot and later MIT-licence commit.
 - [ ] Generate an SBOM and direct/transitive dependency licence report for the baseline and current release separately.
 - [ ] Keep required third-party notices and comply with dependency licences.
 - [ ] Complete a per-file provenance register for PDFs, images, fonts, icons, logos, screenshots, audio, video, and other assets.
-- [ ] Verify the origin and synthetic status of all demonstration-case files.
+- [ ] Verify the origin, upstream match, modification history, and synthetic status of the demonstration-case files.
 - [ ] Review applicable Meta model, API, credit, and output terms for the event build and later releases.
 - [ ] Review VeriSight name and branding availability.
 
@@ -216,7 +234,7 @@ These are interim risk controls, not a determination that commercial distributio
 
 Until the open checks are complete, a cautious description is:
 
-> VeriSight AI is an AI-assisted forensic and legal-audit project conceived by its maintainer and developed using AI-assisted engineering workflows. An initial version was submitted to the Meta Global AI Developer Hackathon in 2026, and development has continued since the event. The maintainer retains ownership of the Submission as stated in the supplied Hackathon waiver, while the waiver grants the Organizers broad continuing licences over the Submission and separately addresses Materials shared or used in connection with the event. The repository is public for project visibility; no general open-source licence has been granted.
+> VeriSight AI is an AI-assisted forensic and legal-audit project conceived by its maintainer and developed with AI-assisted engineering workflows on top of starter code and fictional case materials from Meta's Legal Agent Workshop, with project-specific additions and later development. An initial version was submitted to the Meta Global AI Developer Hackathon in 2026. The maintainer's ownership of original contributions should be distinguished from rights in upstream workshop content and other third-party components. The supplied Hackathon waiver separately grants broad continuing rights over the Submission and addresses event-related Materials; its scope requires legal review. The repository is public for project visibility and does not grant a single blanket licence to every component.
 
 Avoid unsupported statements such as:
 - “Meta owns all of VeriSight.”
@@ -237,6 +255,9 @@ Avoid unsupported statements such as:
 3. [Repository rights status](../LICENSE_STATUS.md)
 4. [IP and Agensi launch decision](COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md)
 5. [Local PDF Verification Draft PR #53](https://github.com/chloee-ne/verisight-forensic-agent/pull/53)
+6. [Meta Legal Agent Workshop repository](https://github.com/meta-models/legal-agent-workshop)
+7. [Upstream pre-licence workshop snapshot](https://github.com/meta-models/legal-agent-workshop/commit/12d929d415f1ad7d31b2a7bf02c20d622efec1bb)
+8. [Upstream MIT-licence addition commit](https://github.com/meta-models/legal-agent-workshop/commit/389e6b1e548e4d282278fb6d33e26965c5ab5e3c)
 
 ### Event materials
 - Meta Global AI Developer Hackathon Participant Guide, supplied by the project maintainer.
@@ -250,5 +271,6 @@ Avoid unsupported statements such as:
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 29 December 2026 | Public-safe register prepared from the reviewed draft; removed personal contact details and private record references; retained evidence qualifications and open legal/IP gates. |
+| 1.1 | 29 December 2026 | Added Git-tree comparison against the Meta Legal Agent Workshop's pre-licence snapshot, identified upstream case assets and code, and clarified the MIT-licence chronology and mixed-component rights status. |
 
 **Maintenance rule:** Update this document only when new evidence is available. Keep private receipts, AI conversation exports, personal identifiers, and detailed asset-origin records in a controlled private archive. Do not use this public document as a substitute for the complete internal evidence file.
