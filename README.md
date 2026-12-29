@@ -43,16 +43,29 @@ The demo case, *Northbridge v. Caldera*, is a fictional dispute over a failed ER
 
 ## Architecture
 
+The active Python application has one runtime root: `agent/`. Run the agent CLI and
+its unit tests from that directory. Root-level files and folders are repository
+assets, integration checks, documentation, or compatibility entry points—not a
+second copy of the application runtime.
+
 | Component | Responsibility |
 |---|---|
-| `legal_agent/` | Agent loop and investigation workflow |
-| `agent_kit/` | Case records, evidence tools, and document analysis |
-| `verification/` | Claim, checklist, and memo verification |
-| `tests/` | Automated tests |
-| `scripts/` | Setup, review, and verification utilities |
-| `ui/` | User interface components |
-| `integrations/agensi/` | Experimental marketplace Skill adaptation |
-| `run_forensics_and_export.py` | HTML report generation |
+| `agent/legal_agent/` | Active agent loop and investigation workflow |
+| `agent/agent_kit/` | Active case records, evidence tools, document analysis, and model client |
+| `agent/verification/` | Active claim, checklist, memo, and evidence-request verification |
+| `agent/scripts/` and `agent/helper` | Active runtime commands, setup, review, and verification utilities |
+| `agent/tests/` | Single application unit-test suite and fake model |
+| `tests/` | Repository-level integration tests for the Skill package, report wrapper, and static preview |
+| `scripts/build_verisight_skill_zip.py` | Repository-level Agensi Skill ZIP builder |
+| `benchmark/` | Independent validation templates used by the root-level research documentation |
+| `cases/northbridge-v-caldera/` | Single canonical copy of the fictional demonstration case |
+| `ground_truth/` | Evaluation reference data kept outside the agent's model-visible case folder |
+| `ui/` | Preview interface components |
+| `integrations/agensi/` | Separate marketplace-oriented Skill source package |
+| `run_forensics_and_export.py` and `export_forensic_dossier.py` | Root-level compatibility wrappers for report export |
+
+The nested `agent/agent/` checkpoint snapshot is retained unchanged as historical
+reference material; it is not the active runtime and is not used by the CLI or CI.
 
 ## Requirements
 
@@ -265,39 +278,29 @@ See [the benchmark guide](agent/benchmark/README.md) for the existing synthetic 
 
 ## Testing & Validation
 
-The repository includes offline unit tests for both the root package and the agent package. The tests use a fake model and do not require a live Meta API key.
+The active application unit tests live in `agent/tests/`. The repository-root
+`tests/` directory contains only integration checks for the Agensi package
+builder, the legacy-compatible report-export wrapper, and static preview
+accessibility. It is not a second copy of the application test suite.
 
-Run the root suite from the repository root:
+Install the application dependencies from the repository root before running
+the repository-level integration tests:
+
+```bash
+python -m pip install -r agent/requirements.txt
+python -m unittest discover -s tests -v
+```
+
+Run the application unit suite from the `agent/` directory:
 
 ```bash
 VERIFICATION=on python -m unittest discover -s tests -v
 ```
 
-Run the agent suite from the `agent/` directory:
-
-```bash
-VERIFICATION=on python -m unittest discover -s tests -v
-```
-
-A GitHub Actions workflow in `.github/workflows/tests.yml` runs both suites on pushes to `main` and `feature/agensi-verisight-skill`, and on pull requests targeting `main`. The workflow uses Python 3.11.
-
-The PR #7 signer-attribution changes were validated by GitHub Actions on December 26, 2026, at commit `aa0ce97781b373123d850b7aca94db8769120c31` in [workflow run #51920028015](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51920028015). Both offline test suites completed successfully.
-
-| Test suite | Total | Passed | Skipped | Failed |
-|---|---:|---:|---:|---:|
-| Root suite | 81 | 70 | 11 | 0 |
-| Agent suite | 91 | 80 | 11 | 0 |
-
-These are the PR #7 baseline results on its recorded commit. The 11 skipped tests in each suite are marked as covered by verification-enabled tests.
-
-The Agensi package standardization was separately validated on December 26, 2026, at commit `04fb9ccb4d955cabcab6d5f2f7df82bb2853f617` in [workflow run #51928020194](https://github.com/chloee-ne/verisight-forensic-agent/actions/runs/51928020194):
-
-| Test suite | Total | Passed (non-skipped) | Skipped | Failed |
-|---|---:|---:|---:|---:|
-| Root suite | 85 | 74 | 11 | 0 |
-| Agent suite | 91 | 80 | 11 | 0 |
-
-Both GitHub Actions jobs completed successfully. These are offline automated tests using the repository's fake model. They do not validate live model accuracy, legal conclusions, signature authenticity, or suitability for professional forensic use.
+GitHub Actions runs the repository integration tests, the active agent unit
+suite, and the AWS infrastructure-template checks. The Python tests use the
+offline fake model; they do not measure live-model accuracy, establish legal
+conclusions, authenticate signatures, or certify production suitability.
 
 ## Agensi Skill Integration
 

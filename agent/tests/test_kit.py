@@ -1802,5 +1802,60 @@ class KitTest(unittest.TestCase):
         self.assertIn("already proven", result["feedback"])
 
 
+    def test_escalation_item_identifies_one_explicit_checklist_item(self) -> None:
+        from agent_kit.tools.submit_memo import _escalation_item
+
+        checklist = {
+            "readiness": {"status": "open"},
+            "damages": {"status": "open"},
+        }
+        self.assertEqual(
+            "readiness",
+            _escalation_item(checklist, ["Evidence for readiness is insufficient."]),
+        )
+
+    def test_escalation_item_does_not_guess_between_multiple_items(self) -> None:
+        from agent_kit.tools.submit_memo import _escalation_item
+
+        checklist = {
+            "readiness": {"status": "open"},
+            "damages": {"status": "open"},
+        }
+        self.assertIsNone(
+            _escalation_item(
+                checklist,
+                ["readiness and damages both need more evidence."],
+            )
+        )
+
+    def test_escalation_item_does_not_guess_for_generic_error_even_with_one_open_item(self) -> None:
+        from agent_kit.tools.submit_memo import _escalation_item
+
+        checklist = {
+            "readiness": {"status": "proven"},
+            "damages": {"status": "open"},
+        }
+        self.assertIsNone(_escalation_item(checklist, ["Generic refusal."]))
+
+    def test_escalation_item_does_not_guess_for_generic_error_with_multiple_open_items(self) -> None:
+        from agent_kit.tools.submit_memo import _escalation_item
+
+        checklist = {
+            "readiness": {"status": "open"},
+            "damages": {"status": "open"},
+        }
+        self.assertIsNone(_escalation_item(checklist, ["Generic refusal."]))
+
+    # ---- document text and reading --------------------------------------------------
+
+    def test_skipped_memo_check_is_audited_without_counting_as_refusal(self) -> None:
+        case = self.case()
+        record = case.record_memo_check("claims", [], skipped=True)
+
+        self.assertTrue(record["passed"])
+        self.assertEqual("skipped", record["status"])
+        self.assertEqual(0, case.memo_refusals())
+        self.assertEqual("skipped", case.data["memo_checks"][-1]["status"])
+
 if __name__ == "__main__":
     unittest.main()
