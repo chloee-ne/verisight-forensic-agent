@@ -238,7 +238,7 @@ def validate_model_warning_reply(reply, pages):
         page = item.get("page_number")
         evidence = item.get("quote")
         reason = None
-        if kind not in KINDS:
+        if not isinstance(kind, str) or kind not in KINDS:
             reason = "invalid_kind"
         elif type(page) is not int or not 1 <= page <= len(pages):
             reason = "invalid_page"
