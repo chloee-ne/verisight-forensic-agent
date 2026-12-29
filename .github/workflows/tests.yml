@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, feature/agensi-verisight-skill, feature/local-pdf-verification-core]
+    branches: [main, feature/agensi-verisight-skill, feature/local-pdf-verification-core, feature/competition-edition-2027]
   pull_request:
     branches: [main]
 
