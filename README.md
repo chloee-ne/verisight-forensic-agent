@@ -326,7 +326,7 @@ The project demonstrates an AI-assisted investigation workflow covering evidence
 
 ## License
 
-No open-source license is currently granted. See [LICENSE_STATUS.md](LICENSE_STATUS.md) before copying, modifying, redistributing, or using this project commercially.
+No blanket open-source licence is granted by the maintainer for original VeriSight-specific material. The repository also contains Meta Legal Agent Workshop starter code and case materials with separate upstream terms. See [LICENSE_STATUS.md](LICENSE_STATUS.md) for provenance and rights qualifications before reuse.
 
 ---
 
