@@ -340,6 +340,7 @@ Avoid unsupported statements such as:
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 29 December 2026 | Public-safe register prepared from the reviewed draft; removed personal contact details and private record references; retained evidence qualifications and open legal/IP gates. |
-| 1.1 | 29 December 2026 | Added Git-tree comparison against the Meta Legal Agent Workshop's pre-licence snapshot, identified upstream case assets and code, and clarified the MIT-licence chronology and mixed-component rights status. |\n| 1.2 | 29 December 2026 | Enumerated all 13 baseline blob IDs not found in the compared upstream tree; identified exact upstream solution matches; audited the feature claims against the committed code/report; and cross-checked the Git baseline timestamp against the stated Hackathon deadline while preserving the portal-receipt gap. |
+| 1.1 | 29 December 2026 | Added Git-tree comparison against the Meta Legal Agent Workshop's pre-licence snapshot, identified upstream case assets and code, and clarified the MIT-licence chronology and mixed-component rights status. |
+| 1.2 | 29 December 2026 | Enumerated all 13 baseline blob IDs not found in the compared upstream tree; identified exact upstream solution matches; audited the feature claims against the committed code/report; and cross-checked the Git baseline timestamp against the stated Hackathon deadline while preserving the portal-receipt gap. |
 
 **Maintenance rule:** Update this document only when new evidence is available. Keep private receipts, AI conversation exports, personal identifiers, and detailed asset-origin records in a controlled private archive. Do not use this public document as a substitute for the complete internal evidence file.
