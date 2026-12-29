@@ -13,6 +13,7 @@ from pathlib import Path
 from .warn import KINDS, keyword_warnings
 
 DATASET = Path(__file__).parent / "evaluation" / "warning_cases_v1.json"
+CHALLENGE_DATASET = Path(__file__).parent / "evaluation" / "warning_challenge_v1.json"
 
 
 def _ratio(numerator: int, denominator: int) -> float | None:
