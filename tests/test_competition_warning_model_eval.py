@@ -67,6 +67,23 @@ class WarningModelComparisonTest(unittest.TestCase):
             1,
         )
 
+    def test_malformed_warning_fields_are_rejected_without_crashing(self):
+        raw = json.dumps([{
+            "kind": [],
+            "page_number": 1,
+            "quote": "Some text",
+        }])
+        result = compare(
+            CHALLENGE_DATASET,
+            ask=lambda prompt: raw,
+            model_name="offline-test-model",
+        )
+        first = result["cases"][0]
+        self.assertEqual(first["model_warnings_after_quote_validation"], [])
+        self.assertEqual(
+            first["model_validation"]["rejected_by_reason"]["invalid_kind"], 1
+        )
+
     def test_refuses_to_send_a_dataset_not_marked_synthetic(self):
         dataset = load_cases(CHALLENGE_DATASET)
         dataset["dataset_status"] = "unreviewed_external_documents"
