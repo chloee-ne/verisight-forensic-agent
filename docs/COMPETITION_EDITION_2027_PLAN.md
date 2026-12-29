@@ -1,6 +1,6 @@
 # VeriSight Competition Edition 2027 — Build Plan
 
-**Status:** Design baseline (v0.1)  
+**Status:** Design baseline with batch-verification update (v0.2)  
 **Prepared:** 29 December 2026  
 **Working branch:** `feature/competition-edition-2027`  
 **Base:** `feature/local-pdf-verification-core` at `d93dc127d05fdeb608713d59114b7c8235d0707d`
@@ -22,7 +22,8 @@ The current package:
 - extracts the PDF's existing native text layer using pypdf;
 - checks exact or normalized quote occurrence on a specified physical page;
 - reports whether quote evaluation was performed, the verification basis, match count, and text-offset spans;
-- supports JSON/CSV output and has a standalone CLI/module entry point.
+- supports JSON/CSV output and has a standalone CLI/module entry point;
+- provides `verify_pdf_quotes()` for batches of 1–100 candidates, validating all candidates against one extracted PDF snapshot and returning a shared source SHA-256. This is currently a Python API; the CLI remains single-quote only.
 
 The current package does **not** provide OCR, visual page coordinates, semantic entailment, signature authenticity, source authenticity, fraud detection, legal conclusions, or a complete chain-of-custody service. A successful quote match means only that the string occurs in the text extracted from the identified snapshot.
 
@@ -35,8 +36,8 @@ The product UI and demo must preserve those boundaries in their labels and outpu
 1. Open the demo with a preloaded, newly authored synthetic case PDF (no Meta workshop case materials).
 2. Show the PDF's SHA-256, file size, page count, parser version, and per-page extraction status.
 3. Ask the AI component to propose a short list of candidate facts/citations in a strict JSON schema. Each candidate must include a claim, physical page number, and exact quotation.
-4. Send each proposed page/quote to `verify_pdf_quote()` against the same source PDF snapshot and its expected SHA-256.
-5. Display the result for every candidate:
+4. Submit the complete candidate list once to `verify_pdf_quotes()` with the source's previously inspected SHA-256. Each candidate must include a unique `candidate_id`, physical page number, and proposed quote. The API validates 1–100 candidates and evaluates them against one extracted PDF snapshot; do not call the single-quote API repeatedly for the same document.
+5. Display the result for every candidate, preserving its `candidate_id` and the common source SHA-256:
    - `exact_match` or `normalized_match`: quotation found in extracted text;
    - `not_found`: evaluated, but the quotation was not found;
    - `page_not_readable` or `source_changed`: evaluation not performed.
@@ -165,4 +166,4 @@ A submission is not ready until all of the following are true:
 - [ ] The target competition's eligibility, platform-use, IP, repository, and license rules are satisfied.
 - [ ] No submission claims OCR, visual coordinates, semantic verification, authenticity, fraud detection, or legal conclusions unless separately implemented and tested.
 
-**Current decision:** Design only. No code implementation, release, repository-wide license change, PR merge, or competition submission is authorized by this document.
+**Current decision (29 December 2026):** The reusable batch PDF quote-verification API is implemented on this branch in commit `61c66fad00f0c3e7575b14449620a52f910e27c4`, with a separate README correction in `2b4501ee4584164f716daf4a2ec4ba640de15ed1`. The root `tests/` suite passed 310 tests with 18 skipped before the documentation-only correction. The separate `agent/` test suite has not been re-run as part of this milestone. Competition-demo orchestration, synthetic case assets, model integration, release, repository-wide license change, PR merge, and competition submission remain subject to their respective design, rights, and eligibility gates.
