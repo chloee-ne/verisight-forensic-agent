@@ -8,6 +8,7 @@ from .pdf import (
     SourceChangedError,
     extract_pdf,
     verify_pdf_quote,
+    verify_pdf_quotes,
 )
 
 __all__ = [
@@ -20,4 +21,5 @@ __all__ = [
     "sha256_file",
     "verify_supplied_page_text_quote",
     "verify_pdf_quote",
+    "verify_pdf_quotes",
 ]

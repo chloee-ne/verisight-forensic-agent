@@ -278,3 +278,160 @@ def verify_pdf_quote(
         "parser": extraction["parser"],
         "source": extraction["source"],
     }
+
+
+def verify_pdf_quotes(
+    *,
+    path: str | Path,
+    candidates: list[dict],
+    expected_sha256: str | None = None,
+) -> dict:
+    """Verify multiple candidate quotes against one hashed PDF snapshot.
+
+    Each candidate must contain exactly:
+      - candidate_id: unique non-empty string, at most 128 characters
+      - page_number: positive physical page number
+      - quote: non-empty string, at most 10,000 characters
+
+    The PDF is extracted once. Every result is evaluated against that same
+    extraction and carries the same source SHA-256.
+    """
+    max_candidates = 100
+    max_quote_chars = 10_000
+    required_keys = {"candidate_id", "page_number", "quote"}
+
+    # Validate the batch before reading the PDF.
+    if not isinstance(candidates, list):
+        raise ValueError("candidates must be a list")
+    if not candidates:
+        raise ValueError("candidates must contain at least one candidate")
+    if len(candidates) > max_candidates:
+        raise ValueError(
+            f"candidate count exceeds the limit of {max_candidates}"
+        )
+
+    if expected_sha256 is not None and (
+        not isinstance(expected_sha256, str)
+        or len(expected_sha256) != 64
+        or any(
+            character not in "0123456789abcdef"
+            for character in expected_sha256
+        )
+    ):
+        raise ValueError("expected_sha256 must be a lowercase SHA-256 hex digest")
+
+    validated: list[dict] = []
+    seen_ids: set[str] = set()
+
+    for index, candidate in enumerate(candidates, start=1):
+        if not isinstance(candidate, dict):
+            raise ValueError(f"candidate {index} must be a dictionary")
+
+        if set(candidate) != required_keys:
+            raise ValueError(
+                f"candidate {index} must contain exactly "
+                "candidate_id, page_number, and quote"
+            )
+
+        candidate_id = candidate["candidate_id"]
+        page_number = candidate["page_number"]
+        quote = candidate["quote"]
+
+        if (
+            not isinstance(candidate_id, str)
+            or not candidate_id.strip()
+            or len(candidate_id) > 128
+        ):
+            raise ValueError(
+                f"candidate {index} candidate_id must be a non-empty "
+                "string of at most 128 characters"
+            )
+
+        if candidate_id in seen_ids:
+            raise ValueError(f"duplicate candidate_id: {candidate_id}")
+        seen_ids.add(candidate_id)
+
+        if (
+            isinstance(page_number, bool)
+            or not isinstance(page_number, int)
+            or page_number < 1
+        ):
+            raise ValueError(
+                f"candidate {candidate_id} page_number must be a positive integer"
+            )
+
+        if (
+            not isinstance(quote, str)
+            or not quote.strip()
+            or len(quote) > max_quote_chars
+        ):
+            raise ValueError(
+                f"candidate {candidate_id} quote must be non-empty "
+                f"and at most {max_quote_chars:,} characters"
+            )
+
+        validated.append(
+            {
+                "candidate_id": candidate_id,
+                "page_number": page_number,
+                "quote": quote,
+            }
+        )
+
+    # Critical property: exactly one extraction for the entire batch.
+    extraction = extract_pdf(path)
+    page_count = extraction["page_count"]
+
+    # Reject out-of-range page references before producing partial results.
+    for candidate in validated:
+        if candidate["page_number"] > page_count:
+            raise ValueError(
+                f"candidate {candidate['candidate_id']} page_number "
+                f"{candidate['page_number']} is outside the PDF page range "
+                f"1..{page_count}"
+            )
+
+    source_sha256 = extraction["source"]["sha256"]
+    expected = (
+        source_sha256 if expected_sha256 is None else expected_sha256
+    )
+
+    results: list[dict] = []
+
+    for candidate in validated:
+        page_number = candidate["page_number"]
+        page = extraction["pages"][page_number - 1]
+
+        page_text = (
+            page["text"]
+            if page["extraction_status"] == "text_extracted"
+            else None
+        )
+
+        verification = _verify_page_quote_with_digest(
+            actual_sha256=source_sha256,
+            expected_sha256=expected,
+            page_number=page_number,
+            page_text=page_text,
+            page_text_origin="pdf_snapshot_extracted_text",
+            quote=candidate["quote"],
+        )
+
+        results.append(
+            {
+                "candidate_id": candidate["candidate_id"],
+                **verification,
+                "page_extraction_status": page["extraction_status"],
+                "page_text_sha256": page["text_sha256"],
+            }
+        )
+
+    return {
+        "schema_version": 1,
+        "verification_basis": "pdf_snapshot_extracted_text",
+        "candidate_count": len(results),
+        "page_count": page_count,
+        "parser": extraction["parser"],
+        "source": extraction["source"],
+        "results": results,
+    }

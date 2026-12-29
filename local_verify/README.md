@@ -54,6 +54,50 @@ the result is `source_changed` rather than a match:
 python -m local_verify verify "sample.pdf" --page 3 --quote "The exact text to locate" --expected-sha256 YOUR_64_CHARACTER_SHA256
 ```
 
+## Verify multiple candidate quotes in one snapshot
+
+Use `verify_pdf_quotes()` when multiple candidate quotations refer to the
+same PDF. The function extracts the PDF once and evaluates all candidates
+against that extraction.
+
+```python
+from local_verify import verify_pdf_quotes
+
+result = verify_pdf_quotes(
+    path="sample.pdf",
+    candidates=[
+        {
+            "candidate_id": "claim-001",
+            "page_number": 1,
+            "quote": "The exact text to locate",
+        },
+        {
+            "candidate_id": "claim-002",
+            "page_number": 2,
+            "quote": "Another proposed quotation",
+        },
+    ],
+)
+A batch must contain between 1 and 100 candidates. Invalid structures,
+duplicate IDs, and invalid expected hashes are rejected before PDF extraction.
+A page number outside the PDF page range raises `ValueError`; the function
+does not return partial results for that batch.
+
+An optional `expected_sha256` binds the batch to a previously recorded source
+hash. If it differs from the current snapshot hash, each candidate returns
+`source_changed` and quote evaluation is not performed.
+
+The result contains source metadata and a `results` array. Each result
+identifies its `candidate_id`, verification status, page extraction status,
+and page-text hash. All candidates are evaluated against the same extracted
+snapshot and share the same source SHA-256.
+
+A valid page with a quotation that is not present returns `not_found`.
+A page without usable native text returns `page_not_readable` with
+`quote_evaluation: not_evaluated`.
+
+This is a Python API. It does not add a batch command to the CLI.
+
 ## Python API and verification provenance
 
 For a PDF-linked check, use `verify_pdf_quote()`. It extracts the requested page from
