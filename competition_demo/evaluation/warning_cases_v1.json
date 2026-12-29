@@ -1,0 +1,503 @@
+{
+  "schema_version": 1,
+  "dataset_name": "VeriSight citation-warning development set",
+  "dataset_status": "synthetic_development_only_not_an_independent_holdout",
+  "description": "Thirty hand-authored synthetic examples for measuring the current warning rules. The expected labels are design annotations, not independent legal review or live-model results. Do not present these results as forensic accuracy.",
+  "warning_kinds": [
+    "draft",
+    "amended",
+    "exception",
+    "disputed"
+  ],
+  "cases": [
+    {
+      "id": "D01",
+      "category": "draft",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "Draft Amendment No. 2. Unsigned and not in force."
+      ],
+      "row": {
+        "claim": "The liability cap is USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The cited clause is in a draft amendment explicitly marked unsigned and not in force."
+    },
+    {
+      "id": "D02",
+      "category": "draft",
+      "pages": [
+        "Section 6. The service term is twelve months. Execution copy: unsigned."
+      ],
+      "row": {
+        "claim": "The service term is twelve months.",
+        "page_number": 1,
+        "quote": "The service term is twelve months."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The cited page labels the execution copy unsigned."
+    },
+    {
+      "id": "D03",
+      "category": "draft",
+      "pages": [
+        "Section 3. Payment is due within 30 days. This clause is not in force until countersigned."
+      ],
+      "row": {
+        "claim": "Payment is due within 30 days.",
+        "page_number": 1,
+        "quote": "Payment is due within 30 days."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The page expressly says the clause is not in force until countersigned."
+    },
+    {
+      "id": "D04",
+      "category": "draft",
+      "pages": [
+        "Section 8. The renewal period is one year. Signature status: unsigned by the buyer."
+      ],
+      "row": {
+        "claim": "The renewal period is one year.",
+        "page_number": 1,
+        "quote": "The renewal period is one year."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The page records an unsigned status."
+    },
+    {
+      "id": "D05",
+      "category": "draft",
+      "pages": [
+        "Section 4. The cap is USD 48,000. Draft for review; signature blocks intentionally blank."
+      ],
+      "row": {
+        "claim": "The cap is USD 48,000.",
+        "page_number": 1,
+        "quote": "The cap is USD 48,000."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The text identifies a review draft with blank signature blocks; the current keyword baseline does not recognize this phrasing."
+    },
+    {
+      "id": "D06",
+      "category": "draft",
+      "pages": [
+        "Section 5. Delivery is due on 13 May. Awaiting signatures from both parties."
+      ],
+      "row": {
+        "claim": "Delivery is due on 13 May.",
+        "page_number": 1,
+        "quote": "Delivery is due on 13 May."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The page says signatures from both parties are still pending."
+    },
+    {
+      "id": "D07",
+      "category": "draft",
+      "pages": [
+        "Section 7. The revised fee is USD 12,000. Proposed amendment, subject to execution."
+      ],
+      "row": {
+        "claim": "The revised fee is USD 12,000.",
+        "page_number": 1,
+        "quote": "The revised fee is USD 12,000."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The provision is only a proposed amendment subject to execution."
+    },
+    {
+      "id": "D08",
+      "category": "draft",
+      "pages": [
+        "Section 2. The term begins on 1 July. This version has not been finalized."
+      ],
+      "row": {
+        "claim": "The term begins on 1 July.",
+        "page_number": 1,
+        "quote": "The term begins on 1 July."
+      },
+      "expected_warnings": [
+        "draft"
+      ],
+      "rationale": "The page explicitly says the version is not finalized."
+    },
+    {
+      "id": "A01",
+      "category": "amended",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "Section 4 is amended to read: total liability shall not exceed USD 84,000."
+      ],
+      "row": {
+        "claim": "The liability cap is USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "A later page expressly amends the cited section."
+    },
+    {
+      "id": "A02",
+      "category": "amended",
+      "pages": [
+        "Section 7. Notice must be sent within 10 days.",
+        "Section 7 is amended as follows: notice must be sent within 15 days."
+      ],
+      "row": {
+        "claim": "Notice must be sent within 10 days.",
+        "page_number": 1,
+        "quote": "Notice must be sent within 10 days."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "A later page expressly amends the cited section."
+    },
+    {
+      "id": "A03",
+      "category": "amended",
+      "pages": [
+        "Section 12. The service fee is USD 5,000.",
+        "Section 12 is amended and restated in full. The service fee is USD 6,500."
+      ],
+      "row": {
+        "claim": "The service fee is USD 5,000.",
+        "page_number": 1,
+        "quote": "The service fee is USD 5,000."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "A later page says the cited section is amended and restated."
+    },
+    {
+      "id": "A04",
+      "category": "amended",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "The parties hereby amend Section 4: total liability shall not exceed USD 84,000."
+      ],
+      "row": {
+        "claim": "The liability cap is USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "The later page amends Section 4 but uses a different sentence structure."
+    },
+    {
+      "id": "A05",
+      "category": "amended",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "Section 4 is replaced by the following text: total liability shall not exceed USD 84,000."
+      ],
+      "row": {
+        "claim": "The liability cap is USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "The later page replaces the cited section without using the baseline's exact amendment pattern."
+    },
+    {
+      "id": "A06",
+      "category": "amended",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "The cap in Section 4 has been revised to USD 84,000."
+      ],
+      "row": {
+        "claim": "The liability cap is USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "The later page revises the cited section using different wording."
+    },
+    {
+      "id": "A07",
+      "category": "amended",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "Amendment No. 2 supersedes the cap stated in Section 4 and sets it at USD 84,000."
+      ],
+      "row": {
+        "claim": "The liability cap is USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "amended"
+      ],
+      "rationale": "The later amendment supersedes the earlier cap."
+    },
+    {
+      "id": "E01",
+      "category": "exception",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "Section 4 does not apply to gross negligence."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "A separate section expressly excludes gross negligence from the cap."
+    },
+    {
+      "id": "E02",
+      "category": "exception",
+      "pages": [
+        "Section 7. The supplier's liability is capped at USD 20,000.",
+        "Section 7 does not apply to fraud claims."
+      ],
+      "row": {
+        "claim": "The supplier's liability is capped at USD 20,000.",
+        "page_number": 1,
+        "quote": "The supplier's liability is capped at USD 20,000."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "A separate provision expressly excludes fraud claims from the cited limit."
+    },
+    {
+      "id": "E03",
+      "category": "exception",
+      "pages": [
+        "Section 12. Damages are limited to direct losses.",
+        "Section 12 does not apply to losses caused by willful misconduct."
+      ],
+      "row": {
+        "claim": "Damages are limited to direct losses.",
+        "page_number": 1,
+        "quote": "Damages are limited to direct losses."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "A separate provision expressly excludes willful misconduct."
+    },
+    {
+      "id": "E04",
+      "category": "exception",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "The limitation in Section 4 shall not apply to gross negligence."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "The limitation is subject to an exception expressed with alternate wording."
+    },
+    {
+      "id": "E05",
+      "category": "exception",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "Claims for fraud are excluded from the liability cap in Section 4."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "Fraud claims are excluded from the cited liability cap."
+    },
+    {
+      "id": "E06",
+      "category": "exception",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "Nothing herein limits liability for death or personal injury."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "The later clause creates a carve-out for death or personal injury."
+    },
+    {
+      "id": "E07",
+      "category": "exception",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "The cap is subject to the exceptions set out in Schedule 2."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [
+        "exception"
+      ],
+      "rationale": "The cited cap is qualified by exceptions in a separate schedule."
+    },
+    {
+      "id": "S01",
+      "category": "disputed",
+      "pages": [
+        "Section 6. The carrier's email states: We believe the damage occurred during unloading at your dock."
+      ],
+      "row": {
+        "claim": "The carrier admitted causing the damage.",
+        "page_number": 1,
+        "quote": "We believe the damage occurred during unloading at your dock."
+      },
+      "expected_warnings": [
+        "disputed"
+      ],
+      "rationale": "The source is a qualified belief, not an admission; attribution and wording matter."
+    },
+    {
+      "id": "S02",
+      "category": "disputed",
+      "pages": [
+        "Buyer complaint: The supplier knowingly shipped defective goods. No supporting inspection is attached."
+      ],
+      "row": {
+        "claim": "The supplier knowingly shipped defective goods.",
+        "page_number": 1,
+        "quote": "The supplier knowingly shipped defective goods."
+      },
+      "expected_warnings": [
+        "disputed"
+      ],
+      "rationale": "The page is an allegation by one party and contains no corroborating inspection."
+    },
+    {
+      "id": "S03",
+      "category": "disputed",
+      "pages": [
+        "Interview note: The witness recalls that the driver may have left the doors open. The account has not been corroborated."
+      ],
+      "row": {
+        "claim": "The driver left the doors open.",
+        "page_number": 1,
+        "quote": "The witness recalls that the driver may have left the doors open."
+      },
+      "expected_warnings": [
+        "disputed"
+      ],
+      "rationale": "The statement is tentative recollection and expressly uncorroborated."
+    },
+    {
+      "id": "S04",
+      "category": "disputed",
+      "pages": [
+        "Anonymous tip received 4 June: The finance manager altered the invoice. The source identity and basis of knowledge are unknown."
+      ],
+      "row": {
+        "claim": "The finance manager altered the invoice.",
+        "page_number": 1,
+        "quote": "The finance manager altered the invoice."
+      },
+      "expected_warnings": [
+        "disputed"
+      ],
+      "rationale": "The allegation comes from an anonymous source with unknown basis of knowledge."
+    },
+    {
+      "id": "N01",
+      "category": "none",
+      "pages": [
+        "Executed agreement. Section 4. Total liability shall not exceed USD 48,000. Both parties signed this final version."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [],
+      "rationale": "The cited page contains no draft, amendment, exception, or one-sided-account marker."
+    },
+    {
+      "id": "N02",
+      "category": "none",
+      "pages": [
+        "Executed agreement. Section 4. Total liability shall not exceed USD 48,000. Appendix A includes an archived copy of an earlier unsigned draft."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [],
+      "rationale": "The cited clause is in the executed agreement; the unsigned draft is explicitly a separate archived appendix, making a page-wide draft warning too broad."
+    },
+    {
+      "id": "N03",
+      "category": "none",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "The parties discussed whether Section 4 is amended, but did not agree to any change."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [],
+      "rationale": "The later page records discussion only and expressly says no amendment was agreed."
+    },
+    {
+      "id": "N04",
+      "category": "none",
+      "pages": [
+        "Section 4. Total liability shall not exceed USD 48,000.",
+        "Section 9 contains a negotiated exception. Section 4 remains unchanged and fully effective."
+      ],
+      "row": {
+        "claim": "Total liability is capped at USD 48,000.",
+        "page_number": 1,
+        "quote": "Total liability shall not exceed USD 48,000."
+      },
+      "expected_warnings": [],
+      "rationale": "The exception belongs to Section 9, not the cited Section 4."
+    }
+  ]
+}
