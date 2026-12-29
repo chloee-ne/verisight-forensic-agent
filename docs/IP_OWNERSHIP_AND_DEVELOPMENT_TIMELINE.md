@@ -318,6 +318,16 @@ Avoid unsupported statements such as:
 7. [Upstream pre-licence workshop snapshot](https://github.com/meta-models/legal-agent-workshop/commit/12d929d415f1ad7d31b2a7bf02c20d622efec1bb)
 8. [Upstream MIT-licence addition commit](https://github.com/meta-models/legal-agent-workshop/commit/389e6b1e548e4d282278fb6d33e26965c5ab5e3c)
 
+### Upstream source-code comparisons
+- [Workshop Session 1 agent-loop solution](https://github.com/meta-models/legal-agent-workshop/blob/12d929d415f1ad7d31b2a7bf02c20d622efec1bb/solutions/01_session1/agent/legal_agent/loop.py)
+- [Workshop Session 2 checklist-verification solution](https://github.com/meta-models/legal-agent-workshop/blob/12d929d415f1ad7d31b2a7bf02c20d622efec1bb/solutions/02_session2/agent/verification/verify_checklist.py)
+- [Workshop Session 2 memo-verification solution](https://github.com/meta-models/legal-agent-workshop/blob/12d929d415f1ad7d31b2a7bf02c20d622efec1bb/solutions/02_session2/agent/verification/verify_memo.py)
+- [Upstream Agent Console](https://github.com/meta-models/legal-agent-workshop/blob/12d929d415f1ad7d31b2a7bf02c20d622efec1bb/ui/ui.py)
+- [VeriSight signature-check implementation](https://github.com/chloee-ne/verisight-forensic-agent/blob/hackathon-submission-5094/agent_kit/tools/check_signatures.py)
+- [VeriSight damages helper](https://github.com/chloee-ne/verisight-forensic-agent/blob/hackathon-submission-5094/agent_kit/tools/quantify_damages.py)
+- [VeriSight exporter script](https://github.com/chloee-ne/verisight-forensic-agent/blob/hackathon-submission-5094/run_forensics_and_export.py)
+- [VeriSight demonstration report](https://github.com/chloee-ne/verisight-forensic-agent/blob/hackathon-submission-5094/VeriSight_Forensic_Report.html)
+
 ### Event materials
 - Meta Global AI Developer Hackathon Participant Guide, supplied by the project maintainer.
 - Hackathon Terms & Conditions / Official Rules and Event Waiver, supplied by the project maintainer. The copy supplied shows the date 25 October 2026; the click-through acceptance record has not been independently authenticated in this register.
