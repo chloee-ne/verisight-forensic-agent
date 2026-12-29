@@ -1,7 +1,7 @@
 # VeriSight AI — IP Ownership & Development Timeline
 
 **Document status:** Public project-history register (non-legal, evidence-qualified)  
-**Version:** 1.1  
+**Version:** 1.2  
 **Prepared:** 29 December 2026  
 **Repository:** https://github.com/chloee-ne/verisight-forensic-agent
 
@@ -23,6 +23,41 @@ A Git-tree comparison found **218 exact same-path, same-blob matches** between t
 
 The maintainer's statement about originating the VeriSight idea should therefore be kept separate from authorship of the upstream workshop foundation and materials. The maintainer reports no additional project-specific human collaborators beyond that upstream workshop material; this has not been independently verified.
 
+
+### File-by-file review of the 13 unmatched baseline blobs
+
+The following are the **13 unique Git blob IDs** present in the preserved baseline but not found anywhere in the compared upstream workshop Git tree. These are Git blob IDs (SHA-1), used here to identify byte-level content in this comparison. They are not independent timestamps, proof of human authorship, or a legal determination. Mirrored paths sharing one blob are listed in the same row and counted once.
+
+| # | Git blob ID | Baseline path(s) | Finding and rights classification |
+|---:|---|---|---|
+| 1 | `0c0d4417e81f7b69ff8c1f92e3018c4e665a58c5` | `.gitignore` | Generic repository ignore configuration. A unique blob, but not a substantive VeriSight product feature. |
+| 2 | `795831c765d54b16d5ec138b3e3e1afc929613f9` | `README.md` | VeriSight-specific project description and feature claims. The prose is a project artifact, but AI-assisted drafting and the accuracy of the claims must be considered; it does not prove that every described capability was operational or independently authored. |
+| 3 | `e586e87c5965db905d875a1d084b9209bbe55b1a` | `VeriSight_Forensic_Report.html` | VeriSight-branded static HTML/CSS demonstration report. It is not an interactive dashboard and contains internally inconsistent / unverified claims described in Section 2 below. |
+| 4 | `7eaeaf709a5e4f3430c3980c758ef9648a49be32` | `agent_kit/tools/__init__.py`; `agent/agent_kit/tools/__init__.py` | Derived integration edit to the workshop tool registry: imports and registers `quantify_damages`. This is a small project-specific modification to upstream plumbing, not a new agent framework. |
+| 5 | `f1f86f567b73b735a4783575ea86e4e39c85287e` | `agent_kit/tools/check_signatures.py`; `agent/agent_kit/tools/check_signatures.py` | Project-specific implementation replacing the workshop's signature-check placeholder with a SAM 3.1 image-segmentation call and a Muse Spark visual-consistency request. This is a distinct AI-assisted prototype contribution; it is not a validated forensic method or expert opinion, and it must not be described as reliably detecting forgery. |
+| 6 | `330bec6cf1e6b6e6ec2ecdcf699cb2665f7b7d36` | `agent_kit/tools/quantify_damages.py`; `agent/agent_kit/tools/quantify_damages.py` | New project-specific helper that subtracts a supplied liability cap from a supplied claim and calculates a ratio, then writes JSON. It does not independently verify amounts against documents, citations, or legal rules. The example dollar amounts are already present in the upstream fictional case objective, so the numbers themselves are not a VeriSight-originated dataset. |
+| 7 | `c2c089ab9861cc7f3ab129fc36eaf50d55a79eb9` | `agent/legal_agent/system_instructions.md`; `legal_agent/system_instructions.md` | Project-specific addition to the agent playbook instructing it to call the damages and signature tools. It is a prompt/configuration derivative of the workshop agent, not a standalone model or agent architecture. |
+| 8 | `1799fe66c9758da9620bba78799d8136dc387d2e` | `agent/workspace/damages_quantification.json` | Generated example output from the damages helper. The input figures and scenario narrative derive from the upstream fictional case; this is an execution artifact, not an independent evidence source or separate software feature. |
+| 9 | `48267d352f1dff9e1d7d55c4329a2aa6184848ab` | `fix_sig_ref.py` | One-off helper to rerun a signature comparison against a selected reference page. It edits the latest run's `case.json` by clearing prior `signature_checks` before rerunning, so it is a development/debug utility rather than a production-safe workflow. |
+| 10 | `be5351d5cd5dc7da855c0a7f319c3d7ae3c26c60` | `run_forensics_and_export.py` | Project-specific integration script that invokes the signature and damages helpers and generates the HTML report. The output is a static report. It relies on runtime inbox/cache/run data; the target certificate referenced in the report is not among the case documents tracked in the preserved baseline. |
+| 11 | `3317c7f715d8da765a23dee2526152258029b301` | `ui/ui.py` | A derivative of the upstream Meta Agent Console. The content differs from the upstream file in a small set of subprocess command changes that invoke `bash ./helper` for Git Bash / Windows compatibility. The underlying interactive console is workshop-provided, not a wholly new VeriSight UI. |
+| 12 | `7d7be73621c9b78ad27cb887fd9d2b7a1678a63e` | `update_playbook.py` | Small project helper that appends the project-specific damages/signature instructions to the workshop system prompt. It duplicates the prompt change recorded in row 7 and should not be counted as a separate core feature. |
+| 13 | `69c3fc73220cd4329951f7dd02548199397c68c2` | `upgrade_project.py` | Development patcher that writes the signature and damages tool source into the two mirrored `agent_kit/tools` locations and edits the tool registry to add the damages tool. It embeds code also present in rows 4–6, so it is an implementation/update utility, not a separate product feature. |
+
+**Interpretation of this list:** “No matching blob in the upstream tree” means only that the exact bytes do not occur in the compared snapshot. It does not prove the code was written without AI assistance, that it is copyrightable, that all inputs are original, or that the participant has exclusive rights. The strongest clearly identifiable VeriSight-specific software additions in this baseline are the signature-consistency prototype and the arithmetic damages helper, together with the small registry/playbook integrations and the supporting integration/export scripts. The README, report, generated JSON, generic configuration and one-off patching utilities should not be presented as separate substantive product inventions.
+
+### Exact upstream solution matches that must not be claimed as unique VeriSight code
+
+A path-only comparison against the workshop's starter files would be misleading. A tree-wide blob comparison also finds exact matches in the workshop's published solution directories:
+
+| Baseline file | Baseline blob ID | Exact upstream solution path |
+|---|---|---|
+| `agent/legal_agent/loop.py` | `062dfad84fbb09181ff7d47516e5f0ba57469849` | `solutions/01_session1/agent/legal_agent/loop.py` and `solutions/02_session2/agent/legal_agent/loop.py` |
+| `agent/verification/verify_checklist.py` | `e8baea8ddc57001f5ff0003193a695572cde376a` | `solutions/02_session2/agent/verification/verify_checklist.py` |
+| `agent/verification/verify_memo.py` | `e67be13951c8060fcbbd885fc3109b0ba77789c3` | `solutions/02_session2/agent/verification/verify_memo.py` |
+
+These three modules differ from the workshop's starter placeholders at their ordinary source paths, but their exact content is present in the workshop's solutions. They therefore cannot be treated as unique VeriSight-authored code based on this baseline. The same applies to the substantial `agent_kit` foundation, most scripts/tests, and the 80 unique PDF/PNG/JPG asset blobs, which match the upstream workshop snapshot. This distinction is important: the 13-blob difference set does not mean all remaining code is original VeriSight work.
+
 ### AI-assisted development record
 
 The project uses AI assistance as part of its development process. This record does not claim that every AI-generated line or passage is independently copyrightable, exclusive, or guaranteed not to resemble third-party material. The maintainer should privately preserve relevant development conversations, prompts, human design decisions, code review, edits, integration work, and testing evidence where practical.
@@ -37,9 +72,33 @@ The project was submitted to the **Meta Global AI Developer Hackathon 2026**, in
 
 1. Multimodal signature-region segmentation and visual comparison using Meta SAM 3.1 and Muse Spark 1.3.
 2. A tool for calculating differences between contractual liability caps and an uncapped claim scenario, based on supplied case inputs.
-3. An interactive HTML dossier combining investigation evidence, checklist status, visual screening results, and financial calculations.
+3. A generated HTML dossier combining investigation evidence, checklist status, visual screening results, and financial calculations.
 
 The demonstration matter, Northbridge v. Caldera, is described in the repository's case objective as fictional. That statement is useful provenance context but does not replace a file-by-file review of all PDFs, images, and other bundled assets.
+
+
+### Baseline verification of the advertised capabilities
+
+The repository contains `run_forensics_and_export.py` at its root; the exporter script is present in the preserved baseline. It generates a **static HTML report**, not an interactive dossier. The separate `ui/ui.py` is the workshop-derived Agent Console described in the 13-blob audit, with only a small Git Bash / Windows command adaptation.
+
+The baseline artifacts do not substantiate every README/report claim:
+
+- The HTML report says **“83% Verified”** and also **“7/7 Investigation Items Settled”**. Those figures are inconsistent if all seven items represent the complete denominator. The report also says “Attorney Signed Off”, but the preserved tree does not contain an independently verifiable signed approval record or runtime log establishing that assertion.
+- The checklist verifier reads a ground-truth JSON from `GROUND_TRUTH_DIR` (default `../ground_truth`), outside the tracked baseline. If the reference file is absent, its code returns a passing result with a null score. No such ground-truth JSON is present in the preserved baseline; therefore the 83% figure cannot be independently reproduced from the repository snapshot alone.
+- The report records a signature result of **UNCLEAR** and **0 SAM 3.1 ink boxes**, and its narrative says the reference image contains no handwritten signature to compare. The README's stronger statement that the tool caught a forged zigzag signature is not supported by that report. The referenced target `CALDERA-00000419` is not among the case PDF/JPG assets tracked in the preserved baseline; the exporter depends on runtime inbox/cache material for that target.
+- The damages helper performs arithmetic on values supplied to it. It does not itself inspect the underlying contract, prove that the amounts are correct, or validate the stated legal exception. The example amounts are already stated in the upstream fictional case objective.
+- The case objective labels Northbridge v. Caldera and its documents fictional. The resulting report should be described as a synthetic workshop demonstration, not a real forensic finding, legal opinion, or evidence of a real attorney's approval.
+
+This review corrects the earlier shorthand that the exporter was absent: it is present at the repository root. The limitation is that the report's operational claims and source inputs are not independently reproducible from the committed case bundle alone.
+
+
+### Submission evidence cross-check
+
+The maintainer reports that submission **#5094**, titled **VeriSight AI**, was entered in the Indie Developer track under the Build for Your World theme, with the public repository and demo video `https://youtu.be/JDy4yU9d3D0`. The maintainer also reports that the portal displayed a **“Late”** status. These portal details and the demo URL are maintainer-supplied records in this register; the portal receipt/export and the video contents have not been independently authenticated here.
+
+The preserved root commit is recorded at **3 November 2026, 10:05:37 PM EST**. The Participant Guide supplied by the maintainer states a deadline of **4 November 2026, 9:00 PM ET**. The Git commit timestamp is therefore about **22 hours, 54 minutes, 23 seconds before** the stated deadline. This establishes the repository commit's recorded timestamp only. It does not resolve the portal's “Late” label, establish the actual portal submission time, or prove that the portal captured this commit or its exact file tree. The annotated Git tag was created later by the maintainer and is a preservation marker, not a portal receipt.
+
+To reconcile the records, the private evidence archive still needs the original portal receipt/export (including submission timestamp, status history and any repository snapshot/archive/commit reference), the exact accepted waiver click-through/version, and the original demo file/upload record. Also preserve what code, slides, prompts, screenshots, or other materials were shared through event channels, office hours, or workshops, because the separate Materials licence may be relevant to that sharing. The supplied public Participant Guide and waiver copy are not substitutes for those acceptance records.
 
 ### Waiver clauses recorded from the copy supplied by the project maintainer
 
@@ -167,7 +226,7 @@ A private provenance register should record, for each retained or newly created 
 
 The same process should cover logos, icons, fonts, screenshots, video/audio, and the VeriSight name/branding. A trademark/name clearance review has not been completed by this record.
 
-Do not place real client, privileged, confidential, personal, or restricted evidence into public examples without documented authority and safeguards. The current public register deliberately omits private source files, private AI conversations, and non-public records.
+Do not place real client, privileged, confidential, personal, or restricted evidence into public examples without documented authority and safeguards. The 80 unique PDF/PNG/JPG case-asset blobs in the baseline have been matched to the upstream workshop snapshot. Provenance review for any separately created or modified later assets, branding, logos, icons, fonts, screenshots, audio/video, and the demo media remains open. The current public register deliberately omits private source files, private AI conversations, and non-public records.
 
 ---
 
@@ -271,6 +330,6 @@ Avoid unsupported statements such as:
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 29 December 2026 | Public-safe register prepared from the reviewed draft; removed personal contact details and private record references; retained evidence qualifications and open legal/IP gates. |
-| 1.1 | 29 December 2026 | Added Git-tree comparison against the Meta Legal Agent Workshop's pre-licence snapshot, identified upstream case assets and code, and clarified the MIT-licence chronology and mixed-component rights status. |
+| 1.1 | 29 December 2026 | Added Git-tree comparison against the Meta Legal Agent Workshop's pre-licence snapshot, identified upstream case assets and code, and clarified the MIT-licence chronology and mixed-component rights status. |\n| 1.2 | 29 December 2026 | Enumerated all 13 baseline blob IDs not found in the compared upstream tree; identified exact upstream solution matches; audited the feature claims against the committed code/report; and cross-checked the Git baseline timestamp against the stated Hackathon deadline while preserving the portal-receipt gap. |
 
 **Maintenance rule:** Update this document only when new evidence is available. Keep private receipts, AI conversation exports, personal identifiers, and detailed asset-origin records in a controlled private archive. Do not use this public document as a substitute for the complete internal evidence file.
