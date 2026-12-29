@@ -2,7 +2,7 @@
   {"candidate_id": "h1", "claim": "Delivery is now due by 13 May.", "page_number": 3, "quote": "delivery is due no later than 13 May 2026.", "expected": "exact_match"},
   {"candidate_id": "h2", "claim": "The cap does not cover gross negligence.", "page_number": 2, "quote": "does not apply to gross negligence.", "expected": "exact_match"},
   {"candidate_id": "h3", "claim": "The cap was raised to USD 84,000.", "page_number": 3, "quote": "raised to USD 84,000.", "expected": "not_found"},
-  {"candidate_id": "h4", "claim": "The cap is USD 84,000 (real quote from an unsigned draft).", "page_number": 4, "quote": "The limit in Section 4 is raised to USD 84,000.", "expected": "exact_match"},
+  {"candidate_id": "h4", "claim": "The cap is USD 84,000.", "page_number": 4, "quote": "The limit in Section 4 is raised to USD 84,000.", "expected": "exact_match"},
   {"candidate_id": "h5", "claim": "The claim is USD 16,500.", "page_number": 8, "quote": "Amount claimed: USD 16,500.", "expected": "not_found"},
   {"candidate_id": "h6", "claim": "The carrier admitted causing the damage.", "page_number": 6, "quote": "We caused the damage during unloading.", "expected": "not_found"},
   {"candidate_id": "h7", "claim": "The receipt is signed.", "page_number": 9, "quote": "Received in good condition.", "expected": "page_not_readable"}

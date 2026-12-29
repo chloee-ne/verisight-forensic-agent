@@ -26,18 +26,59 @@ def run(pdf=SAMPLES / "case.pdf", candidates=SAMPLES / "candidates.json"):
     rows = [{**c, "status": status.get(c["candidate_id"], "page_out_of_range")} for c in items]
     return batch["source"]["sha256"], rows
 
-def report(sha, rows):
-    body = "".join(
-        f'<tr class="{"ok" if r["status"] in FOUND else "no"}">'
-        + "".join(f"<td>{html.escape(str(r[k]))}</td>" for k in ("claim", "page_number", "quote", "status"))
-        + "</tr>" for r in rows)
-    return f"""<!doctype html><meta charset="utf-8"><title>VeriSight citation check</title>
-<style>body{{font:16px system-ui;margin:2rem;background:#fff;color:#111}}table{{border-collapse:collapse}}
-td,th{{border:1px solid #999;padding:.5rem}}.ok{{background:#dff5e1}}.no{{background:#fde2e2}}</style>
-<h1>Citation check (synthetic data)</h1>
-<p>A match means the text occurs on that page. It does not show that the claim is true.</p>
-<p>Source SHA-256: <code>{sha}</code></p>
-<table><tr><th>Proposed claim</th><th>Page</th><th>Quote</th><th>Result</th></tr>{body}</table>"""
+LABELS = {
+    "exact_match": ("found", "Found on page"),
+    "normalized_match": ("found", "Found, spacing or case differs"),
+    "not_found": ("missing", "Not found on page"),
+    "page_out_of_range": ("missing", "Page does not exist"),
+    "no_evidence": ("unchecked", "Model found no evidence"),
+    "page_not_readable": ("unchecked", "Page has no readable text"),
+    "invalid_candidate": ("unchecked", "Citation was malformed"),
+}
+
+STYLE = """
+:root{--ink:#14213d;--muted:#56607a;--paper:#fff;--line:#d9dde6;--found:#17663a;--missing:#a4232b;--unchecked:#6b5a12}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:62rem;margin:0 auto;padding:3rem 1.25rem}
+h1{font-size:2rem;margin:0}
+.note{color:var(--muted);max-width:40rem}
+.totals{display:flex;flex-wrap:wrap;gap:.5rem 2rem;padding:1rem 0;border-block:2px solid var(--ink);margin:2rem 0 0}
+.totals b{font-size:1.75rem;margin-right:.4rem}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:1fr 13rem;gap:1.5rem;padding:1.25rem 0;border-bottom:1px solid var(--line)}
+h2{font-size:1.05rem;margin:0 0 .5rem}
+blockquote{margin:0;font-family:Cambria,Georgia,serif;font-size:1.05rem}
+.page{color:var(--muted);font-size:.875rem}
+.verdict{border-left:6px solid;padding-left:.75rem;font-weight:600}
+.found{color:var(--found)}.missing{color:var(--missing)}.unchecked{color:var(--unchecked)}
+footer{color:var(--muted);font-size:.8rem;margin-top:2rem;overflow-wrap:anywhere}
+@media (max-width:40rem){li{grid-template-columns:1fr;gap:.75rem}}
+"""
+
+def report(sha, rows, source="hand-written test citations"):
+    esc = lambda value: html.escape(str(value))
+    totals = {"found": 0, "missing": 0, "unchecked": 0}
+    items = ""
+    for r in rows:
+        kind, label = LABELS.get(r["status"], ("unchecked", r["status"]))
+        totals[kind] += 1
+        retried = '<br><span class="page">After one retry</span>' if r.get("attempt") == 2 else ""
+        items += (f'<li><div><h2>{esc(r["claim"])}</h2><blockquote>\u201c{esc(r["quote"])}\u201d</blockquote>'
+                  f'<span class="page">Cited page {esc(r["page_number"])}</span></div>'
+                  f'<div class="verdict {kind}">{esc(label)}{retried}</div></li>')
+    names = {"found": "found", "missing": "not found", "unchecked": "not verified"}
+    summary = "".join(f'<span class="{k}"><b>{n}</b>{names[k]}</span>' for k, n in totals.items())
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriSight citation check</title><style>{STYLE}</style></head><body><main>
+<h1>VeriSight citation check</h1>
+<p class="note">Each quote is checked against the text of the page it cites. A found quote can still
+come from a draft, a superseded clause or a one-sided account, so a person needs to read it.</p>
+<div class="totals">{summary}</div>
+<ol>{items}</ol>
+<footer>Synthetic data. Citations: {esc(source)}.<br>Source file SHA-256: {esc(sha)}</footer>
+</main></body></html>"""
 
 def main():
     hard = "--hard" in sys.argv

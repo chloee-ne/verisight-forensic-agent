@@ -86,12 +86,8 @@ def main():
         raise SystemExit("Set NEBIUS_API_KEY and NEBIUS_MODEL first (for example in .env).")
     name = "hard_case.pdf" if "--hard" in sys.argv else "case.pdf"
     sha, rows = run(pdf=SAMPLES / name)
-    shown = [{**r, "status": f"{r['status']} (retry)" if r["attempt"] == 2 else r["status"]} for r in rows]
-    # report() colours by exact status, so retried matches keep their plain name.
-    for view, row in zip(shown, rows):
-        if row["status"] in FOUND:
-            view["status"] = row["status"]
-    Path("verisight_demo_report.html").write_text(report(sha, shown), encoding="utf-8")
+    page = report(sha, rows, f"proposed by {os.environ['NEBIUS_MODEL']}")
+    Path("verisight_demo_report.html").write_text(page, encoding="utf-8")
     for r in rows:
         print(f"attempt {r['attempt']}  {r['status']:18} {r['claim']}")
 
