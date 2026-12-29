@@ -3,13 +3,11 @@ name: Dependency audit
 on:
   pull_request:
     paths:
-      - "requirements.txt"
       - "agent/requirements.txt"
       - ".github/workflows/dependency-audit.yml"
   push:
     branches: [main]
     paths:
-      - "requirements.txt"
       - "agent/requirements.txt"
       - ".github/workflows/dependency-audit.yml"
   schedule:
@@ -21,12 +19,12 @@ permissions:
 
 jobs:
   pip-audit:
-    name: Audit ${{ matrix.directory }} dependencies
+    name: Audit active agent dependencies
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        directory: [".", "agent"]
+        directory: ["agent"]
     defaults:
       run:
         working-directory: ${{ matrix.directory }}
