@@ -18,9 +18,11 @@ def _json_text(value: dict) -> str:
 
 def _inspect_csv(value: dict) -> str:
     columns = [
+        "schema_version",
         "source_filename",
         "source_size_bytes",
         "source_sha256",
+        "processing_basis",
         "page_count",
         "parser_name",
         "parser_version",
@@ -44,9 +46,11 @@ def _inspect_csv(value: dict) -> str:
     for page in value["pages"]:
         writer.writerow(
             {
+                "schema_version": value["schema_version"],
                 "source_filename": value["source"]["filename"],
                 "source_size_bytes": value["source"]["size_bytes"],
                 "source_sha256": value["source"]["sha256"],
+                "processing_basis": value["source"]["processing_basis"],
                 "page_count": value["page_count"],
                 "parser_name": value["parser"]["name"],
                 "parser_version": value["parser"]["version"],
@@ -72,12 +76,17 @@ def _inspect_csv(value: dict) -> str:
 
 def _verify_csv(value: dict) -> str:
     columns = [
+        "schema_version",
+        "verification_basis",
         "source_filename",
         "source_size_bytes",
         "source_sha256",
         "page_number",
         "quote_status",
+        "quote_evaluation",
         "match_count",
+        "match_spans_json",
+        "match_index_space",
         "page_extraction_status",
         "page_text_sha256",
         "expected_source_sha256",
@@ -89,12 +98,19 @@ def _verify_csv(value: dict) -> str:
     writer.writeheader()
     writer.writerow(
         {
+            "schema_version": value["schema_version"],
+            "verification_basis": value["verification_basis"],
             "source_filename": value["source"]["filename"],
             "source_size_bytes": value["source"]["size_bytes"],
             "source_sha256": value["source_sha256"],
             "page_number": value["page"],
             "quote_status": value["status"],
-            "match_count": value["match_count"],
+            "quote_evaluation": value["quote_evaluation"],
+            "match_count": "" if value["match_count"] is None else value["match_count"],
+            "match_spans_json": json.dumps(
+                value["match_spans"], ensure_ascii=False, separators=(",", ":")
+            ),
+            "match_index_space": value["match_index_space"] or "",
             "page_extraction_status": value["page_extraction_status"],
             "page_text_sha256": value["page_text_sha256"] or "",
             "expected_source_sha256": value["expected_source_sha256"],

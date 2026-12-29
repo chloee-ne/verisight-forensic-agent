@@ -12,3 +12,8 @@ workspace/case_records/
 workspace/cache/
 workspace/audit/
 workspace/control.json
+
+# Python package build artifacts
+/build/
+/dist/
+*.egg-info/

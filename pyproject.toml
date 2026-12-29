@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "verisight-local-verify"
+version = "0.1.0"
+description = "Local-first PDF text extraction and quote verification with SHA-256 provenance."
+readme = "local_verify/README.md"
+license-files = ["LICENSE_STATUS.md"]
+requires-python = ">=3.11"
+dependencies = ["pypdf>=7.4.2,<8"]
+
+[project.scripts]
+local-verify = "local_verify.cli:main"
+
+[tool.setuptools]
+packages = ["local_verify"]

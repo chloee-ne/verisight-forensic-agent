@@ -50,7 +50,9 @@ class LocalVerifyCLITests(unittest.TestCase):
         result = json.loads(output.getvalue())
 
         self.assertEqual(code, 0)
+        self.assertEqual(result["schema_version"], 1)
         self.assertEqual(result["source"]["filename"], self.source.name)
+        self.assertEqual(result["source"]["processing_basis"], "hashed_local_snapshot")
         self.assertEqual(result["page_count"], 1)
         self.assertEqual(result["pages"][0]["extraction_status"], "text_extracted")
         self.assertIsNotNone(result["pages"][0]["text_sha256"])
@@ -63,11 +65,13 @@ class LocalVerifyCLITests(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["schema_version"], "1")
+        self.assertEqual(rows[0]["processing_basis"], "hashed_local_snapshot")
         self.assertEqual(rows[0]["page_number"], "1")
         self.assertEqual(rows[0]["extraction_status"], "text_extracted")
         self.assertTrue(rows[0]["source_sha256"])
 
-    def test_verify_json_uses_source_bound_page_extraction(self):
+    def test_verify_json_has_schema_evaluation_and_match_spans(self):
         output = io.StringIO()
         with redirect_stdout(output):
             code = main(
@@ -83,11 +87,17 @@ class LocalVerifyCLITests(unittest.TestCase):
         result = json.loads(output.getvalue())
 
         self.assertEqual(code, 0)
+        self.assertEqual(result["schema_version"], 1)
+        self.assertEqual(result["verification_basis"], "pdf_snapshot_extracted_text")
         self.assertEqual(result["status"], "exact_match")
+        self.assertEqual(result["quote_evaluation"], "performed")
+        self.assertEqual(result["match_count"], 1)
+        self.assertEqual(result["match_index_space"], "extracted_page_text")
+        self.assertEqual(len(result["match_spans"]), 1)
         self.assertEqual(result["source"]["filename"], self.source.name)
         self.assertEqual(result["page_extraction_status"], "text_extracted")
 
-    def test_verify_csv_contains_source_hash_and_result(self):
+    def test_verify_csv_contains_source_hash_evaluation_and_match_spans(self):
         output = io.StringIO()
         with redirect_stdout(output):
             code = main(
@@ -105,7 +115,12 @@ class LocalVerifyCLITests(unittest.TestCase):
         rows = list(csv.DictReader(io.StringIO(output.getvalue())))
 
         self.assertEqual(code, 0)
+        self.assertEqual(rows[0]["schema_version"], "1")
+        self.assertEqual(rows[0]["verification_basis"], "pdf_snapshot_extracted_text")
         self.assertEqual(rows[0]["quote_status"], "exact_match")
+        self.assertEqual(rows[0]["quote_evaluation"], "performed")
+        self.assertEqual(json.loads(rows[0]["match_spans_json"]), [{"start": 0, "end": 30}])
+        self.assertEqual(rows[0]["match_index_space"], "extracted_page_text")
         self.assertTrue(rows[0]["source_sha256"])
 
     def test_output_file_is_not_overwritten(self):
