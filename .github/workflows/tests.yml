@@ -30,6 +30,10 @@ jobs:
           AUDIT_LOG_HMAC_REQUIRED: "off" # CI uses the local SHA-256 chain; production requires a managed HMAC key
           AUDIT_REMOTE_REQUIRED: "off" # CI uses mocked S3; no AWS account or credentials are configured
         run: python -m unittest discover -s tests -v
+      - name: Report synthetic warning evaluation
+        run: |
+          python -m competition_demo.evaluate_warnings
+          python -m competition_demo.evaluate_warnings --dataset competition_demo/evaluation/warning_challenge_v1.json
 
 
   aws-infrastructure-validation:
