@@ -27,7 +27,7 @@ class WarningEvaluationTest(unittest.TestCase):
         )
         self.assertIsInstance(result["false_positives"], list)
         self.assertIsInstance(result["missed_warnings"], list)
-        self.assertIn("not an independent holdout", result["interpretation"])
+        self.assertIn("not an independent holdout", result["interpretation"].lower())
 
     def test_evaluation_is_deterministic(self):
         self.assertEqual(evaluate(DATASET), evaluate(DATASET))
