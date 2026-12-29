@@ -32,8 +32,8 @@ def run(pdf=SAMPLES / "case.pdf", candidates=SAMPLES / "candidates.json"):
     return batch["source"]["sha256"], rows
 
 LABELS = {
-    "exact_match": ("found", "Found on page"),
-    "normalized_match": ("found", "Found, spacing or case differs"),
+    "exact_match": ("found", "Text match"),
+    "normalized_match": ("found", "Text match (normalized)"),
     "not_found": ("missing", "Not found on page"),
     "page_out_of_range": ("missing", "Page does not exist"),
     "no_evidence": ("unchecked", "Model found no evidence"),
@@ -78,15 +78,16 @@ def report(sha, rows, source="hand-written test citations", method="simple keywo
         items += (f'<li><div><h2>{esc(r["claim"])}</h2><blockquote>\u201c{esc(r["quote"])}\u201d</blockquote>'
                   f'<span class="page">Cited page {esc(r["page_number"])}</span>{notes}</div>'
                   f'<div class="verdict {kind}">{esc(label)}{retried}</div></li>')
-    names = {"found": "found", "missing": "not found", "unchecked": "not verified"}
+    names = {"found": "text matched", "missing": "not found", "unchecked": "not verified"}
     summary = "".join(f'<span class="{k}"><b>{n}</b>{names[k]}</span>' for k, n in totals.items())
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VeriSight citation check</title><style>{STYLE}</style></head><body><main>
 <h1>VeriSight citation check</h1>
 <p class="note">Yellow notes mark reasons to look again, found by {esc(method)}. No note does not mean safe.</p>
-<p class="note">Each quote is checked against the text of the page it cites. A found quote can still
-come from a draft, a superseded clause or a one-sided account, so a person needs to read it.</p>
+<p class="note">Each quote is checked against the text of the page it cites. A text match confirms
+only that the words occur in the extracted page text; it does not prove that the claim is supported,
+the clause is in force, or the source is authentic. A person must review the surrounding evidence.</p>
 <div class="totals">{summary}</div>
 <ol>{items}</ol>
 <footer>Synthetic data. Citations: {esc(source)}.<br>Source file SHA-256: {esc(sha)}</footer>
