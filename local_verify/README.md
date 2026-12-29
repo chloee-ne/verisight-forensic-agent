@@ -78,6 +78,8 @@ result = verify_pdf_quotes(
         },
     ],
 )
+```
+
 A batch must contain between 1 and 100 candidates. Invalid structures,
 duplicate IDs, and invalid expected hashes are rejected before PDF extraction.
 A page number outside the PDF page range raises `ValueError`; the function
