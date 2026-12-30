@@ -138,7 +138,7 @@ scores into a single "forensic accuracy" number.
 
 ## Independent annotation quality control
 
-Before collecting real annotations, follow the [Independent Annotation Codebook](../../docs/INDEPENDENT_ANNOTATION_CODEBOOK.md). It defines the unit of analysis, blind-review rules, field-level labels, uncertainty handling, and adjudication procedure.
+Before collecting real annotations, follow the [Independent Annotation Codebook](../../docs/governance/INDEPENDENT_ANNOTATION_CODEBOOK.md). It defines the unit of analysis, blind-review rules, field-level labels, uncertainty handling, and adjudication procedure.
 
 A small **synthetic-only** populated example is checked into
 `agent/benchmark/independent_annotations_sample.csv`. It includes agreement,
