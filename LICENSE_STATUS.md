@@ -9,4 +9,4 @@ This repository is licensed under the **[MIT License](LICENSE)** for open-source
 - **Third-Party Model & Data Terms:** Users who connect external model providers (Meta Model API, Google Gemini API, OpenAI API, or local Ollama) are responsible for complying with those providers' terms of service and applicable confidentiality/privilege rules.
 - **Fictional Sample Data:** The included *Northbridge v. Caldera* case materials are synthetic demonstration documents created for testing and evaluation only.
 
-For commercial distribution or marketplace packaging considerations (such as the separate Agensi Skill bundle), see [IP and Agensi launch decision](docs/COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md).
+For commercial distribution or marketplace packaging considerations (such as the separate Agensi Skill bundle), see [IP and Agensi launch decision](docs/governance/COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md).
