@@ -794,6 +794,18 @@ def make_handler(console: Console) -> type[BaseHTTPRequestHandler]:  # noqa: C90
                         (CONSOLE / "index.html").read_bytes(),
                         "text/html; charset=utf-8",
                     )
+                elif url.path in ("/preview", "/preview/"):
+                    preview_html = CONSOLE.parent / "docs" / "index.html"
+                    if preview_html.is_file():
+                        self._send(200, preview_html.read_bytes(), "text/html; charset=utf-8")
+                    else:
+                        self._send(404, b"Preview not found", "text/plain; charset=utf-8")
+                elif url.path in ("/dossier", "/VeriSight_Forensic_Report.html"):
+                    dossier_html = CONSOLE.parent / "docs" / "VeriSight_Forensic_Report.html"
+                    if dossier_html.is_file():
+                        self._send(200, dossier_html.read_bytes(), "text/html; charset=utf-8")
+                    else:
+                        self._send(404, b"Dossier not found", "text/plain; charset=utf-8")
                 elif parts == ["api", "info"]:
                     self._json(console.info())
                 elif parts == ["api", "runs"]:
