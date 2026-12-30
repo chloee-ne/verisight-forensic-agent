@@ -9,7 +9,7 @@
 
 ![VeriSight AI Interactive Preview](docs/assets/verisight_demo_preview.gif)
 
-**VeriSight AI** is a multimodal forensic investigation agent that inspects complex legal and financial dispute files, binds every factual claim to an exact document page and SHA-256 hash, models contractual liability exposure with exact `Decimal` sensitivity scenarios, and **stops for human counsel review (HITL)** whenever evidence is missing or privileged.
+**Plain-English Overview:** Reviewing hundreds of contract and billing PDFs during a dispute is slow, expensive, and risky if an AI invents a single quote. **VeriSight AI** is an investigation assistant that checks every extracted claim against the exact source page, models contractual damages in exact `Decimal` arithmetic, and pauses for human review whenever evidence is missing or confidential. The repository includes two synthetic dispute cases, a live interactive web preview, and 343+ passing automated tests.
 
 > **Interactive Preview:** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) — Step through the ReAct trace turn-by-turn (`◀ Prev Step` / `▶ Next Step` / `↻ Auto-Replay`), inspect the document viewer with visual contrast filters, open the two-stage HITL dossier, and download the sample damages sensitivity CSV. Running locally via `python ui/ui.py` also exposes this view at `http://127.0.0.1:8765/preview`.
 
@@ -29,9 +29,9 @@ flowchart LR
     E -->|All checks pass| G[Damages Sensitivity +<br/>HTML Dossier & CSV]
 ```
 
-## Quantitative Evaluation (Offline & Live Ablation Benchmark)
+## Deterministic Verification Gate Illustration (Synthetic Fixture — No LLM Calls)
 
-VeriSight includes an offline evaluation suite (`agent/benchmark/`) with held-out `ground_truth/` kept outside the model-visible case folder. Running `python3 agent/benchmark/compare_baseline_vs_verisight.py --markdown` compares an unverified LLM baseline against VeriSight's verification & privilege gate:
+> **Transparency note:** The table below illustrates VeriSight's rule-based verification and privilege gate on a small synthetic fixture (`agent/benchmark/sample_case.json`, 5 findings / 4 citations, **no live LLM inference**). Because the gate deterministically filters out invalid pages, invented quotes, and privileged documents before admission, 100% precision on the 1 remaining valid finding (`1/1`) demonstrates **gate enforcement**, not live LLM accuracy. Use `run_live_ablation.py --live` below to measure live model performance.
 
 | Evaluation Metric | Unverified Baseline | VeriSight (Verification + Privilege Gate) | Impact |
 | :--- | :---: | :---: | :--- |
@@ -61,12 +61,12 @@ VeriSight ships with **two distinct synthetic forensic cases**, each paired with
 
 View the full two-stage HTML report: **[Two-Stage HITL Forensic Dossier](docs/VeriSight_Forensic_Report.html)**
 
-## Multimodal Signature Screening (Honest Abstention vs. Enhanced Detection)
+## Two Synthetic Signature Screening Examples
 
 ![Multimodal Signature Screening Comparison](docs/assets/signature_screening_comparison.png)
 
 - On **Case #1 (*Northbridge v. Caldera*)**, `check_signatures.py` honestly returns **`UNCLEAR`** because the reference page lacks a comparable specimen—avoiding hallucinated attribution.
-- On **Case #2 (*Meridian Invoice Audit*)**, enabling `enhance_scan=true` and `region_hint="signature_block"` applies autocontrast and footer cropping to isolate the signature ink region and flag visual stroke inconsistency (`INCONSISTENT`) for human forensic review (never claiming legal identity proof).
+- On **Case #2 (*Meridian Invoice Audit*)**, a separate synthetic specimen pair illustrates stroke-mismatch screening (`INCONSISTENT`) with optional `enhance_scan=true` and `region_hint="signature_block"` preprocessing for human review. *(Because these are two distinct cases, they illustrate two workflow outcomes rather than a controlled on/off ablation on the same scan.)*
 
 ## 3-Command Quickstart (No API Key Required)
 
@@ -109,7 +109,7 @@ The active Python application lives under a single runtime root: `agent/`.
 | `benchmark/` & `world/` | Independent validation annotation templates and Case #1 follow-up evidence generation utilities |
 | `ui/` | Local Agent Console (`ui.py`, serves live console at `/` and Interactive Workspace at `/preview`) |
 | `integrations/agensi/` | Separate Agensi Skill marketplace bundle |
-| `scripts/` | Repo utilities (`build_verisight_skill_zip.py`, `cleanup_remote_branches.sh`) |
+| `scripts/` | Repo build utilities (`build_verisight_skill_zip.py`) |
 
 ## Running a Live Investigation
 
