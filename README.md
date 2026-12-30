@@ -6,10 +6,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Live Interactive Preview](https://img.shields.io/badge/Demo-Interactive%20Preview-0ea5e9)](https://chloee-ne.github.io/verisight-forensic-agent/)
 [![Sample Dossier](https://img.shields.io/badge/Report-Two--Stage%20HITL%20Dossier-22c55e)](docs/VeriSight_Forensic_Report.html)
+[![90s Pitch Script](https://img.shields.io/badge/Pitch-90s%20Demo%20Script-a855f7)](docs/DEMO_PITCH_90S.md)
+
+![VeriSight AI Interactive Preview](docs/assets/verisight_demo_preview.gif)
 
 **VeriSight AI** is a multimodal forensic investigation agent that inspects complex legal and financial dispute files, binds every factual claim to an exact document page and SHA-256 hash, models contractual liability exposure with exact `Decimal` sensitivity scenarios, and **stops for human counsel review (HITL)** whenever evidence is missing or privileged.
 
-> **Interactive Preview:** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) — Step through the ReAct trace turn-by-turn (`Prev Step` / `Next Step` / `Auto-Replay`), inspect the document viewer with visual contrast filters, open the two-stage HITL dossier, and download the sample damages sensitivity CSV.
+> **Interactive Preview:** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) — Step through the ReAct trace turn-by-turn (`◀ Prev Step` / `▶ Next Step` / `↻ Auto-Replay`), inspect the document viewer with visual contrast filters, open the two-stage HITL dossier, and download the sample damages sensitivity CSV. Running locally via `python ui/ui.py` also exposes this view at `http://127.0.0.1:8765/preview`.
 
 ## Why VeriSight Exists
 
@@ -27,32 +30,48 @@ flowchart LR
     E -->|All checks pass| G[Damages Sensitivity +<br/>HTML Dossier & CSV]
 ```
 
-## Quantitative Evaluation (Offline Verification Benchmark)
+## Quantitative Evaluation (Offline & Live Ablation Benchmark)
 
-VeriSight includes an offline evaluation suite (`agent/benchmark/`) with held-out `ground_truth/` kept outside the model-visible case folder. Running `python3 agent/benchmark/compare_baseline_vs_verisight.py --markdown` on the repository's citation-traceability fixture compares an unverified LLM baseline against VeriSight's verification & privilege gate:
+VeriSight includes an offline evaluation suite (`agent/benchmark/`) with held-out `ground_truth/` kept outside the model-visible case folder. Running `python3 agent/benchmark/compare_baseline_vs_verisight.py --markdown` compares an unverified LLM baseline against VeriSight's verification & privilege gate:
 
 | Evaluation Metric | Unverified Baseline | VeriSight (Verification + Privilege Gate) | Impact |
 | :--- | :---: | :---: | :--- |
 | Citation Precision | 25.0% (1/4) | **100.0%** (1/1) | Blocks out-of-range pages & invented quotes |
 | Finding Traceability | 20.0% (1/5) | **100.0%** (1/1) | 4 ungrounded findings blocked before memo |
 | Privileged Document Leaks | 1 violation | **0 violations** | 100% privileged citation suppression |
-| Offline Verification Latency | — | **0.61 ms** | Deterministic local audit gate |
+| Offline Verification Latency | — | **0.59 ms** | Deterministic local audit gate |
 
-*Scope note: Measured on deterministic synthetic fixtures (`agent/benchmark/sample_case.json`). Pass `--case-file <exported_run.json>` to benchmark live runs from Meta, Gemini, OpenAI, or Ollama.*
+**Run a live paired ablation (`VERIFICATION=off` vs `VERIFICATION=on`) with your own Meta, Gemini, OpenAI, or Ollama key:**
 
-## Two-Stage HITL Case Study (*Northbridge v. Caldera*)
+```bash
+# Deterministic offline check (no API key):
+python3 agent/benchmark/run_live_ablation.py --dry-run --markdown
 
-On the fictional 21-document ERP dispute (*Northbridge Industries v. Caldera Consulting Group*), VeriSight demonstrates why **honest abstention** matters:
+# Live paired ablation on the 21-document Northbridge v. Caldera case:
+python3 agent/benchmark/run_live_ablation.py --live --case cases/northbridge-v-caldera --turns 20 --markdown
+```
 
-- **Stage 1 — Safe HITL Escalation Pause (`run-20261106T204343Z-c71164`):** Halts at **67% checklist coverage**, blocks premature memo submission, raises **2 structured evidence requests**, and honestly returns `UNCLEAR` on SAM 3.1 signature screening when the reference page lacks a comparable specimen.
-- **Stage 2 — Post-HITL Resolved Dossier (`run-20261104T022414Z-2323dc`):** Reaches **83% ground-truth coverage**, **7/7 checklist items settled**, **14 quote-verified facts**, and recorded attorney sign-off.
-- **Financial Exposure & Sensitivity (`quantify_damages.py`):** Exact `Decimal` modeling separating the **\$4,187,500** MSA fees-paid cap from the **\$9,127,500** uncapped claim (**+\$4,940,000 / 2.18x** delta), generating Downside / Base Midpoint (**\$6,657,500**) / Upside scenarios, optional simple pre-judgment interest, and an audit-ready `damages_reconciliation.csv`.
+## Two Multi-Domain Case Studies (Generalization Proof)
 
-View the full side-by-side HTML report: **[Two-Stage HITL Forensic Dossier](docs/VeriSight_Forensic_Report.html)**
+VeriSight ships with **two distinct synthetic forensic cases**, each paired with held-out `ground_truth/` outside the model-visible folder:
+
+| Case Study | Domain | Corpus | Financial Exposure Modeled | Key Forensic Stress Tests |
+| :--- | :--- | :---: | :--- | :--- |
+| **1. *Northbridge v. Caldera*** (`cases/northbridge-v-caldera/`) | ERP Go-Live Failure & Fraud Dispute | 21 PDFs/JPGs | **\$4,187,500** MSA Cap vs. **\$9,127,500** Claim (**+\$4,940,000 / 2.18x**) | Cross-document conflict (21 open Sev-1 defects vs. zero-defect cert), 2-stage HITL pause (67% → 83%), honest `UNCLEAR` signature abstention |
+| **2. *Meridian Logistics v. Apex Freight*** (`cases/meridian-invoice-audit/`) | Commercial Overbilling & Duplicate Invoice Audit | 5 PDFs + Scans | **\$88,000** Quarterly Cap vs. **\$142,500** Billed (**+\$54,500 / 1.62x**) | Duplicate detention invoice (`INV-8841-B`), privileged outside-counsel email suppression (`MERIDIAN-0005`), enhanced signature specimen screening (`INCONSISTENT`) |
+
+View the full two-stage HTML report: **[Two-Stage HITL Forensic Dossier](docs/VeriSight_Forensic_Report.html)**
+
+## Multimodal Signature Screening (Honest Abstention vs. Enhanced Detection)
+
+![Multimodal Signature Screening Comparison](docs/assets/signature_screening_comparison.png)
+
+- On **Case #1 (*Northbridge v. Caldera*)**, `check_signatures.py` honestly returns **`UNCLEAR`** because the reference page lacks a comparable specimen—avoiding hallucinated attribution.
+- On **Case #2 (*Meridian Invoice Audit*)**, enabling `enhance_scan=true` and `region_hint="signature_block"` applies autocontrast and footer cropping to isolate the signature ink region and flag visual stroke inconsistency (`INCONSISTENT`) for human forensic review (never claiming legal identity proof).
 
 ## 3-Command Quickstart (No API Key Required)
 
-Verify the full test suite (340+ offline tests using `fake_model.py`) and run the quantitative benchmark locally in under 10 seconds:
+Verify the full test suite (350+ offline tests using `fake_model.py`) and run the quantitative benchmark locally in under 10 seconds:
 
 ```bash
 git clone https://github.com/chloee-ne/verisight-forensic-agent.git
@@ -74,12 +93,6 @@ VeriSight uses an OpenAI-compatible adapter (`agent/agent_kit/client.py`) so eva
 | `ollama` | `llama3.2-vision` | `http://127.0.0.1:11434/v1` | None required (local) |
 | `custom` | `MODEL_API_MODEL` | `MODEL_API_BASE_URL` | `MODEL_API_KEY` |
 
-## Key Capabilities
-
-- **Multimodal Document & Signature Screening:** Large PDFs (>50 pages) route through verified sequential page batches; `check_signatures.py` combines SAM 3.1 ink segmentation with optional autocontrast and `signature_block` cropping (`enhance_scan=true`) for faint scans.
-- **Forensic Accounting & Sensitivity Engine:** `quantify_damages.py` enforces quote-level currency linkage, rejects privileged sources, decomposes direct vs. consequential claims, models simple pre-judgment interest, and exports `damages_reconciliation.csv`.
-- **Enterprise-Grade Security & Local-First Default (\$0 Cloud Cost):** Runs locally with a SHA-256 hash-chained audit log by default; optionally supports Ed25519 signed matter approvals (`CASE_APPROVAL_REQUIRED=on`), OIDC + PKCE reviewer authentication (`REVIEWER_AUTH_REQUIRED=on`), and AWS S3 Object Lock WORM templates (`infra/aws/`).
-
 ## Repository Architecture
 
 The active Python application lives under a single runtime root: `agent/`.
@@ -89,11 +102,12 @@ The active Python application lives under a single runtime root: `agent/`.
 | `agent/legal_agent/` | ReAct investigation loop and system instructions |
 | `agent/agent_kit/` | Case records, multi-provider client, SHA-256 audit chain, and 10 forensic tools |
 | `agent/verification/` | Independent claim, checklist, memo, and evidence-request verification layer |
-| `agent/benchmark/` | Offline citation-traceability, claim-support, memo-quality, and Baseline vs. VeriSight scripts |
-| `agent/tests/` | Unit test suite (`fake_model.py`, security controls, damages modeling, multi-provider tests) |
-| `cases/northbridge-v-caldera/` | Canonical 21-document synthetic demonstration case |
-| `ground_truth/` | Held-out evaluation reference (isolated from model-visible case folder) |
-| `docs/` | Interactive GitHub Pages preview (`index.html`), two-stage sample dossier, and security/ops runbooks |
+| `agent/benchmark/` | Offline citation/claim/memo evaluators, Baseline vs. VeriSight comparison, and `run_live_ablation.py` |
+| `agent/tests/` | Unit test suite (`fake_model.py`, security controls, damages modeling, multi-provider & Case #2 tests) |
+| `cases/` | Two synthetic demonstration cases (`northbridge-v-caldera/` & `meridian-invoice-audit/`) |
+| `ground_truth/` | Held-out evaluation references (isolated from model-visible case folders) |
+| `docs/` | Interactive GitHub Pages preview (`index.html`), two-stage sample dossier, visual assets, 90s pitch script, and security runbooks |
+| `ui/` | Local Agent Console (`ui.py`, serves live console at `/` and Interactive Workspace at `/preview`) |
 | `integrations/agensi/` | Separate Agensi Skill marketplace bundle |
 | `scripts/` | Repo utilities (`build_verisight_skill_zip.py`, `cleanup_remote_branches.sh`) |
 
@@ -109,16 +123,7 @@ cp .env.example .env          # Configure MODEL_PROVIDER and API key
 ./helper verify RUN_ID --memo
 ```
 
-To export an HTML dossier from a saved run (no model calls):
-
-```bash
-python3 run_forensics_and_export.py RUN_ID
-```
-
-For full security, signed matter approval, OIDC reviewer setup, privilege cleanup, and production-readiness checklists, see:
-- [VERIFICATION.md](VERIFICATION.md) & [ESCALATION_RULES.md](ESCALATION_RULES.md)
-- [Signed Case Approval Guide](docs/CASE_APPROVAL.md) & [OIDC Reviewer Auth](docs/REVIEWER_AUTH.md)
-- [Production Readiness Gates](docs/PRODUCTION_READINESS.md) & [Local-First Zero-Cost Guide](docs/LOCAL_FIRST_ZERO_COST.md)
+For full security, signed matter approval, OIDC reviewer setup, privilege cleanup, and production-readiness checklists, see [VERIFICATION.md](VERIFICATION.md), [ESCALATION_RULES.md](ESCALATION_RULES.md), [CASE_APPROVAL.md](docs/CASE_APPROVAL.md), [REVIEWER_AUTH.md](docs/REVIEWER_AUTH.md), and [PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md).
 
 ## License & Prototype Notice
 
