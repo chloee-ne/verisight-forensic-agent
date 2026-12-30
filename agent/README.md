@@ -78,7 +78,7 @@ The signing private key is encrypted and must remain outside the repository in a
 This directory is the sole active Python application runtime. Run the CLI and application unit tests from here. The default fictional case is stored once at `../cases/northbridge-v-caldera/`; its checklist reference is stored separately at `../ground_truth/northbridge-v-caldera.json` and is not placed in the agent's case folder or sent as case input.
 
 - `legal_agent/` — the agent loop (`loop.py`) and `system_instructions.md`, sent as its system prompt every turn.
-- `verification/` — the verification layer (`VERIFICATION=on`), with checklist, memo, claim, and evidence-request checks. See [`VERIFICATION.md`](VERIFICATION.md), especially the limitations of multimodal signature screening.
+- `verification/` — the verification layer (`VERIFICATION=on`), with checklist, memo, claim, and evidence-request checks. See [`VERIFICATION.md`](../VERIFICATION.md), especially the limitations of multimodal signature screening.
 - `agent_kit/` — case records, evidence tools, document analysis, model client, and settings.
 - `tests/` — offline tests and the fake Model API used by them.
 - `workspace/inbox/` — documents visible to the agent. `workspace/runs/` — saved progress. `workspace/case_records/` — case records. `workspace/cache/` — extracted text.
