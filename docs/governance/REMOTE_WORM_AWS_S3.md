@@ -26,7 +26,7 @@ Remote acknowledgement happens before the local JSONL journal is appended and be
 
 ## 2. Deploy the bucket and KMS key
 
-Use [infra/aws/audit-bucket.yaml](../infra/aws/audit-bucket.yaml). This creates:
+Use [infra/aws/audit-bucket.yaml](../../infra/aws/audit-bucket.yaml). This creates:
 - A new S3 bucket with versioning and Object Lock enabled.
 - A bucket-level default COMPLIANCE retention period.
 - A customer-managed KMS key with automatic key rotation.
@@ -66,7 +66,7 @@ Record `AuditBucketName`, `AuditBucketRegion`, `AuditBucketOwnerAccount`, `Audit
 
 ## 3. Attach the application writer policy
 
-Use [infra/aws/audit-writer-policy.template.json](../infra/aws/audit-writer-policy.template.json). Replace:
+Use [infra/aws/audit-writer-policy.template.json](../../infra/aws/audit-writer-policy.template.json). Replace:
 - `REPLACE_WITH_AUDIT_BUCKET`
 - `REPLACE_WITH_AUDIT_PREFIX` (normally `verisight/audit`)
 - `REPLACE_WITH_AUDIT_KMS_KEY_ARN`
