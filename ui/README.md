@@ -1,6 +1,6 @@
 # Agent Console (`ui/`)
 
-A pre-built browser UI for the legal agent workshop. It ships in the workshop repository and shows the agent workflow: start runs, watch the plan-act-observe timeline, inspect the checklist and evidence records, review signature-screening results, and act as the human reviewer (release evidence, answer a request, approve or reject the memo).
+Local browser console for VeriSight AI (`http://127.0.0.1:8765`). Shows the live investigation workflow: start runs, watch the plan-act-observe timeline, inspect the checklist and evidence records, review signature-screening results, and act as the human reviewer (release evidence, answer a request, approve or reject the memo).
 
 The console is a companion interface; it does not authenticate evidence or replace professional review.
 
@@ -13,7 +13,7 @@ python3 ui/ui.py
 # open http://127.0.0.1:8765
 ```
 
-It finds the workshop automatically (the folder that contains `ui/`). `--workshop PATH` points it at a different clone; `--port` changes the port. Python standard library only. Binds to 127.0.0.1.
+It detects the repository root automatically (the folder containing `ui/`). Also serves the Interactive Workspace Preview at `/preview` and the two-stage sample dossier at `/dossier`. `--port` changes the port. Python standard library only. Binds to 127.0.0.1.
 
 ## Making a run easy to follow
 
