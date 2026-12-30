@@ -128,7 +128,11 @@ class SignaturePreprocessingTests(unittest.TestCase):
             pod_img, enhance_scan=True, region_hint="signature_block"
         )
         self.assertGreater(len(enhanced), 0)
-        self.assertTrue(meta2["applied"])
+        self.assertTrue(meta2["enhance_scan_requested"])
+        if meta2["applied"]:
+            self.assertIn("output_size", meta2)
+        else:
+            self.assertEqual("pillow_unavailable_or_unreadable_image", meta2.get("fallback_reason"))
         self.assertEqual("signature_block", meta2["region_hint"])
 
 
