@@ -76,3 +76,11 @@ validation result.
 A genuinely independent holdout requires a separate evaluator or qualified reviewers who did not write the detection rules. They should receive a written codebook, independently label each case without seeing VeriSight predictions, and resolve disagreements through documented adjudication. Keep the holdout labels outside the development workflow until the system and prompts are frozen. Prefer synthetic or properly de-identified documents with documented rights to use them.
 
 Before that study, compare keyword-only and model-assisted predictions on the same frozen cases, preserve raw model outputs, and separately validate every model-supplied evidence quote against the page it identifies. The quote check verifies textual occurrence only; human reviewers still decide whether the evidence supports the warning.
+
+## Outside cases v1 (`outside_cases_v1.json`)
+
+- 10 synthetic cases contributed by a person who did not write the code, with their permission.
+- The contributor used AI assistance, so these are not independently human-authored.
+- Expected labels came with the cases and have not been independently adjudicated.
+- Keyword baseline at commit f5f9b63: 3/10 exact; 1 of 11 warnings caught, 2 false alarms.
+- No rule or label was changed in response to these results. No live model has been run.
