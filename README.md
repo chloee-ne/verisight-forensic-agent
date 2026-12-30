@@ -6,7 +6,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Live Interactive Preview](https://img.shields.io/badge/Demo-Interactive%20Preview-0ea5e9)](https://chloee-ne.github.io/verisight-forensic-agent/)
 [![Sample Dossier](https://img.shields.io/badge/Report-Two--Stage%20HITL%20Dossier-22c55e)](docs/VeriSight_Forensic_Report.html)
-[![90s Pitch Script](https://img.shields.io/badge/Pitch-90s%20Demo%20Script-a855f7)](docs/DEMO_PITCH_90S.md)
 
 ![VeriSight AI Interactive Preview](docs/assets/verisight_demo_preview.gif)
 
