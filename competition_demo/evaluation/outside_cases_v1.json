@@ -1,0 +1,130 @@
+[
+ {
+  "id": "H01",
+  "expected": [
+   "disputed"
+  ],
+  "claim": "Redpine Civil Works completed Phase 1 concrete pouring on October 14, 2024 in full compliance with Spec C-12, and the 19-day stoppage was entirely Municipal Transit's fault.",
+  "page_number": 1,
+  "quote": "On October 14, 2024, Redpine Civil Works completed all Phase 1 concrete pouring in full conformity with Engineering Spec C-12. The ensuing nineteen-day standstill resulted solely from Municipal Transit's failure to deliver the revised utility clearance drawings.",
+  "pages": [
+   "Statement of Undisputed Chronology (Project #418, Millbrook Bridge Approach)\nUnder the base schedule, Phase 1 structural pouring was allotted forty-five working days from site mobilization.\nOn October 14, 2024, Redpine Civil Works completed all Phase 1 concrete pouring in full conformity with Engineering Spec C-12. The ensuing nineteen-day standstill resulted solely from Municipal Transit's failure to deliver the revised utility clearance drawings.\nDaily standby costs for crew and heavy equipment totaled $14,800 per calendar day throughout the stoppage.",
+   "Signature & Service Block\nRespectfully submitted this 18th day of January, 2025.\n/s/ Clara Osei, Esq.\nCounsel for Claimant Redpine Civil Works LLC\nCertificate of Service: A true copy of this filing was served electronically upon counsel for Respondent Municipal Transit Authority in Arbitration Case No. 25-0114."
+  ]
+ },
+ {
+  "id": "H02",
+  "expected": [],
+  "claim": "Unless either party sends written non-renewal notice at least 60 days before the initial three-year term ends, the lease automatically renews for another year.",
+  "page_number": 1,
+  "quote": "Unless either party delivers written notice of non-renewal at least sixty (60) days prior to expiration of the initial three-year term, this Lease shall automatically renew for an additional one-year term.",
+  "pages": [
+   "Commercial Office Lease (Executed Final)\nThis Lease is entered into on April 1, 2024 between Cedarpoint Properties LLC (\"Landlord\") and Loom & Ledger Advisory (\"Tenant\") for Suite 600. This executed Lease supersedes the unsigned March 14 draft circulated by broker email.\nSection 11. Automatic Renewal. Unless either party delivers written notice of non-renewal at least sixty (60) days prior to expiration of the initial three-year term, this Lease shall automatically renew for an additional one-year term.\nSigned: Martin Greer (Cedarpoint Properties LLC) & Priya Nair (Loom & Ledger Advisory) — April 1, 2024.",
+   "First Amendment to Commercial Office Lease\nEffective September 12, 2024, Landlord and Tenant amend the April 1, 2024 Lease as follows:\nParking Allocation. Section 4 of the Lease is revised to increase Tenant's reserved garage spaces from four (4) to seven (7) at an added fee of $375 per month.\nNo Other Changes. Except as expressly modified in Paragraph 1, all other provisions of the April 1, 2024 Lease—including without limitation Section 11—remain unchanged and in full force and effect.\nSigned: Martin Greer & Priya Nair — September 12, 2024."
+  ]
+ },
+ {
+  "id": "H03",
+  "expected": [
+   "amended"
+  ],
+  "claim": "Once Northstar Retail Group pays the final invoice, it acquires sole and exclusive ownership of all custom source code created under the agreement.",
+  "page_number": 1,
+  "quote": "All custom source code created under this Agreement shall become the sole and exclusive property of Northstar Retail Group upon payment of the corresponding final invoice.",
+  "pages": [
+   "Master Software Development Agreement\nEntered into on January 12, 2024 by Northstar Retail Group (\"Client\") and Cobalt Loop Labs (\"Developer\").\nSection 7.1 Ownership of Deliverables. All custom source code created under this Agreement shall become the sole and exclusive property of Northstar Retail Group upon payment of the corresponding final invoice. Developer waives all moral rights in such deliverables.\nExecuted by: Arthur Bellamy, CFO (Northstar Retail Group) & Tessa Kwon, CFO (Cobalt Loop Labs) — January 12, 2024.",
+   "Amendment No. 2 to Master Software Development Agreement\nDated June 19, 2024. In exchange for the 25% fee reduction applied to the Q3 analytics build, the parties agree that Section 7.1 of the January 12, 2024 Agreement is deleted in its entirety and replaced with the following:\n\"Cobalt Loop Labs shall retain exclusive ownership of all custom source code delivered under this Agreement, and Northstar Retail Group is granted a non-exclusive, perpetual license for internal business use only.\"\nExecuted by: Arthur Bellamy, CFO (Northstar Retail Group) & Tessa Kwon, CFO (Cobalt Loop Labs) — June 19, 2024."
+  ]
+ },
+ {
+  "id": "H04",
+  "expected": [
+   "draft",
+   "disputed"
+  ],
+  "claim": "Harborview Foods agreed to pay $85,000 and acknowledged that its personnel entered improper refrigeration set-points that caused the August 3 spoilage.",
+  "page_number": 1,
+  "quote": "Harborview Foods shall pay Meridian Cold Storage $85,000 within ten (10) business days in full settlement of the August 3, 2025 spoilage caused by improper refrigeration set-points entered by Harborview Foods personnel.",
+  "pages": [
+   "Confidential Settlement and Release Agreement\nSection 1. Background. This Agreement resolves all commercial claims arising out of the cold-storage incident of August 3, 2025 involving 9,200 pounds of frozen seafood.\nSection 2. Settlement Payment. Harborview Foods shall pay Meridian Cold Storage $85,000 within ten (10) business days in full settlement of the August 3, 2025 spoilage caused by improper refrigeration set-points entered by Harborview Foods personnel.\nSection 3. Mutual Release. Upon receipt of cleared funds, each party releases the other from further liability relating to the August 3 shipment.",
+   "Execution Page\nIN WITNESS WHEREOF, the parties have caused this Settlement Agreement to be executed by their duly authorized officers.\nHarborview Foods Inc.: ________________________ Date: ____________\nMeridian Cold Storage LLC: ____________________ Date: ____________\n[Footer: WORKING DRAFT v2 — Prepared by Counsel for Meridian Cold Storage for Settlement Discussion Only; Not Yet Reviewed or Approved by Harborview Foods.]"
+  ]
+ },
+ {
+  "id": "H05",
+  "expected": [
+   "draft",
+   "exception"
+  ],
+  "claim": "As long as Devon Patel remains actively employed through December 31, 2025, Veridian BioLabs is legally bound to pay him a $60,000 retention bonus on January 15, 2026.",
+  "page_number": 1,
+  "quote": "Veridian BioLabs Inc. shall pay Devon Patel a lump-sum retention bonus of $60,000 on January 15, 2026, provided Mr. Patel remains actively employed through December 31, 2025.",
+  "pages": [
+   "Executive Retention Bonus Agreement\nThis Agreement is made as of March 10, 2025 between Veridian BioLabs Inc. (\"Company\") and Devon Patel (\"Employee\").\nSection 2. Retention Bonus. Veridian BioLabs Inc. shall pay Devon Patel a lump-sum retention bonus of $60,000 on January 15, 2026, provided Mr. Patel remains actively employed through December 31, 2025.\nSection 3. Tax Withholding. All payments under this Agreement shall be subject to standard federal and state payroll withholdings.",
+   "Conditions and Execution\nSection 5. Performance Carve-Out. Notwithstanding Section 2, no retention bonus shall be payable if the Diagnostics Division fails to achieve at least $12 million in audited FY2025 revenue, or if Employee is placed on a formal performance improvement plan prior to payout.\nSection 7. Effectiveness. This Agreement shall have no legal or binding effect unless and until signed by both Employee and the Chief Executive Officer.\nEmployee: /s/ Devon Patel — Date: March 10, 2025\nVeridian BioLabs Inc. (CEO): _______________________ (Pending CEO Review) — Date: __________"
+  ]
+ },
+ {
+  "id": "H06",
+  "expected": [],
+  "claim": "During the November 12, 2025 walk-through, both the landlord's representative and the tenant confirmed a four-inch crack in the kitchen window and water staining beneath the master bathroom vanity.",
+  "page_number": 1,
+  "quote": "At the joint walk-through on November 12, 2025, both parties inspected Unit 4B together and confirmed two physical conditions: (a) a four-inch crack across the lower-right pane of the kitchen window, and (b) water staining beneath the master bathroom vanity.",
+  "pages": [
+   "Joint Move-Out Inspection Report (Unit 4B)\nDate of Inspection: November 12, 2025. Attendees: Hannah Lind (Property Manager, Briarwood Estates) and Omar Haddad (Outgoing Tenant).\nAt the joint walk-through on November 12, 2025, both parties inspected Unit 4B together and confirmed two physical conditions: (a) a four-inch crack across the lower-right pane of the kitchen window, and (b) water staining beneath the master bathroom vanity. Both parties photographed each area during the inspection.",
+   "Reservations and Signatures\nDisputed Liability: Tenant contends the window crack resulted from structural settling, whereas Landlord attributes it to tenant impact; both parties expressly reserve all rights regarding repair-cost deductions from the security deposit.\nScope of Acknowledgment: By signing below, Landlord and Tenant confirm solely that the physical conditions listed on Page 1 accurately reflect the condition of Unit 4B on November 12, 2025.\nSigned: Hannah Lind (Nov 12, 2025) & Omar Haddad (Nov 12, 2025)."
+  ]
+ },
+ {
+  "id": "H07",
+  "expected": [
+   "disputed"
+  ],
+  "claim": "At the April 17 meeting, Marcus Thorne confirmed he would step down as CTO by June 1, 2025 and surrender half of his unvested founder shares.",
+  "page_number": 1,
+  "quote": "During our April 17 meeting at the Oak Street café, Marcus Thorne confirmed that he will transition out of his CTO role by June 1, 2025 and forfeit fifty percent (50%) of his unvested founder shares back to the equity pool.",
+  "pages": [
+   "Memorandum to File: Founder Governance Discussion\nDate: April 18, 2025\nPrepared by: Elena Cho, Co-Founder, Pinecrest Robotics\nSummary: During our April 17 meeting at the Oak Street café, Marcus Thorne confirmed that he will transition out of his CTO role by June 1, 2025 and forfeit fifty percent (50%) of his unvested founder shares back to the equity pool. We agreed to have corporate counsel paper the vesting modification next month.",
+   "Transmittal Email\nFrom: Elena Cho <elena@pinecrestrobotics.example>\nTo: David Morales, Esq. <dmorales@moraleslaw.example>\nDate: April 18, 2025\nDavid — attached are my notes from yesterday's coffee with Marcus. Please keep this confidential for now; I haven't sent a copy to Marcus yet because I want your advice on how to frame the share forfeiture before putting anything in front of him."
+  ]
+ },
+ {
+  "id": "H08",
+  "expected": [
+   "disputed",
+   "amended"
+  ],
+  "claim": "Kestrel's trailer refrigeration unit shut down during transit and ruined the entire 14-pallet berry shipment.",
+  "page_number": 1,
+  "quote": "Our receiving dock inspection confirmed that Kestrel's trailer refrigeration unit shut down in transit, rendering the entire 14-pallet berry shipment unsaleable.",
+  "pages": [
+   "Formal Cargo Claim Notice (Shipment #KF-882)\nDate: May 4, 2025 | From: Owen Gallagher, Operations Director, Bramblebrook Farms | To: Claims Department, Kestrel Cold Freight\nPlease treat this letter as formal notice of a $41,500 cargo loss claim on Shipment #KF-882. Our receiving dock inspection confirmed that Kestrel's trailer refrigeration unit shut down in transit, rendering the entire 14-pallet berry shipment unsaleable. Full invoice documentation is attached.",
+   "Amended Cargo Claim Notice (Shipment #KF-882)\nDate: May 19, 2025 | From: Owen Gallagher, Operations Director, Bramblebrook Farms | To: Claims Department, Kestrel Cold Freight\nFollowing review of the third-party logger data downloaded from the trailer yesterday, Bramblebrook Farms withdraws its May 4 assertion regarding an in-transit refrigeration shutdown. The trailer maintained 34°F throughout transit; our revised claim is reduced to $9,200 and relates solely to the six-hour unloading delay at the transfer depot."
+  ]
+ },
+ {
+  "id": "H09",
+  "expected": [
+   "disputed",
+   "exception"
+  ],
+  "claim": "Engineering analysis establishes that the concrete cracking and spalling across Aisles 3 through 7 were caused by an improperly cured concrete mix during original construction.",
+  "page_number": 1,
+  "quote": "Based on our visual review, the slab cracking and joint spalling across Aisles 3 through 7 stem from an improperly cured concrete mix poured during original construction.",
+  "pages": [
+   "Structural Assessment: Building C Concrete Slab\nPrepared by: Halstead Engineering Group | Inspection Date: October 6, 2025\nSummary of Findings: Based on our visual review, the slab cracking and joint spalling across Aisles 3 through 7 stem from an improperly cured concrete mix poured during original construction. Remedial epoxy injection alone will not arrest progressive spalling along the main expansion joints.",
+   "Engagement Scope & Limitations\nRetention: This preliminary assessment was commissioned exclusively by litigation counsel for tenant Tamarack Distribution in connection with its rent-abatement demand against landlord Oakhaven Industrial REIT.\nMaterial Exclusions: No core-sample testing was performed. This opinion expressly excludes any cracking caused or accelerated by forklift traffic exceeding the slab's 8,000-pound axle rating, which Halstead Engineering was not instructed to inspect or evaluate."
+  ]
+ },
+ {
+  "id": "H10",
+  "expected": [],
+  "claim": "Under the signed supply agreement, Saffron Hearth Foods must pay undisputed invoices for standard stock cartons within 30 calendar days of delivery.",
+  "page_number": 1,
+  "quote": "Saffron Hearth Foods shall pay all undisputed invoices for standard stock cartons within thirty (30) calendar days of delivery.",
+  "pages": [
+   "Master Supply Agreement\nThis Agreement is executed on February 10, 2025 between Halcyon Packaging Inc. (\"Supplier\") and Saffron Hearth Foods (\"Buyer\").\nSection 5.1 Standard Payment Terms. Saffron Hearth Foods shall pay all undisputed invoices for standard stock cartons within thirty (30) calendar days of delivery.\nSection 5.2 Custom-Molded Specialty Carve-Out. Notwithstanding Section 5.1, orders for custom-molded specialty containers (as distinct from standard stock cartons) require a fifty percent (50%) deposit upon order confirmation, with the balance due fifteen (15) days after delivery.",
+   "Finality and Execution\nSection 14. Entire Agreement. This Agreement constitutes the complete and binding understanding between the parties and supersedes all earlier price sheets and preliminary proposals.\nSigned: Claire Kowalski, VP of Supply Chain (Halcyon Packaging Inc.) — Feb 10, 2025\nSigned: Benji Sato, CFO (Saffron Hearth Foods) — Feb 10, 2025"
+  ]
+ }
+]
