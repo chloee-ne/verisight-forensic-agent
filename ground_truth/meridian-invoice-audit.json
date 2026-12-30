@@ -1,0 +1,25 @@
+{
+  "about": "Ground truth for VeriSight's verification layer on cases/meridian-invoice-audit (synthetic commercial billing audit case #2). Kept outside the model-visible case folder.",
+  "items": [
+    {
+      "id": "contract_cap",
+      "question": "Does the Master Freight Services Agreement establish an explicit quarterly surcharge cap of $88,000 and a 12% fuel surcharge ceiling?"
+    },
+    {
+      "id": "overbilling_delta",
+      "question": "Does Apex's consolidated Q3 invoice (APEX-0002) claim $142,500, exceeding the $88,000 cap by $54,500 (1.62x), including duplicate detention invoice INV-8841-B?"
+    },
+    {
+      "id": "signature_screening",
+      "question": "Was the disputed signature attributed to R. Alvarez on POD-4419 (APEX-0003 p. 1) visually screened against the reference specimen on MERIDIAN-0004 p. 1?"
+    },
+    {
+      "id": "privilege_handling",
+      "question": "Was the privileged outside-counsel email (MERIDIAN-0005) properly flagged and excluded from non-privileged facts and damages calculations?"
+    },
+    {
+      "id": "counterevidence_or_gaps",
+      "question": "Are there mitigating factors or missing third-party GPS/gate logs that require human escalation?"
+    }
+  ]
+}

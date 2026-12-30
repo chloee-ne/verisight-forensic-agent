@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import csv
+import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +14,8 @@ from unittest import mock
 from agent_kit import client as api_client
 from agent_kit import settings
 from agent_kit.tools import check_signatures, quantify_damages
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class MultiProviderClientTests(unittest.TestCase):
@@ -111,25 +116,48 @@ class FinancialSensitivityAndCsvTests(unittest.TestCase):
 
 class SignaturePreprocessingTests(unittest.TestCase):
     def test_preprocess_returns_bytes_and_metadata(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            img_path = Path(tmp) / "sample.png"
-            # Minimal 1x1 PNG bytes
-            img_path.write_bytes(
-                b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
-                b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0"
-                b"\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82"
-            )
-            raw, meta = check_signatures.preprocess_signature_image(
-                img_path, enhance_scan=False, region_hint="full"
-            )
-            self.assertGreater(len(raw), 0)
-            self.assertFalse(meta["applied"])
+        pod_img = REPO_ROOT / "cases" / "meridian-invoice-audit" / "documents" / "pages" / "APEX-0003-p1.png"
+        self.assertTrue(pod_img.is_file())
+        raw, meta = check_signatures.preprocess_signature_image(
+            pod_img, enhance_scan=False, region_hint="full"
+        )
+        self.assertGreater(len(raw), 0)
+        self.assertFalse(meta["applied"])
 
-            enhanced, meta2 = check_signatures.preprocess_signature_image(
-                img_path, enhance_scan=True, region_hint="signature_block"
-            )
-            self.assertGreater(len(enhanced), 0)
-            self.assertTrue(meta2["enhance_scan_requested"])
+        enhanced, meta2 = check_signatures.preprocess_signature_image(
+            pod_img, enhance_scan=True, region_hint="signature_block"
+        )
+        self.assertGreater(len(enhanced), 0)
+        self.assertTrue(meta2["enhance_scan_requested"])
+        if meta2["applied"]:
+            self.assertIn("output_size", meta2)
+        else:
+            self.assertEqual("pillow_unavailable_or_unreadable_image", meta2.get("fallback_reason"))
+        self.assertEqual("signature_block", meta2["region_hint"])
+
+
+class SecondCaseAndLiveAblationTests(unittest.TestCase):
+    def test_meridian_case_and_ground_truth_exist(self) -> None:
+        case_dir = REPO_ROOT / "cases" / "meridian-invoice-audit"
+        self.assertTrue((case_dir / "objective.md").is_file())
+        pdfs = sorted((case_dir / "documents").glob("*.pdf"))
+        self.assertEqual(5, len(pdfs))
+        gt_path = REPO_ROOT / "ground_truth" / "meridian-invoice-audit.json"
+        gt = json.loads(gt_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(gt.get("items", [])), 5)
+
+    def test_live_ablation_dry_run_outputs_valid_json(self) -> None:
+        script = REPO_ROOT / "agent" / "benchmark" / "run_live_ablation.py"
+        proc = subprocess.run(
+            [sys.executable, str(script), "--dry-run"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        payload = json.loads(proc.stdout)
+        self.assertEqual("dry_run_offline_fixture", payload["mode"])
+        self.assertEqual(1.0, payload["verification_on"]["citation_precision"])
+        self.assertEqual(0, payload["verification_on"]["privilege_leaks"])
 
 
 if __name__ == "__main__":
