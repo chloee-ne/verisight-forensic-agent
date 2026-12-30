@@ -74,9 +74,8 @@ Use the documents below as the controlled execution package. Do not mark a gate 
 - Real IdP, MFA, role and revocation test plan: [IDP_INTEGRATION_TEST_PLAN.md](IDP_INTEGRATION_TEST_PLAN.md); record results in [IDP_TEST_RESULTS.csv](templates/IDP_TEST_RESULTS.csv).
 - Provider/endpoint due diligence: [PROVIDER_DUE_DILIGENCE.md](PROVIDER_DUE_DILIGENCE.md).
 - Security and privacy testing scope: [SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md](SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md); use [SECURITY_PRIVACY_REVIEW.md](SECURITY_PRIVACY_REVIEW.md) for the review worksheet.
-- AWS remote WORM implementation and deployment: [REMOTE_WORM_AWS_S3.md](REMOTE_WORM_AWS_S3.md), [CloudFormation bucket/KMS template](../infra/aws/audit-bucket.yaml), and [writer IAM policy template](../infra/aws/audit-writer-policy.template.json).
-- Independent validation execution: [INDEPENDENT_VALIDATION_EXECUTION_PLAN.md](INDEPENDENT_VALIDATION_EXECUTION_PLAN.md), [annotation template v2](../benchmark/independent_validation_annotation_template_v2.csv), and [study manifest template](../benchmark/independent_validation_manifest_template.json).
-- Rights-chain and marketplace decision: [COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md](COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md) and [AGENSI_SKILL_RELEASE_CHECKLIST.md](AGENSI_SKILL_RELEASE_CHECKLIST.md).
+- AWS remote WORM implementation and deployment: [REMOTE_WORM_AWS_S3.md](REMOTE_WORM_AWS_S3.md), [CloudFormation bucket/KMS template](../../infra/aws/audit-bucket.yaml), and [writer IAM policy template](../../infra/aws/audit-writer-policy.template.json).
+- Independent validation execution: [INDEPENDENT_VALIDATION_EXECUTION_PLAN.md](INDEPENDENT_VALIDATION_EXECUTION_PLAN.md), [annotation template v2](../../benchmark/independent_validation_annotation_template_v2.csv), and [study manifest template](../../benchmark/independent_validation_manifest_template.json).
 - Master evidence register: [RELEASE_GATE_EVIDENCE_REGISTER.csv](templates/RELEASE_GATE_EVIDENCE_REGISTER.csv).
 - Final approval record: [RELEASE_DECISION_RECORD_TEMPLATE.md](templates/RELEASE_DECISION_RECORD_TEMPLATE.md).
 
