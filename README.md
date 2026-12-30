@@ -6,7 +6,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Live Interactive Preview](https://img.shields.io/badge/Demo-Interactive%20Preview-0ea5e9)](https://chloee-ne.github.io/verisight-forensic-agent/)
 [![Sample Dossier](https://img.shields.io/badge/Report-Two--Stage%20HITL%20Dossier-22c55e)](docs/VeriSight_Forensic_Report.html)
-[![90s Pitch Script](https://img.shields.io/badge/Pitch-90s%20Demo%20Script-a855f7)](docs/DEMO_PITCH_90S.md)
 
 ![VeriSight AI Interactive Preview](docs/assets/verisight_demo_preview.gif)
 
@@ -106,7 +105,8 @@ The active Python application lives under a single runtime root: `agent/`.
 | `agent/tests/` | Unit test suite (`fake_model.py`, security controls, damages modeling, multi-provider & Case #2 tests) |
 | `cases/` | Two synthetic demonstration cases (`northbridge-v-caldera/` & `meridian-invoice-audit/`) |
 | `ground_truth/` | Held-out evaluation references (isolated from model-visible case folders) |
-| `docs/` | Interactive GitHub Pages preview (`index.html`), two-stage sample dossier, visual assets, 90s pitch script, and security runbooks |
+| `docs/` | Interactive GitHub Pages preview (`index.html`), two-stage sample dossier, visual assets, and `governance/` security runbooks |
+| `benchmark/` & `world/` | Independent validation annotation templates and Case #1 follow-up evidence generation utilities |
 | `ui/` | Local Agent Console (`ui.py`, serves live console at `/` and Interactive Workspace at `/preview`) |
 | `integrations/agensi/` | Separate Agensi Skill marketplace bundle |
 | `scripts/` | Repo utilities (`build_verisight_skill_zip.py`, `cleanup_remote_branches.sh`) |
@@ -123,7 +123,16 @@ cp .env.example .env          # Configure MODEL_PROVIDER and API key
 ./helper verify RUN_ID --memo
 ```
 
-For full security, signed matter approval, OIDC reviewer setup, privilege cleanup, and production-readiness checklists, see [VERIFICATION.md](VERIFICATION.md), [ESCALATION_RULES.md](ESCALATION_RULES.md), [CASE_APPROVAL.md](docs/CASE_APPROVAL.md), [REVIEWER_AUTH.md](docs/REVIEWER_AUTH.md), and [PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md).
+For full security, signed matter approval, OIDC reviewer setup, privilege cleanup, and production-readiness checklists, see [VERIFICATION.md](VERIFICATION.md), [ESCALATION_RULES.md](ESCALATION_RULES.md), [CASE_APPROVAL.md](docs/governance/CASE_APPROVAL.md), [REVIEWER_AUTH.md](docs/governance/REVIEWER_AUTH.md), and [PRODUCTION_READINESS.md](docs/governance/PRODUCTION_READINESS.md).
+
+## Key Engineering Contributions & Acknowledgments
+
+Built as an independent portfolio and hackathon project starting from a Meta Global AI Developer Hackathon workshop scaffold, with the following original architecture and extensions:
+- **Multi-Provider Client Adapter:** OpenAI-compatible routing across Meta (`muse-spark-1.3` + `sam-3.1`), Google Gemini, OpenAI, local Ollama, and custom endpoints (`agent/agent_kit/client.py`).
+- **Forensic Accounting & Sensitivity Engine:** Exact `Decimal` liability-cap modeling, 3-scenario sensitivity matrix, direct vs. consequential decomposition, simple pre-judgment interest, and audit-ready CSV reconciliation (`agent/agent_kit/tools/quantify_damages.py`).
+- **Quantitative Verification & Ablation Suite:** Deterministic Baseline vs. VeriSight comparison (`compare_baseline_vs_verisight.py`) and paired live ablation runner (`run_live_ablation.py`).
+- **Multi-Domain Generalization & Visual Screening:** Second complete synthetic dispute (*Meridian Logistics v. Apex Freight*) with held-out ground truth, plus optional scan autocontrast & `signature_block` cropping (`check_signatures.py`).
+- **Interactive Replay UI & Two-Stage HITL Dossier:** Step-by-step trace replay, unlocked sample HTML/CSV exports on GitHub Pages, local `/preview` sync, and 350+ automated unit/integration tests.
 
 ## License & Prototype Notice
 
