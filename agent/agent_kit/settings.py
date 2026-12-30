@@ -5,12 +5,22 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from .client import resolve_provider
+
 _TRUE = {"on", "1", "true", "yes"}
 
 
+def model_provider() -> str:
+    """Configured model provider preset (meta, gemini, openai, ollama, custom)."""
+    return resolve_provider().name
+
+
 def model() -> str:
-    """The model the agent talks to (MODEL_API_MODEL, default muse-spark-1.3)."""
-    return os.environ.get("MODEL_API_MODEL") or "muse-spark-1.3"
+    """The model the agent talks to (MODEL_API_MODEL, or provider default)."""
+    explicit = os.environ.get("MODEL_API_MODEL", "").strip()
+    if explicit:
+        return explicit
+    return resolve_provider().default_model
 
 
 def sam_model() -> str:

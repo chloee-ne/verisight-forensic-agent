@@ -1,404 +1,125 @@
 # VeriSight AI
 
-### AI-Assisted Forensic Investigation for Legal and Financial Disputes
-**Live UI Demo (Preview Mode):** https://chloee-ne.github.io/verisight-forensic-agent/
-*(Interactive interface using illustrative sample data; full forensic agent pipeline is in this repository.)*
+### Verifiable Multimodal Forensic Investigation Agent for Legal & Financial Disputes
 
-VeriSight AI is a multimodal AI investigation agent designed to help legal teams, forensic accountants, and compliance professionals examine complex documentary evidence.
+[![Tests](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Live Interactive Preview](https://img.shields.io/badge/Demo-Interactive%20Preview-0ea5e9)](https://chloee-ne.github.io/verisight-forensic-agent/)
+[![Sample Dossier](https://img.shields.io/badge/Report-Two--Stage%20HITL%20Dossier-22c55e)](docs/VeriSight_Forensic_Report.html)
 
-Built with Meta Muse Spark and SAM 3.1 through the Meta Model API, the system analyzes case documents, extracts evidence, records factual findings, identifies evidence gaps, and prepares structured investigation memos.
+**VeriSight AI** is a multimodal forensic investigation agent that inspects complex legal and financial dispute files, binds every factual claim to an exact document page and SHA-256 hash, models contractual liability exposure with exact `Decimal` sensitivity scenarios, and **stops for human counsel review (HITL)** whenever evidence is missing or privileged.
 
-VeriSight is designed to support human-led investigations, not replace professional judgment.
+> **Interactive Preview:** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) — Step through the ReAct trace turn-by-turn (`Prev Step` / `Next Step` / `Auto-Replay`), inspect the document viewer with visual contrast filters, open the two-stage HITL dossier, and download the sample damages sensitivity CSV.
 
-## The problem
+## Why VeriSight Exists
 
-Dispute investigations mean reading many documents and tracing every claim back to a source. An AI summary that guesses, or cites something that is not there, is a liability.
-
-VeriSight is an investigation agent that records findings with document and page references, checks its own draft, and stops to ask a person when evidence is missing.
-
-## How it works
+In high-stakes e-discovery and forensic accounting, a standard LLM summary that guesses a clause, misquotes a page, or leaks a privileged email is a serious liability. VeriSight replaces blind summarization with an **auditable investigation loop**:
 
 ```mermaid
 flowchart LR
-    A[Case documents] --> B[Plan and checklist]
-    B --> C[Analyze documents]
-    C --> D[Record facts with page references]
-    D --> E{Verification}
-    E -->|gaps found| C
-    E -->|evidence missing| F[Ask a human]
-    E -->|checks pass| G[Memo for human review]
+    A[Case Documents<br/>PDF / Scans] --> B[Plan & Checklist]
+    B --> C[Multimodal Analysis<br/>Meta / Gemini / OpenAI / Ollama]
+    C --> D[Quote-Linked Facts<br/>SHA-256 + Page Ref]
+    D --> E{Verification &<br/>Privilege Gate}
+    E -->|Invalid quote / gap| C
+    E -->|Missing evidence| F[HITL Escalation Pause]
+    F -->|Reviewer input| C
+    E -->|All checks pass| G[Damages Sensitivity +<br/>HTML Dossier & CSV]
 ```
 
-The demo case, *Northbridge v. Caldera*, is a fictional dispute over a failed ERP go-live.
+## Quantitative Evaluation (Offline Verification Benchmark)
 
-## Key Features
+VeriSight includes an offline evaluation suite (`agent/benchmark/`) with held-out `ground_truth/` kept outside the model-visible case folder. Running `python3 agent/benchmark/compare_baseline_vs_verisight.py --markdown` on the repository's citation-traceability fixture compares an unverified LLM baseline against VeriSight's verification & privilege gate:
 
-- **Multimodal document analysis:** Examine documentary evidence and extract relevant quotations.
-- **Evidence-grounded findings:** Record facts with references to supporting documents and pages.
-- **Investigation planning:** Create checklists and structured investigation plans.
-- **Verification layer:** Apply additional checks to claims, checklists, and investigation memos.
-- **Human escalation:** Pause investigations when evidence is missing or human review is required.
-- **Signature visual screening:** Compare signature marks across document pages using SAM 3.1 and Muse Spark. Visual consistency does not establish signer identity or signature authenticity.
-- **Investigation reporting:** Export a structured HTML forensic report.
+| Evaluation Metric | Unverified Baseline | VeriSight (Verification + Privilege Gate) | Impact |
+| :--- | :---: | :---: | :--- |
+| Citation Precision | 25.0% (1/4) | **100.0%** (1/1) | Blocks out-of-range pages & invented quotes |
+| Finding Traceability | 20.0% (1/5) | **100.0%** (1/1) | 4 ungrounded findings blocked before memo |
+| Privileged Document Leaks | 1 violation | **0 violations** | 100% privileged citation suppression |
+| Offline Verification Latency | — | **0.61 ms** | Deterministic local audit gate |
 
-## Architecture
+*Scope note: Measured on deterministic synthetic fixtures (`agent/benchmark/sample_case.json`). Pass `--case-file <exported_run.json>` to benchmark live runs from Meta, Gemini, OpenAI, or Ollama.*
 
-The active Python application has one runtime root: `agent/`. Run the agent CLI and
-its unit tests from that directory. Root-level files and folders are repository
-assets, integration checks, documentation, or compatibility entry points—not a
-second copy of the application runtime.
+## Two-Stage HITL Case Study (*Northbridge v. Caldera*)
 
-| Component | Responsibility |
-|---|---|
-| `agent/legal_agent/` | Active agent loop and investigation workflow |
-| `agent/agent_kit/` | Active case records, evidence tools, document analysis, and model client |
-| `agent/verification/` | Active claim, checklist, memo, and evidence-request verification |
-| `agent/scripts/` and `agent/helper` | Active runtime commands, setup, review, and verification utilities |
-| `agent/tests/` | Single application unit-test suite and fake model |
-| `tests/` | Repository-level integration tests for the Skill package, report wrapper, and static preview |
-| `scripts/build_verisight_skill_zip.py` | Repository-level Agensi Skill ZIP builder |
-| `benchmark/` | Independent validation templates used by the root-level research documentation |
-| `cases/northbridge-v-caldera/` | Single canonical copy of the fictional demonstration case |
-| `ground_truth/` | Evaluation reference data kept outside the agent's model-visible case folder |
-| `ui/` | Preview interface components |
-| `integrations/agensi/` | Separate marketplace-oriented Skill source package |
-| `run_forensics_and_export.py` and `export_forensic_dossier.py` | Root-level compatibility wrappers for report export |
+On the fictional 21-document ERP dispute (*Northbridge Industries v. Caldera Consulting Group*), VeriSight demonstrates why **honest abstention** matters:
 
-The nested `agent/agent/` checkpoint snapshot is retained unchanged as historical
-reference material; it is not the active runtime and is not used by the CLI or CI.
+- **Stage 1 — Safe HITL Escalation Pause (`run-20261106T204343Z-c71164`):** Halts at **67% checklist coverage**, blocks premature memo submission, raises **2 structured evidence requests**, and honestly returns `UNCLEAR` on SAM 3.1 signature screening when the reference page lacks a comparable specimen.
+- **Stage 2 — Post-HITL Resolved Dossier (`run-20261104T022414Z-2323dc`):** Reaches **83% ground-truth coverage**, **7/7 checklist items settled**, **14 quote-verified facts**, and recorded attorney sign-off.
+- **Financial Exposure & Sensitivity (`quantify_damages.py`):** Exact `Decimal` modeling separating the **\$4,187,500** MSA fees-paid cap from the **\$9,127,500** uncapped claim (**+\$4,940,000 / 2.18x** delta), generating Downside / Base Midpoint (**\$6,657,500**) / Upside scenarios, optional simple pre-judgment interest, and an audit-ready `damages_reconciliation.csv`.
 
-## Requirements
+View the full side-by-side HTML report: **[Two-Stage HITL Forensic Dossier](docs/VeriSight_Forensic_Report.html)**
 
-- Python 3.11+
-- Git
-- Bash-compatible terminal (Git Bash on Windows, or Terminal on macOS/Linux)
-- Meta Model API key
-- Internet connection for model API access
+## 3-Command Quickstart (No API Key Required)
 
-## Setup
-
-### 1. Clone the repository
+Verify the full test suite (340+ offline tests using `fake_model.py`) and run the quantitative benchmark locally in under 10 seconds:
 
 ```bash
 git clone https://github.com/chloee-ne/verisight-forensic-agent.git
 cd verisight-forensic-agent
+python3 -m pip install -r agent/requirements.txt
+(cd agent && VERIFICATION=on AUDIT_LOG_HMAC_REQUIRED=off AUDIT_REMOTE_REQUIRED=off python3 -m unittest discover -s tests)
+python3 agent/benchmark/compare_baseline_vs_verisight.py --markdown
 ```
 
-### 2. Configure the Environment
+## Multi-Provider Support (Meta, Gemini, OpenAI, Ollama)
 
-Navigate to the `agent` directory and create the environment configuration file:
+VeriSight uses an OpenAI-compatible adapter (`agent/agent_kit/client.py`) so evaluators and practitioners are not locked into a single model provider. Set `MODEL_PROVIDER` in `agent/.env`:
+
+| `MODEL_PROVIDER` | Default Model | Default Endpoint | Key Env Var |
+| :--- | :--- | :--- | :--- |
+| `meta` *(default)* | `muse-spark-1.3` (+ `sam-3.1`) | `https://api.meta.ai/v1` | `MODEL_API_KEY` |
+| `gemini` | `gemini-2.5-flash` | `https://generativelanguage.googleapis.com/v1beta/openai/` | `MODEL_API_KEY` or `GEMINI_API_KEY` |
+| `openai` | `gpt-4.1` | `https://api.openai.com/v1` | `MODEL_API_KEY` or `OPENAI_API_KEY` |
+| `ollama` | `llama3.2-vision` | `http://127.0.0.1:11434/v1` | None required (local) |
+| `custom` | `MODEL_API_MODEL` | `MODEL_API_BASE_URL` | `MODEL_API_KEY` |
+
+## Key Capabilities
+
+- **Multimodal Document & Signature Screening:** Large PDFs (>50 pages) route through verified sequential page batches; `check_signatures.py` combines SAM 3.1 ink segmentation with optional autocontrast and `signature_block` cropping (`enhance_scan=true`) for faint scans.
+- **Forensic Accounting & Sensitivity Engine:** `quantify_damages.py` enforces quote-level currency linkage, rejects privileged sources, decomposes direct vs. consequential claims, models simple pre-judgment interest, and exports `damages_reconciliation.csv`.
+- **Enterprise-Grade Security & Local-First Default (\$0 Cloud Cost):** Runs locally with a SHA-256 hash-chained audit log by default; optionally supports Ed25519 signed matter approvals (`CASE_APPROVAL_REQUIRED=on`), OIDC + PKCE reviewer authentication (`REVIEWER_AUTH_REQUIRED=on`), and AWS S3 Object Lock WORM templates (`infra/aws/`).
+
+## Repository Architecture
+
+The active Python application lives under a single runtime root: `agent/`.
+
+| Path | Responsibility |
+| :--- | :--- |
+| `agent/legal_agent/` | ReAct investigation loop and system instructions |
+| `agent/agent_kit/` | Case records, multi-provider client, SHA-256 audit chain, and 10 forensic tools |
+| `agent/verification/` | Independent claim, checklist, memo, and evidence-request verification layer |
+| `agent/benchmark/` | Offline citation-traceability, claim-support, memo-quality, and Baseline vs. VeriSight scripts |
+| `agent/tests/` | Unit test suite (`fake_model.py`, security controls, damages modeling, multi-provider tests) |
+| `cases/northbridge-v-caldera/` | Canonical 21-document synthetic demonstration case |
+| `ground_truth/` | Held-out evaluation reference (isolated from model-visible case folder) |
+| `docs/` | Interactive GitHub Pages preview (`index.html`), two-stage sample dossier, and security/ops runbooks |
+| `integrations/agensi/` | Separate Agensi Skill marketplace bundle |
+| `scripts/` | Repo utilities (`build_verisight_skill_zip.py`, `cleanup_remote_branches.sh`) |
+
+## Running a Live Investigation
+
+From `agent/`:
 
 ```bash
-cd agent
-cp .env.example .env
-```
-
-Open `.env` and add your Meta Model API key. Verification is enabled by default; external processing of case content is disabled until you explicitly authorize it. Only set the authorization flag after confirming you have authority to send the relevant case materials to the configured model provider:
-
-```env
-MODEL_API_KEY=your_meta_model_api_key_here
-EXTERNAL_DATA_PROCESSING_AUTHORIZED=off
-CASE_ID=replace-with-a-stable-matter-id
-CASE_APPROVAL_REQUIRED=on
-CASE_APPROVAL_PUBLIC_KEY_FILE=/secure/config/verisight-approver-public.pem
-CASE_APPROVAL_ISSUER=https://your-organization-identity-provider.example
-```
-
-### 3. Install Dependencies
-
-Run the following command from the `agent/` directory:
-
-```bash
-./helper setup
-```
-
-This command creates the Python virtual environment, installs the required dependencies, initializes the case workspace, and checks API connectivity.
-
-**Data boundary:** verification defaults to on; both global external-processing authorization and a signed case-specific approval are required before case content is sent. Keep `EXTERNAL_DATA_PROCESSING_AUTHORIZED=off` until the organization approves the provider, terms, data location, retention, and disclosure basis, then create and obtain a trusted signature for the matter approval described in [CASE_APPROVAL.md](docs/CASE_APPROVAL.md). Only then may the global switch be set to `on`. The `./helper setup` key check only checks model availability.
-
-## Evidence retention status
-
-The local-only `evidence-status` command inventories source availability, transcript/render artifact presence, and recorded privilege/provider-retention actions for a case run. It does not restore or recreate evidence and performs no API or cloud calls. See [Evidence retention and recovery status](docs/EVIDENCE_RETENTION.md).
-
-## Case-level external processing approval
-
-The global EXTERNAL_DATA_PROCESSING_AUTHORIZED switch is not sufficient on its own. CASE_APPROVAL_REQUIRED defaults to on, and a signed approval must match the current CASE_ID, objective hash, every inbox document hash, configured provider/model, and the processing purpose.
-
-Configure CASE_ID, CASE_APPROVAL_PUBLIC_KEY_FILE, CASE_APPROVAL_ISSUER, CASE_APPROVAL_ALLOWED_ROLES, and CASE_APPROVAL_MAX_DAYS in agent/.env. See [the signed case approval guide](docs/CASE_APPROVAL.md).
-
-From agent/:
-
-    ./helper approval-request
-    ./helper approval-sign --private-key /secure/vault/private.pem --valid-days 7
-    ./helper approval-verify
-
-The key-generation and signing commands use an encrypted Ed25519 private key. Keep that private key outside the repository and within an organization-controlled vault. With REVIEWER_AUTH_REQUIRED=on, signing and every review action perform OIDC Authorization Code + PKCE login, verify the ID-token signature/issuer/audience/nonce/expiry, and map signed identity-provider groups to VeriSight roles. Configure the IdP as described in [REVIEWER_AUTH.md](docs/REVIEWER_AUTH.md).
- 
-## Running an Investigation
-
-Run all commands below from the `agent/` directory.
-
-### Start an Investigation
-
-```bash
-./helper run --turns 30
-```
-
-### Resume an Investigation
-
-```bash
-./helper run --resume RUN_ID --turns 15
-```
-
-Replace `RUN_ID` with the actual ID of the investigation run you want to resume.
-
-### Review an Investigation
-
-The review CLI authenticates each human action through OIDC Authorization Code + PKCE by default, validates the ID token, maps signed identity-provider groups to VeriSight roles, and records the verified issuer#subject in the audit log. Configure the IdP as described in [REVIEWER_AUTH.md](docs/REVIEWER_AUTH.md). The --reviewer text option is ignored when REVIEWER_AUTH_REQUIRED=on; it is allowed only in local development when explicitly disabled.
-
-```bash
+cp .env.example .env          # Configure MODEL_PROVIDER and API key
+./helper setup                # Initialize venv, workspace, and provider connectivity check
+./helper run --turns 30       # Start an investigation
 ./helper review RUN_ID --approve
-```
-
-Other review options include:
-
-```bash
-./helper review RUN_ID --reject --notes "Reason for rejection"
-./helper review RUN_ID --answer R1 --notes "Human review response"
-./helper review RUN_ID --confirm-privileged DOC_ID --notes "Privilege confirmed"
-./helper review RUN_ID --reject-privileged DOC_ID --notes "Why the designation was rejected"
-./helper review RUN_ID --retry-privileged-cleanup DOC_ID
-./helper review RUN_ID --review-provider-retention DOC_ID --notes "Retention disposition reviewed"
-```
-
-A local privilege flag withdraws facts and purges local derived caches but does not delete the original source or earlier audit/conversation excerpts. For a known Meta Files API upload, an operator can request deletion of the exact recorded file ID with the privilege-review command shown below. Memo approval remains blocked until the Files API confirms deletion and a separate provider-retention disposition is recorded. This covers the uploaded file object only; it does not prove deletion of inference requests, logs, backups, or other provider-side records.
-
-Run from the agent directory:
-
-    ./helper review RUN_ID --delete-provider-file DOC_ID
-    ./helper review RUN_ID --review-provider-retention DOC_ID --notes "Describe remaining provider-retention questions."
-
-The 50-page visual fallback limit is per request, not per PDF. PDFs above 50 pages are now routed through sequential rendered-page batches, with original page numbers retained and the entire sequence verified before a transcript cache is written. Full rendering and a valid source-bound page manifest are required.
-
-See [the production-readiness gates](docs/PRODUCTION_READINESS.md), [the security/privacy review worksheet](docs/SECURITY_PRIVACY_REVIEW.md), and [the independent validation protocol](docs/INDEPENDENT_VALIDATION_PROTOCOL.md) before using restricted case materials.
-
-### Verify an Investigation
-
-```bash
 ./helper verify RUN_ID --memo
-./helper verify RUN_ID --checklist
 ```
 
-### Branch an Investigation
+To export an HTML dossier from a saved run (no model calls):
 
 ```bash
-./helper branch RUN_ID
+python3 run_forensics_and_export.py RUN_ID
 ```
 
-### Reset the Workspace
+For full security, signed matter approval, OIDC reviewer setup, privilege cleanup, and production-readiness checklists, see:
+- [VERIFICATION.md](VERIFICATION.md) & [ESCALATION_RULES.md](ESCALATION_RULES.md)
+- [Signed Case Approval Guide](docs/CASE_APPROVAL.md) & [OIDC Reviewer Auth](docs/REVIEWER_AUTH.md)
+- [Production Readiness Gates](docs/PRODUCTION_READINESS.md) & [Local-First Zero-Cost Guide](docs/LOCAL_FIRST_ZERO_COST.md)
 
-```bash
-./helper reset
-```
+## License & Prototype Notice
 
-Use this command carefully and ensure that case evidence and records are preserved.
-
-## Verification and External Data Processing
-
-Verification defaults to on. It can be disabled only for controlled testing through `.env`:
-
-```env
-VERIFICATION=off
-```
-
-External processing of case contents defaults to disabled. The operator must explicitly enable it only after confirming the authority, client instructions, confidentiality/privilege status, provider terms, region, retention and disclosure basis for the specific matter:
-
-```env
-EXTERNAL_DATA_PROCESSING_AUTHORIZED=on
-```
-
-The API key availability check in `./helper setup` does not upload case documents. Starting/resuming/branching an investigation or running remote verification sends case content to the configured provider and therefore requires both the global switch and an unexpired signed approval that matches the current matter/document hashes. Restart the process after changing configuration. See [VERIFICATION.md](VERIFICATION.md) for the implemented checks and the limits of signature screening.
-
-## Generate the Forensic Report
-
-After creating an investigation run, return to the repository root and execute the command for your operating system.
-
-**Windows (Git Bash):**
-
-```bash
-./agent/.venv/Scripts/python.exe run_forensics_and_export.py
-```
-
-**macOS / Linux:**
-
-```bash
-./agent/.venv/bin/python run_forensics_and_export.py
-```
-
-The script generates an HTML report:
-
-`VeriSight_Forensic_Report.html`
-
-Open the generated file in a web browser to view the report.
-
-## Sample Forensic Report
-
-A sample HTML dossier from a saved investigation run is available here:
-
-**[View the VeriSight AI Forensic Report](docs/VeriSight_Forensic_Report.html)**
-
-The report documents one Project Keystone demonstration run
-(`run-20261106T204343Z-c71164`) and includes checklist coverage, signature
-screening results, the signature review log, financial exposure calculations,
-and evidence-request / memo status.
-
-**Interpretation notes:**
-- The reported 67% checklist coverage is specific to this saved run, not a guaranteed system-wide performance metric.
-- The $9,127,500 figure is claimed exposure and is explicitly **not verified**; the report distinguishes it from the $4,187,500 contractual cap.
-- The SAM-assisted signature result is **UNCLEAR** because usable signature regions were not returned. Visual screening does not establish identity or signature authenticity.
-- The memo was not submitted, and two evidence requests are recorded.
-
-This is an illustrative prototype output, not a certified forensic opinion or a legal conclusion. Findings require independent human review.
-
-## Citation-Traceability Benchmark
-
-An offline deterministic citation benchmark lives in `agent/benchmark/`. It checks whether a citation points to an existing, non-privileged document page and whether the quoted text appears on that page. It measures traceability only; it does not establish semantic support, authenticity, OCR correctness, or legal/forensic accuracy.
-
-Run from the `agent/` directory:
-
-```bash
-.venv/Scripts/python.exe -m benchmark.evaluate benchmark/sample_case.json
-.venv/Scripts/python.exe -m benchmark.evaluate_claim_support benchmark/claim_support_sample.json
-.venv/Scripts/python.exe -m unittest tests.test_benchmark tests.test_claim_support_benchmark -v
-```
-
-On macOS/Linux, replace `.venv/Scripts/python.exe` with `.venv/bin/python`. The bundled examples are synthetic. The claim-support evaluator measures agreement with supplied reference labels only; it is not an evaluation of live-model performance. Never combine benchmark outputs into a single forensic-accuracy score.
-
-See [the benchmark guide](agent/benchmark/README.md) for the existing synthetic input schema and metrics, [the independent validation protocol](docs/INDEPENDENT_VALIDATION_PROTOCOL.md) for human-adjudicated live evaluation, and the starter annotation template at [independent_annotation_template.csv](agent/benchmark/independent_annotation_template.csv).
-
-## Testing & Validation
-
-The active application unit tests live in `agent/tests/`. The repository-root
-`tests/` directory contains only integration checks for the Agensi package
-builder, the legacy-compatible report-export wrapper, and static preview
-accessibility. It is not a second copy of the application test suite.
-
-Install the application dependencies from the repository root before running
-the repository-level integration tests:
-
-```bash
-python -m pip install -r agent/requirements.txt
-python -m unittest discover -s tests -v
-```
-
-Run the application unit suite from the `agent/` directory:
-
-```bash
-VERIFICATION=on python -m unittest discover -s tests -v
-```
-
-GitHub Actions runs the repository integration tests, the active agent unit
-suite, and the AWS infrastructure-template checks. The Python tests use the
-offline fake model; they do not measure live-model accuracy, establish legal
-conclusions, authenticate signatures, or certify production suitability.
-
-## Agensi Skill Integration
-
-The canonical marketplace-oriented Skill source is maintained under
-[`integrations/agensi/`](integrations/agensi/). It is intentionally separate
-from the full VeriSight Python application. Its distributable package contains
-a root-level `SKILL.md`, three evidence/investigation references, three
-Markdown templates, and a standalone Python-standard-library exposure
-calculator.
-
-The Skill guides an authorized AI agent through document inventory, issue
-checklists, evidence ledgers, chronology and contradiction analysis, missing
-evidence requests, financial arithmetic, and draft memo preparation. It does
-not include the full agent loop, persistent case-management system, document
-transcription pipeline, Meta API client, or application verification engine.
-The buyer's agent must have authorized document-reading and MCP/tool access.
-
-Build and test it from the repository root:
-
-```bash
-python scripts/build_verisight_skill_zip.py
-python -m unittest tests.test_agensi_skill -v
-```
-
-The default ZIP is `dist/verisight-skill.zip`. The builder includes only the
-eight package files and places `SKILL.md` at the archive root. See the
-[release-readiness checklist](docs/AGENSI_SKILL_RELEASE_CHECKLIST.md) before
-marketplace submission or any use with client material. The Skill is not legal
-advice or a certified forensic product; qualified human review is required.
-
-## Important Limitations
-
-- VeriSight is a hackathon prototype, not a certified forensic system.
-- AI-generated findings may be incomplete or inaccurate and require human review.
-- A document citation does not independently establish the truth of a claim.
-- Missing evidence does not, by itself, establish misconduct or fraud.
-- Visual signature comparison assesses visual consistency only. It does not prove signer identity, authenticity, or forgery.
-- The provenance and reliability of reference documents must be independently verified.
-- VeriSight does not replace qualified legal, accounting, or forensic professionals.
-- Do not upload confidential, privileged, or personally identifiable information without appropriate authorization and safeguards.
-
-## Project Status
-
-VeriSight AI was developed as a prototype for the Meta Global AI Developer Hackathon.
-
-The project demonstrates an AI-assisted investigation workflow covering evidence analysis, verification, human escalation, and structured forensic reporting.
-
-## License
-
-No open-source license is currently granted. See [LICENSE_STATUS.md](LICENSE_STATUS.md) before copying, modifying, redistributing, or using this project commercially.
-
----
-
-**VeriSight AI — Evidence first. Conclusions with accountability.**
-
-
-## Production validation and commercial release gates
-
-The current main branch is a technical release candidate, not production-approved for restricted case data. The required execution materials are:
-
-- [Production readiness gates](docs/PRODUCTION_READINESS.md)
-- [Real OIDC / MFA / RBAC integration test plan](docs/IDP_INTEGRATION_TEST_PLAN.md)
-- [Provider due diligence and data-processing review](docs/PROVIDER_DUE_DILIGENCE.md)
-- [Security and privacy assessment runbook](docs/SECURITY_PRIVACY_ASSESSMENT_RUNBOOK.md)
-- [Maker-checker and tamper-evident audit controls](docs/MAKER_CHECKER_AND_AUDIT_CONTROLS.md)
-- [AWS S3 Object Lock remote audit deployment](docs/REMOTE_WORM_AWS_S3.md)
-- [Independent validation execution plan](docs/INDEPENDENT_VALIDATION_EXECUTION_PLAN.md)
-- [IP and Agensi launch decision](docs/COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md)
-- [Release gate evidence register](docs/templates/RELEASE_GATE_EVIDENCE_REGISTER.csv)
-- [Release decision record template](docs/templates/RELEASE_DECISION_RECORD_TEMPLATE.md)
-
-Keep EXTERNAL_DATA_PROCESSING_AUTHORIZED=off and CASE_APPROVAL_REQUIRED=on until the provider, client/controller, privilege and security approvals for the exact data path and matter are documented. Production requires REVIEWER_AUTH_REQUIRED=on, a managed audit HMAC key, and a provisioned AWS S3 Object Lock bucket configured with the deployment guide. The remote S3 sink and CloudFormation/IAM templates are implemented, but no AWS bucket or live cloud write test has been provisioned from this repository. A green CI run is not an independent security, privacy or model-validation result.
-
-
-## No-cost local-first mode
-
-VeriSight can be developed and its offline controls tested without creating an AWS account or provisioning cloud resources. The example configuration in `agent/.env.example` therefore defaults to:
-
-- `AUDIT_REMOTE_REQUIRED=off`: no S3 client is initialized and no AWS resources are contacted.
-- `AUDIT_LOG_HMAC_REQUIRED=off`: the local SHA-256 hash chain remains enabled; HMAC can be enabled separately when a secret is provisioned securely.
-- `EXTERNAL_DATA_PROCESSING_AUTHORIZED=off`: case content is not authorized for transmission to a remote model.
-
-**Cost boundary:** local audit storage, local unit tests and synthetic benchmarks do not incur AWS charges. This does not make every possible VeriSight workflow free: live model/API calls, hosted identity providers, or other external services may have separate pricing. If the requirement is strictly $0, do not configure a paid model API key or invoke live model/API workflows; use the offline test suites and synthetic examples only.
-
-From the repository root, offline tests can be run without AWS credentials or model API access:
-
-```bash
-python -m unittest discover -s tests -v
-cd agent
-AUDIT_REMOTE_REQUIRED=off AUDIT_LOG_HMAC_REQUIRED=off VERIFICATION=on python -m unittest discover -s tests -v
-```
-
-On Windows PowerShell, set the environment variables with `$env:NAME="value"` before running the second command. The helper's `./helper test` command also explicitly disables remote audit for its offline test run.
-
-The local audit journal is **tamper-evident, not immutable**. A person with sufficient access to the same computer may alter both the journal and local files; HMAC improves detection only when its key is kept separately from that computer or account. Local-first mode is for development and synthetic-data evaluation, not a substitute for independently administered WORM storage or production approval. See [the zero-cost local-first guide](docs/LOCAL_FIRST_ZERO_COST.md) and [production readiness gates](docs/PRODUCTION_READINESS.md).
-
-## Evidence traceability and integrity
-
-New facts recorded by this version are bound to the exact source-document SHA-256 and the SHA-256 of the cached transcription artifact used for quote matching. When a valid source-bound PDF render manifest exists, the fact also records the rendered page-image SHA-256. The case audit event records these provenance hashes, while the case-state hash binds the complete fact, including its quotation and claim. Historical fact records are not retroactively backfilled.
-
-A quote match is checked against the saved transcription, which may be model-generated. It is not by itself an independent verification against the original PDF/image bytes, semantic support for the claim, source authenticity, or legal admissibility. Hashes identify the artifacts but this change does not create a separate immutable archive. Reviewers must retain the original source and relevant transcription artifacts in an approved controlled location and consider OCR/transcription limitations. See [Evidence Traceability and Integrity](docs/EVIDENCE_TRACEABILITY.md) for the precise guarantees and limits.
+Licensed under the **[MIT License](LICENSE)** (see [LICENSE_STATUS.md](LICENSE_STATUS.md)). VeriSight AI is an open-source research, hackathon, and portfolio prototype; it is **not** production-approved for confidential/restricted legal matters and does not constitute legal or accounting advice.

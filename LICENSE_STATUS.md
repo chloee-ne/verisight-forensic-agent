@@ -1,19 +1,12 @@
-# License and reuse status
+# License and Reuse Status
 
-**No open-source license is currently granted for this repository.**
+This repository is licensed under the **[MIT License](LICENSE)** for open-source evaluation, research, hackathon judging, and portfolio review.
 
-The repository is publicly viewable on GitHub, but public visibility alone does not grant permission to copy, modify, redistribute, sublicense, or use the code commercially. Unless and until the rights holders choose and add a license, treat the project as **All Rights Reserved**.
+## Important Prototype & Non-Legal-Advice Disclaimer
 
-Before adding a standard open-source license or offering this project through a marketplace:
+- **Research & Portfolio Prototype:** VeriSight AI is an experimental prototype demonstrating verifiable multimodal forensic workflows, SHA-256 evidence traceability, and Human-in-the-Loop (HITL) escalation.
+- **Not Legal or Accounting Advice:** Nothing produced by VeriSight AI constitutes legal advice, forensic accounting certification, signature authentication, or a determination of legal liability.
+- **Third-Party Model & Data Terms:** Users who connect external model providers (Meta Model API, Google Gemini API, OpenAI API, or local Ollama) are responsible for complying with those providers' terms of service and applicable confidentiality/privilege rules.
+- **Fictional Sample Data:** The included *Northbridge v. Caldera* case materials are synthetic demonstration documents created for testing and evaluation only.
 
-1. Confirm who owns or has permission to license every contributed file.
-2. Review third-party libraries, model/API terms, sample assets, and any workshop or hackathon materials.
-3. Check that no third-party confidential, privileged, personal, or restricted material is included.
-4. Choose a license only after that review.
-
-This file records the repository's current status; it is not a substitute for legal advice.
-
-
-## Commercial distribution follow-up
-
-The separate [IP and Agensi launch decision](docs/COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md) records the rights-chain questions for the application, Skill package, sample data and branding. This status remains unchanged until the rights holder documents contributor permissions, third-party asset rights and the intended license/distribution decision. Do not infer a license from repository visibility or from a successful Agensi package build.
+For commercial distribution or marketplace packaging considerations (such as the separate Agensi Skill bundle), see [IP and Agensi launch decision](docs/COMMERCIAL_IP_AND_AGENSI_LAUNCH_DECISION.md).

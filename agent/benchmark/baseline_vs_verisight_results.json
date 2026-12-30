@@ -1,0 +1,44 @@
+{
+  "scope": "deterministic_offline_fixture_comparison",
+  "case_file": "sample_case.json",
+  "elapsed_ms": 0.61,
+  "citation_traceability": {
+    "baseline": {
+      "citations_total": 4,
+      "citations_valid": 1,
+      "citations_invalid": 3,
+      "citation_precision": 0.25,
+      "findings_total": 5,
+      "findings_traceable": 1,
+      "findings_untraceable": 4,
+      "finding_traceability": 0.2,
+      "privilege_leaks": 1
+    },
+    "verisight_verified": {
+      "citations_total": 1,
+      "citations_valid": 1,
+      "citations_invalid": 0,
+      "citation_precision": 1.0,
+      "findings_total": 1,
+      "findings_traceable": 1,
+      "findings_untraceable": 0,
+      "finding_traceability": 1.0,
+      "privilege_leaks": 0
+    },
+    "ungrounded_findings_blocked": 4
+  },
+  "claim_support_fixture": {
+    "examples_total": 6,
+    "examples_answered": 5,
+    "coverage": 0.8333,
+    "correct_labels": 3,
+    "accuracy_including_abstentions_as_incorrect": 0.5,
+    "selective_accuracy_on_answered": 0.6,
+    "macro_f1_over_defined_classes": 0.5556
+  },
+  "memo_quality_fixture": {
+    "conflict_selective_accuracy": 0.6667,
+    "conflict_macro_f1": 0.6905
+  },
+  "disclaimer": "Measured on deterministic synthetic repository fixtures without live LLM inference. Pass --case-file with a saved live run export to benchmark real model outputs."
+}
