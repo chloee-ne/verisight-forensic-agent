@@ -1,10 +1,12 @@
 """check_signatures (verification on): Multimodal Signature Consistency Check
-using Meta SAM 3.1 (ink segmentation) + Muse Spark 1.3 (visual stroke comparison).
+using Meta SAM 3.1 (ink segmentation) + Muse Spark 1.3 (visual stroke comparison),
+with optional scan contrast enhancement and signature-block cropping for faint scans.
 """
 
 from __future__ import annotations
 
 import base64
+import io
 import json
 import re
 from pathlib import Path
@@ -21,11 +23,12 @@ if TYPE_CHECKING:
     from . import Context
 
 VERDICTS = ("consistent", "inconsistent", "unclear", "unsigned")
+REGION_HINTS = ("full", "bottom_half", "signature_block")
 
 DEFINITION = {
     "type": "function",
     "name": "check_signatures",
-    "description": "Multimodal visual screening using SAM 3.1 segmentation and Muse Spark vision: compare a signature mark on one page with a supplied reference signature on another page. This checks visual consistency only; it does not establish signer identity, signature authenticity, or reference provenance.",
+    "description": "Multimodal visual screening using SAM 3.1 segmentation and Muse Spark vision: compare a signature mark on one page with a supplied reference signature on another page. Supports optional scan contrast enhancement and signature-region cropping for low-contrast scans. This checks visual consistency only; it does not establish signer identity, signature authenticity, or reference provenance.",
     "parameters": {
         "type": "object",
         "additionalProperties": False,
@@ -44,6 +47,15 @@ DEFINITION = {
                 "description": "a reference document/page supplied for visual comparison; its provenance and whether the signer actually signed it must be independently verified by a human",
             },
             "reference_page": {"type": "integer"},
+            "enhance_scan": {
+                "type": "boolean",
+                "description": "optional: apply autocontrast and sharpening preprocessing before SAM/vision screening on faint scans (default false)",
+            },
+            "region_hint": {
+                "type": "string",
+                "enum": list(REGION_HINTS),
+                "description": "optional: focus preprocessing on 'full' page (default), 'bottom_half', or 'signature_block' (bottom 35%)",
+            },
         },
         "required": [
             "document_id",
@@ -77,14 +89,79 @@ def parse_boxes(output_text: str) -> list:
     return boxes
 
 
-def data_url(image: Path) -> str:
-    return "data:image/png;base64," + base64.b64encode(image.read_bytes()).decode()
+def preprocess_signature_image(
+    image: Path,
+    *,
+    enhance_scan: bool = False,
+    region_hint: str = "full",
+) -> tuple[bytes, dict[str, object]]:
+    """Optionally crop to signature region and enhance contrast for faint scans.
+
+    Falls back gracefully to original image bytes when preprocessing is disabled
+    or Pillow is unavailable.
+    """
+    raw_bytes = image.read_bytes()
+    meta: dict[str, object] = {
+        "enhance_scan_requested": bool(enhance_scan),
+        "region_hint": region_hint,
+        "applied": False,
+    }
+    if not enhance_scan and region_hint == "full":
+        return raw_bytes, meta
+
+    try:
+        from PIL import Image, ImageEnhance, ImageOps
+
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            working = img.convert("RGB")
+            width, height = working.size
+            if region_hint == "bottom_half":
+                working = working.crop((0, int(height * 0.50), width, height))
+            elif region_hint == "signature_block":
+                working = working.crop((0, int(height * 0.65), width, height))
+            if enhance_scan:
+                working = ImageOps.autocontrast(working, cutoff=2)
+                working = ImageEnhance.Contrast(working).enhance(1.6)
+                working = ImageEnhance.Sharpness(working).enhance(1.4)
+            buf = io.BytesIO()
+            working.save(buf, format="PNG")
+            meta["applied"] = True
+            meta["output_size"] = list(working.size)
+            return buf.getvalue(), meta
+    except Exception:
+        meta["fallback_reason"] = "pillow_unavailable_or_unreadable_image"
+        return raw_bytes, meta
+
+
+def data_url(
+    image: Path,
+    *,
+    enhance_scan: bool = False,
+    region_hint: str = "full",
+) -> str:
+    if not enhance_scan and region_hint == "full":
+        payload = image.read_bytes()
+    else:
+        payload, _ = preprocess_signature_image(
+            image, enhance_scan=enhance_scan, region_hint=region_hint
+        )
+    return "data:image/png;base64," + base64.b64encode(payload).decode()
 
 
 def segment(
-    client: OpenAI, image: Path, prompt: str = SIGNATURE_PROMPT
+    client: OpenAI,
+    image: Path,
+    prompt: str = SIGNATURE_PROMPT,
+    *,
+    enhance_scan: bool = False,
+    region_hint: str = "full",
 ) -> list | None:
     try:
+        img_url = (
+            data_url(image)
+            if not enhance_scan and region_hint == "full"
+            else data_url(image, enhance_scan=enhance_scan, region_hint=region_hint)
+        )
         response = client.responses.create(
             model=sam_model(),
             input=[
@@ -93,7 +170,7 @@ def segment(
                     "role": "user",
                     "content": [
                         {"type": "input_text", "text": prompt},
-                        {"type": "input_image", "image_url": data_url(image)},
+                        {"type": "input_image", "image_url": img_url},
                     ],
                 }
             ],
@@ -110,6 +187,11 @@ def run(ctx: Context, args: dict) -> dict:
         int(args.get("reference_page") or 1),
     )
     signer = str(args.get("signer", ""))
+    enhance_scan = bool(args.get("enhance_scan", False))
+    region_hint = str(args.get("region_hint") or "full").strip().lower()
+    if region_hint not in REGION_HINTS:
+        return {"error": f"region_hint must be one of: {', '.join(REGION_HINTS)}"}
+
     settings.require_external_data_processing_authorized(
         ctx.root,
         purpose="signature_screening",
@@ -126,8 +208,16 @@ def run(ctx: Context, args: dict) -> dict:
     target_img = document_text.page_image(ctx.root, document_id, page)
     ref_img = document_text.page_image(ctx.root, reference_id, reference_page)
 
-    target_boxes = segment(ctx.client, target_img)
-    ref_boxes = segment(ctx.client, ref_img)
+    if enhance_scan or region_hint != "full":
+        target_boxes = segment(
+            ctx.client, target_img, enhance_scan=enhance_scan, region_hint=region_hint
+        )
+        ref_boxes = segment(
+            ctx.client, ref_img, enhance_scan=enhance_scan, region_hint=region_hint
+        )
+    else:
+        target_boxes = segment(ctx.client, target_img)
+        ref_boxes = segment(ctx.client, ref_img)
 
     if target_boxes is None or ref_boxes is None:
         failed_pages = []
@@ -172,6 +262,16 @@ def run(ctx: Context, args: dict) -> dict:
         )
 
         try:
+            target_url = (
+                data_url(target_img, enhance_scan=enhance_scan, region_hint=region_hint)
+                if enhance_scan or region_hint != "full"
+                else data_url(target_img)
+            )
+            ref_url = (
+                data_url(ref_img, enhance_scan=enhance_scan, region_hint=region_hint)
+                if enhance_scan or region_hint != "full"
+                else data_url(ref_img)
+            )
             resp = ctx.client.responses.create(
                 model=model(),
                 input=[
@@ -182,11 +282,11 @@ def run(ctx: Context, args: dict) -> dict:
                             {"type": "input_text", "text": prompt},
                             {
                                 "type": "input_image",
-                                "image_url": data_url(target_img),
+                                "image_url": target_url,
                             },
                             {
                                 "type": "input_image",
-                                "image_url": data_url(ref_img),
+                                "image_url": ref_url,
                             },
                         ],
                     }
@@ -226,6 +326,10 @@ def run(ctx: Context, args: dict) -> dict:
                 f"{type(e).__name__}: {e}"
             )
 
+    preprocessing_info = {
+        "enhance_scan": enhance_scan,
+        "region_hint": region_hint,
+    }
     ctx.case.add_signature_check(
         {
             "document_id": document_id,
@@ -234,6 +338,7 @@ def run(ctx: Context, args: dict) -> dict:
             "verdict": verdict,
             "reason": reason,
             "boxes": target_boxes or [],
+            "preprocessing": preprocessing_info,
             "reference": {
                 "document_id": reference_id,
                 "page": reference_page,
@@ -248,4 +353,5 @@ def run(ctx: Context, args: dict) -> dict:
         "verdict": verdict,
         "reason": reason,
         "sam_boxes_found": len(target_boxes or []),
+        "preprocessing": preprocessing_info,
     }

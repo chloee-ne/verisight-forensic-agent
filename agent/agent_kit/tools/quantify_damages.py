@@ -1,7 +1,13 @@
-"""Evidence-linked damages arithmetic; this tool does not determine legal liability."""
+"""Evidence-linked damages arithmetic, sensitivity modeling, and CSV reconciliation.
+
+This tool performs deterministic Decimal arithmetic and scenario sensitivity
+modeling strictly from quote-verified non-privileged evidence facts. It does
+not determine legal liability, causation, or recoverability.
+"""
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from decimal import Decimal, InvalidOperation, localcontext
@@ -18,19 +24,22 @@ MONEY_PATTERN = re.compile(
 )
 CENT = Decimal("0.01")
 MAX_USD = Decimal("999999999999999999.99")
+MAX_RATE_PCT = Decimal("100.00")
+MAX_YEARS = Decimal("100.00")
 
 
 DEFINITION = {
     "type": "function",
     "name": "quantify_damages",
     "description": (
-        "Perform arithmetic only when both monetary inputs are traceable to recorded, "
-        "non-privileged evidence facts whose exact quotes explicitly contain the matching "
-        "USD amounts. Provide the fact IDs for the cap and claimed amount. This tool does "
-        "not verify that invoices were paid, that losses were incurred or caused by the "
-        "counterparty, that a contractual exception applies, or that a cap is legally "
-        "inapplicable. If evidence references are missing or do not contain the amounts, "
-        "it returns calculable=false and does not write a calculation file."
+        "Perform evidence-linked damages arithmetic, sensitivity scenario modeling "
+        "(Contractual Cap / Partial Uplift / Uncapped Claim), optional direct vs. "
+        "consequential breakdown, optional simple pre-judgment interest calculation, "
+        "and CSV reconciliation export. Both core monetary inputs must be traceable to "
+        "recorded, non-privileged evidence facts whose exact quotes explicitly contain "
+        "the matching USD amounts. This tool does not verify that invoices were paid, "
+        "that losses were incurred or caused by the counterparty, that a contractual "
+        "exception applies, or that a cap is legally inapplicable."
     ),
     "parameters": {
         "type": "object",
@@ -70,6 +79,41 @@ DEFINITION = {
                     "contain the claimed amount."
                 ),
             },
+            "direct_damages_usd": {
+                "type": "number",
+                "description": (
+                    "Optional direct damages component (USD, <= uncapped_claim_usd) "
+                    "for forensic accounting decomposition."
+                ),
+            },
+            "consequential_damages_usd": {
+                "type": "number",
+                "description": (
+                    "Optional consequential/indirect damages component (USD). If omitted "
+                    "when direct_damages_usd is provided, computed as uncapped_claim - direct."
+                ),
+            },
+            "annual_interest_rate_pct": {
+                "type": "number",
+                "description": (
+                    "Optional simple statutory pre-judgment interest rate in percent "
+                    "(e.g., 6.0 for 6% per annum; default 0)."
+                ),
+            },
+            "elapsed_years": {
+                "type": "number",
+                "description": (
+                    "Optional elapsed time in years for illustrative simple interest "
+                    "modeling (e.g., 1.5; default 0)."
+                ),
+            },
+            "export_csv": {
+                "type": "boolean",
+                "description": (
+                    "Whether to also write a companion damages_reconciliation.csv table "
+                    "in the run workspace (default true)."
+                ),
+            },
         },
         "required": [
             "contract_cap_usd",
@@ -102,6 +146,22 @@ def _parse_usd_amount(value: Any, label: str) -> Decimal:
     except InvalidOperation:
         raise ValueError(f"{label} is outside the supported USD precision") from None
     return amount
+
+
+def _parse_optional_nonneg_decimal(
+    value: Any, label: str, *, maximum: Decimal
+) -> Decimal:
+    if value is None:
+        return Decimal("0")
+    if isinstance(value, bool):
+        raise ValueError(f"{label} must be a non-negative number")
+    try:
+        parsed = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValueError(f"{label} is not a valid number") from None
+    if not parsed.is_finite() or parsed < 0 or parsed > maximum:
+        raise ValueError(f"{label} must be between 0 and {maximum}")
+    return parsed
 
 
 def _quote_contains_amount(quote: str, amount: Decimal) -> bool:
@@ -172,8 +232,117 @@ def _money(amount: Decimal) -> str:
     return sign + "$" + format(abs(amount), ",.2f")
 
 
+def _build_sensitivity_scenarios(
+    cap: Decimal,
+    claimed: Decimal,
+    above_cap: Decimal,
+    rate_pct: Decimal,
+    elapsed_years: Decimal,
+) -> list[dict[str, str]]:
+    """Construct illustrative financial exposure scenarios using Decimal arithmetic."""
+    partial_principal = (cap + (above_cap * Decimal("0.5"))).quantize(CENT)
+    scenarios_raw = [
+        (
+            "downside_cap_enforced",
+            "Contractual Cap Enforced (0% uplift above cap)",
+            min(cap, claimed),
+        ),
+        (
+            "base_partial_uplift",
+            "Partial Cap Exception / Settlement Midpoint (50% of above-cap delta)",
+            partial_principal if claimed > cap else claimed,
+        ),
+        (
+            "upside_uncapped_claim",
+            "Full Uncapped Claim (100% of stated claim arithmetic)",
+            claimed,
+        ),
+    ]
+
+    rate_factor = (rate_pct / Decimal("100")) * elapsed_years
+    rows: list[dict[str, str]] = []
+    for key, label, principal in scenarios_raw:
+        interest = (principal * rate_factor).quantize(CENT)
+        total = (principal + interest).quantize(CENT)
+        delta_vs_cap = (principal - cap).quantize(CENT)
+        rows.append(
+            {
+                "scenario_id": key,
+                "label": label,
+                "principal_usd": _money(principal),
+                "delta_vs_cap_usd": _money(delta_vs_cap),
+                "simple_interest_usd": _money(interest),
+                "total_with_interest_usd": _money(total),
+            }
+        )
+    return rows
+
+
+def _write_reconciliation_csv(
+    csv_path: Path,
+    summary: dict[str, Any],
+) -> None:
+    """Write an audit-ready CSV reconciliation schedule alongside JSON output."""
+    tmp_path = csv_path.with_suffix(".csv.tmp")
+    with tmp_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["Section", "Metric / Scenario", "Amount (USD)", "Notes / Sources"])
+        writer.writerow([
+            "Core Arithmetic",
+            "Contractual Liability Cap",
+            summary["contract_cap_amount_usd"],
+            "Fact IDs: " + ", ".join(summary["cap_fact_ids"]),
+        ])
+        writer.writerow([
+            "Core Arithmetic",
+            "Stated Uncapped Claim",
+            summary["claimed_amount_usd"],
+            "Fact IDs: " + ", ".join(summary["claim_fact_ids"]),
+        ])
+        writer.writerow([
+            "Core Arithmetic",
+            "Difference vs. Cap (Claim - Cap)",
+            summary["claimed_minus_cap_usd"],
+            f"Multiplier: {summary['display']['claim_to_cap_multiplier']}",
+        ])
+        writer.writerow([
+            "Core Arithmetic",
+            "Amount Above Cap (Arithmetic)",
+            summary["amount_above_cap_arithmetic_usd"],
+            "Arithmetic only; not a legal determination of liability",
+        ])
+
+        breakdown = summary.get("damages_breakdown")
+        if isinstance(breakdown, dict):
+            writer.writerow([
+                "Decomposition",
+                "Direct Damages Component",
+                breakdown["direct_damages_usd"],
+                "User/analyst-supplied decomposition",
+            ])
+            writer.writerow([
+                "Decomposition",
+                "Consequential / Indirect Damages Component",
+                breakdown["consequential_damages_usd"],
+                "User/analyst-supplied or residual decomposition",
+            ])
+
+        for scenario in summary.get("sensitivity_scenarios", []):
+            writer.writerow([
+                "Sensitivity Scenario",
+                scenario["label"],
+                scenario["total_with_interest_usd"],
+                (
+                    f"Principal: {scenario['principal_usd']} | "
+                    f"Delta vs Cap: {scenario['delta_vs_cap_usd']} | "
+                    f"Simple Interest: {scenario['simple_interest_usd']}"
+                ),
+            ])
+    tmp_path.replace(csv_path)
+
+
 def run(ctx: Context, args: dict) -> dict:
-    """Calculate a difference only when both inputs have traceable quote-level sources."""
+    """Calculate a difference and sensitivity schedule from quote-linked sources."""
     try:
         cap = _parse_usd_amount(args.get("contract_cap_usd"), "contract_cap_usd")
         claimed = _parse_usd_amount(args.get("uncapped_claim_usd"), "uncapped_claim_usd")
@@ -183,6 +352,54 @@ def run(ctx: Context, args: dict) -> dict:
         claim_ids, claim_sources = _validate_source_facts(
             ctx, args.get("claim_fact_ids"), claimed, "claim_fact_ids", maximum=20
         )
+
+        rate_pct = _parse_optional_nonneg_decimal(
+            args.get("annual_interest_rate_pct"),
+            "annual_interest_rate_pct",
+            maximum=MAX_RATE_PCT,
+        )
+        elapsed_years = _parse_optional_nonneg_decimal(
+            args.get("elapsed_years"),
+            "elapsed_years",
+            maximum=MAX_YEARS,
+        )
+
+        damages_breakdown: dict[str, str] | None = None
+        raw_direct = args.get("direct_damages_usd")
+        raw_conseq = args.get("consequential_damages_usd")
+        if raw_direct is not None or raw_conseq is not None:
+            direct = (
+                _parse_usd_amount(raw_direct, "direct_damages_usd")
+                if raw_direct is not None
+                else None
+            )
+            conseq = (
+                _parse_usd_amount(raw_conseq, "consequential_damages_usd")
+                if raw_conseq is not None
+                else None
+            )
+            if direct is not None and conseq is None:
+                if direct > claimed:
+                    raise ValueError(
+                        "direct_damages_usd cannot exceed uncapped_claim_usd"
+                    )
+                conseq = (claimed - direct).quantize(CENT)
+            elif conseq is not None and direct is None:
+                if conseq > claimed:
+                    raise ValueError(
+                        "consequential_damages_usd cannot exceed uncapped_claim_usd"
+                    )
+                direct = (claimed - conseq).quantize(CENT)
+            else:
+                assert direct is not None and conseq is not None
+                if (direct + conseq).quantize(CENT) != claimed:
+                    raise ValueError(
+                        "direct_damages_usd + consequential_damages_usd must equal uncapped_claim_usd"
+                    )
+            damages_breakdown = {
+                "direct_damages_usd": _money(direct),
+                "consequential_damages_usd": _money(conseq),
+            }
     except ValueError as error:
         return {
             "calculable": False,
@@ -199,10 +416,14 @@ def run(ctx: Context, args: dict) -> dict:
     else:
         ratio = None
 
+    sensitivity_scenarios = _build_sensitivity_scenarios(
+        cap, claimed, above_cap, rate_pct, elapsed_years
+    )
+
     # Keep the saved shape aligned with reporting.py's schema-versioned reader.
     # The displayed values are labelled as arithmetic, never as recoverable damages
     # or a legal determination of liability.
-    summary = {
+    summary: dict[str, Any] = {
         "schema_version": 3,
         "run_id": ctx.run_id,
         "calculation_type": "arithmetic_only",
@@ -225,22 +446,33 @@ def run(ctx: Context, args: dict) -> dict:
         "claimed_to_cap_ratio": ratio,
         "cap_fact_ids": cap_ids,
         "claim_fact_ids": claim_ids,
+        "interest_assumptions": {
+            "annual_interest_rate_pct": str(rate_pct),
+            "elapsed_years": str(elapsed_years),
+            "basis": "simple_interest_illustrative_only",
+        },
+        "sensitivity_scenarios": sensitivity_scenarios,
         "limitations": [
             "Quote-level source linkage is not independent verification of payment.",
             "The calculation does not verify loss, accounting treatment, or causation.",
             "The calculation does not interpret the contract, determine whether an exception to a liability cap applies, or establish legal entitlement.",
             "The output is arithmetic only and must not be described as actual legal exposure or recoverable damages.",
+            "Sensitivity scenarios and simple pre-judgment interest figures are illustrative modeling aids only.",
         ],
     }
+    if damages_breakdown is not None:
+        summary["damages_breakdown"] = damages_breakdown
 
-    out_file = (
-        Path(ctx.root)
-        / "workspace"
-        / "runs"
-        / ctx.run_id
-        / "damages_quantification.json"
-    )
-    out_file.parent.mkdir(parents=True, exist_ok=True)
+    run_dir = Path(ctx.root) / "workspace" / "runs" / ctx.run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    export_csv = args.get("export_csv", True)
+    if export_csv:
+        csv_file = run_dir / "damages_reconciliation.csv"
+        _write_reconciliation_csv(csv_file, summary)
+        summary["reconciliation_csv"] = str(csv_file.name)
+
+    out_file = run_dir / "damages_quantification.json"
     temporary = out_file.with_suffix(".tmp")
     temporary.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     temporary.replace(out_file)
