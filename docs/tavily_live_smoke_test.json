@@ -1,0 +1,20 @@
+{
+  "captured_note": "Sanitized live smoke-test output from `python agent/scripts/verify_hackathon_stack.py` with a live TAVILY_API_KEY (no API keys included). Nebius Nemotron 3.5 Super VL was skipped while awaiting Nebius Builder Program credit activation.",
+  "tavily": {
+    "status": "ok",
+    "search_endpoint": "https://api.tavily.com/search",
+    "extract_endpoint": "https://api.tavily.com/extract",
+    "answer_preview": "The sources indicate that Delaware's legal rate of interest for prejudgment contract disputes is governed by 6 Del. C. § 2301(a), which provides that the default legal rate is displaced by a written contract's own stated rate. In the absenc",
+    "results_count": 3,
+    "top_urls": [
+      "https://courts.delaware.gov/opinions/download.aspx?ID=207020",
+      "https://ezel.ai/surveys/prejudgment-interest/delaware",
+      "https://www.govinfo.gov/content/pkg/USCOURTS-ded-1_21-cv-00353/pdf/USCOURTS-ded-1_21-cv-00353-1.pdf"
+    ],
+    "extracted_count": 1
+  },
+  "nebius_nemotron_vl": {
+    "status": "skipped",
+    "reason": "NEBIUS_API_KEY not set yet (pending Nebius Builder Program approval)"
+  }
+}
