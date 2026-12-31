@@ -208,7 +208,13 @@ def run(ctx: Context, args: dict) -> dict:
     target_img = document_text.page_image(ctx.root, document_id, page)
     ref_img = document_text.page_image(ctx.root, reference_id, reference_page)
 
-    if enhance_scan or region_hint != "full":
+    # Direct Vision-Language mode for Chat Completions providers (e.g. Nebius Token Factory
+    # hosting nvidia/Nemotron-3.5-Super-VL) that do not expose Meta's proprietary sam-3.1 model.
+    direct_vlm_mode = bool(getattr(ctx.client, "uses_chat_completions", False)) and sam_model() == "sam-3.1"
+    if direct_vlm_mode:
+        target_boxes = []
+        ref_boxes = []
+    elif enhance_scan or region_hint != "full":
         target_boxes = segment(
             ctx.client, target_img, enhance_scan=enhance_scan, region_hint=region_hint
         )
@@ -353,5 +359,6 @@ def run(ctx: Context, args: dict) -> dict:
         "verdict": verdict,
         "reason": reason,
         "sam_boxes_found": len(target_boxes or []),
+        "screening_mode": "vlm_direct" if direct_vlm_mode else "sam_plus_vlm",
         "preprocessing": preprocessing_info,
     }

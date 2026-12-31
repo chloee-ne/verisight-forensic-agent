@@ -5,9 +5,11 @@ run(ctx, args) (what happens when the model calls it).
     result = tools.run(client, root, run_id, call)   # run the tool the model chose
     result.get("status", "running")        # "running", or why the run must stop
 
-BASE_TOOLS are the six tools the agent always has. VERIFIER_TOOLS are added for runs
+BASE_TOOLS are the core tools the agent always has. VERIFIER_TOOLS are added for runs
 started with VERIFICATION=on, and with it on, set_checklist, analyze_document and
 submit_memo also run the checks in agent/verification/ at their fixed points.
+EXTERNAL_TOOLS (verify_external_source via Tavily) are automatically enabled when
+TAVILY_API_KEY (or TAVILY_ENABLED=on) is configured.
 
 A result is what the model sees next. A refused call comes back as {"error": ...} so the
 model can correct it. A result carries "status" only when the run must stop:
@@ -24,6 +26,7 @@ from typing import Any
 
 from openai import OpenAI
 
+from .. import settings
 from ..case_record import CaseRecord
 from ..progress import load_progress
 from . import (
@@ -31,12 +34,13 @@ from . import (
     check_signatures,
     flag_privileged,
     list_documents,
+    quantify_damages,
     record_fact,
     request_evidence,
     set_checklist,
     submit_memo,
-    quantify_damages,
     update_plan,
+    verify_external_source,
 )
 
 BASE_TOOLS = [
@@ -49,6 +53,7 @@ BASE_TOOLS = [
     "submit_memo",
 ]
 VERIFIER_TOOLS = ["flag_privileged", "request_evidence", "check_signatures"]
+EXTERNAL_TOOLS = ["verify_external_source"]
 
 MODULES: dict[str, Any] = {
     str(m.DEFINITION["name"]): m
@@ -59,10 +64,11 @@ MODULES: dict[str, Any] = {
         analyze_document,
         record_fact,
         submit_memo,
-    quantify_damages,
+        quantify_damages,
         flag_privileged,
         request_evidence,
         check_signatures,
+        verify_external_source,
     )
 }
 DEFINITIONS: dict[str, dict] = {
@@ -82,7 +88,10 @@ class Context:
 
 
 def names(verification: bool) -> list:
-    return BASE_TOOLS + VERIFIER_TOOLS if verification else list(BASE_TOOLS)
+    active = BASE_TOOLS + VERIFIER_TOOLS if verification else list(BASE_TOOLS)
+    if settings.tavily_enabled():
+        active = active + EXTERNAL_TOOLS
+    return active
 
 
 def definitions(root: Path, run_id: str) -> list:
