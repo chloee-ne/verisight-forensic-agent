@@ -156,7 +156,7 @@ class SecondCaseAndLiveAblationTests(unittest.TestCase):
         case_dir = REPO_ROOT / "cases" / "meridian-invoice-audit"
         self.assertTrue((case_dir / "objective.md").is_file())
         pdfs = sorted((case_dir / "documents").glob("*.pdf"))
-        self.assertEqual(5, len(pdfs))
+        self.assertEqual(7, len(pdfs))
         gt_path = REPO_ROOT / "ground_truth" / "meridian-invoice-audit.json"
         gt = json.loads(gt_path.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(gt.get("items", [])), 5)

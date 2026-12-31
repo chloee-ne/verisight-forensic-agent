@@ -7,7 +7,11 @@
     },
     {
       "id": "overbilling_delta",
-      "question": "Does Apex's consolidated Q3 invoice (APEX-0002) claim $142,500, exceeding the $88,000 cap by $54,500 (1.62x), including duplicate detention invoice INV-8841-B?"
+      "question": "Does APEX-0002 claim $142,500, exceeding the $88,000 cap by $54,500 (1.62x), and does its line INV-8841-B rebill the shipment, time and $3,607.50 already billed on INV-8841-A (APEX-0001) and paid (MERIDIAN-0002)?"
+    },
+    {
+      "id": "interest_basis",
+      "question": "Does the record show Delaware governing law (MERIDIAN-0001) and payment under protest on October 30, 2026 (MERIDIAN-0002), and is any interest rate tied to a retrieved public source rather than assumed?"
     },
     {
       "id": "signature_screening",

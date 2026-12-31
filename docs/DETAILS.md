@@ -28,7 +28,7 @@ VeriSight ships with **two distinct synthetic forensic cases**, each paired with
 | Case Study | Domain | Corpus | Financial Exposure Modeled | Key Forensic Stress Tests |
 | :--- | :--- | :---: | :--- | :--- |
 | **1. *Northbridge v. Caldera*** (`cases/northbridge-v-caldera/`) | ERP Go-Live Failure & Fraud Dispute | 21 PDFs/JPGs | **\$4,187,500** MSA Cap vs. **\$9,127,500** Claim (**+\$4,940,000 / 2.18x**) | Status report shows 21 open Sev-1 defects; a week later the UAT exit certification (follow-up evidence) claims all criteria met while listing 9 open (required: 0). Two-checkpoint sample dossier, signature screening |
-| **2. *Meridian Logistics v. Apex Freight*** (`cases/meridian-invoice-audit/`) | Commercial Overbilling & Duplicate Invoice Audit | 5 PDFs + Scans | **\$88,000** Quarterly Cap vs. **\$142,500** Billed (**+\$54,500 / 1.62x**) | Duplicate detention invoice (`INV-8841-B`), privileged outside-counsel email suppression (`MERIDIAN-0005`), signature specimen pair for screening |
+| **2. *Meridian Logistics v. Apex Freight*** (`cases/meridian-invoice-audit/`) | Commercial Overbilling & Duplicate Invoice Audit | 7 PDFs incl. 2 signature scans | **\$88,000** Quarterly Cap vs. **\$142,500** Billed (**+\$54,500 / 1.62x**) | Duplicate detention invoice (`INV-8841-B`), privileged outside-counsel email suppression (`MERIDIAN-0005`), signature specimen pair for screening |
 
 View the full two-stage HTML report: **[Two-Stage HITL Forensic Dossier](VeriSight_Forensic_Report.html)**
 
