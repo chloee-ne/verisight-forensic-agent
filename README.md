@@ -5,7 +5,7 @@
 [![Tests](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![UI Preview](https://img.shields.io/badge/Demo-UI%20Preview-0ea5e9)](https://chloee-ne.github.io/verisight-forensic-agent/)
-[![Sample Dossier](https://img.shields.io/badge/Report-Two--Stage%20HITL%20Dossier-22c55e)](docs/VeriSight_Forensic_Report.html)
+[![Sample Dossier](https://img.shields.io/badge/Report-Two--Stage%20HITL%20Dossier-22c55e)](https://chloee-ne.github.io/verisight-forensic-agent/VeriSight_Forensic_Report.html)
 
 **Plain-English Overview:** Reviewing hundreds of contract and billing PDFs during a dispute is slow, expensive, and risky if an AI invents a single quote. **VeriSight AI** is an investigation assistant that checks every recorded quote against the page it cites, models contractual damages in exact `Decimal` arithmetic, and pauses for human review whenever evidence is missing or confidential. The repository includes two synthetic dispute cases, a static UI preview, and 350+ automated tests.
 
@@ -48,7 +48,7 @@ python3 agent/benchmark/run_live_ablation.py --dry-run --markdown
 python3 agent/benchmark/run_live_ablation.py --live --case cases/northbridge-v-caldera --markdown
 ```
 
-## Two Multi-Domain Case Studies (Generalization Proof)
+## Two Synthetic Case Studies
 
 VeriSight ships with **two distinct synthetic forensic cases**, each paired with held-out `ground_truth/` outside the model-visible folder:
 
@@ -57,7 +57,7 @@ VeriSight ships with **two distinct synthetic forensic cases**, each paired with
 | **1. *Northbridge v. Caldera*** (`cases/northbridge-v-caldera/`) | ERP Go-Live Failure & Fraud Dispute | 21 PDFs/JPGs | **\$4,187,500** MSA Cap vs. **\$9,127,500** Claim (**+\$4,940,000 / 2.18x**) | Status report shows 21 open Sev-1 defects; a week later the UAT exit certification (follow-up evidence) claims all criteria met while listing 9 open (required: 0). Two-checkpoint sample dossier, signature screening |
 | **2. *Meridian Logistics v. Apex Freight*** (`cases/meridian-invoice-audit/`) | Commercial Overbilling & Duplicate Invoice Audit | 5 PDFs + Scans | **\$88,000** Quarterly Cap vs. **\$142,500** Billed (**+\$54,500 / 1.62x**) | Duplicate detention invoice (`INV-8841-B`), privileged outside-counsel email suppression (`MERIDIAN-0005`), signature specimen pair for screening |
 
-View the full two-stage HTML report: **[Two-Stage HITL Forensic Dossier](docs/VeriSight_Forensic_Report.html)**
+View the full two-stage HTML report: **[Two-Stage HITL Forensic Dossier](https://chloee-ne.github.io/verisight-forensic-agent/VeriSight_Forensic_Report.html)**
 
 ## Signature Screening
 
@@ -66,7 +66,7 @@ View the full two-stage HTML report: **[Two-Stage HITL Forensic Dossier](docs/Ve
 - **Known miss (Northbridge):** the sample dossier's run compared `CALDERA-00000419` with `NBI-00000204`, a status report with no signature, and returned `UNCLEAR`. A specimen under the same signer's name is on `NBI-00000151` p. 1; that run did not use it.
 - **Meridian:** `APEX-0003` and `MERIDIAN-0004` are a specimen pair for trying screening with `enhance_scan=true` and `region_hint="signature_block"`. No saved run result is included.
 
-## 3-Command Quickstart (No API Key Required)
+## Quickstart (No API Key Required)
 
 Verify the full test suite (350+ offline tests using `fake_model.py`) and run the quantitative benchmark locally in under 10 seconds:
 
@@ -131,7 +131,7 @@ Built as an independent portfolio and hackathon project starting from a Meta Glo
 - **Configurable Model Client:** endpoint and model presets for Meta, Google Gemini, OpenAI, Ollama, and custom endpoints (`agent/agent_kit/client.py`); see the provider note for what is verified.
 - **Forensic Accounting & Sensitivity Engine:** Exact `Decimal` liability-cap modeling, 3-scenario sensitivity matrix, direct vs. consequential decomposition, simple pre-judgment interest, and audit-ready CSV reconciliation (`agent/agent_kit/tools/quantify_damages.py`).
 - **Quantitative Verification & Ablation Suite:** Deterministic Baseline vs. VeriSight comparison (`compare_baseline_vs_verisight.py`) and paired live ablation runner (`run_live_ablation.py`).
-- **Multi-Domain Generalization & Visual Screening:** Second complete synthetic dispute (*Meridian Logistics v. Apex Freight*) with held-out ground truth, plus optional scan autocontrast & `signature_block` cropping (`check_signatures.py`).
+- **Second Case & Visual Screening:** Second complete synthetic dispute (*Meridian Logistics v. Apex Freight*) with held-out ground truth, plus optional scan autocontrast & `signature_block` cropping (`check_signatures.py`).
 - **UI Preview & Two-Stage HITL Dossier:** step-by-step trace replay on placeholder data, sample HTML/CSV exports on GitHub Pages, local `/preview` sync, and 350+ automated unit/integration tests.
 
 ## License & Prototype Notice
