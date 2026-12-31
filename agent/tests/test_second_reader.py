@@ -30,6 +30,33 @@ class SecondReaderTests(unittest.TestCase):
         self.assertEqual("confirmed", good)
         self.assertEqual("mismatch", bad)
 
+    @unittest.skipUnless(
+        shutil.which("pdftoppm") and shutil.which("tesseract"),
+        "needs Poppler and Tesseract",
+    )
+    def test_300dpi_ocr_reads_scanned_pod_figures_accurately(self):
+        with tempfile.TemporaryDirectory() as root:
+            inbox = Path(root) / "workspace" / "inbox"
+            inbox.mkdir(parents=True)
+            shutil.copy(CASE / "APEX-0003.pdf", inbox)
+            document = {"file": "APEX-0003.pdf", "modality": "pdf"}
+            good = s.check(
+                Path(root),
+                document,
+                "APEX-0003",
+                1,
+                "Detention: 18.5 hours @ $195/hr = $3,607.50",
+            )
+            bad = s.check(
+                Path(root),
+                document,
+                "APEX-0003",
+                1,
+                "Detention: 18.5 hours @ $195/hr = $8,607.50",
+            )
+        self.assertIn(good, ("confirmed", "figures_confirmed"))
+        self.assertEqual("mismatch", bad)
+
 
 if __name__ == "__main__":
     unittest.main()
