@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import document_text
+from . import second_reader
 from .audit import AuditIntegrityError, AuditJournal, canonical_hash
 from .progress import now
 
@@ -1037,6 +1038,14 @@ class CaseRecord:
                 raise CaseError(
                     f"quote not found on {document_id} page {page}; copy the exact words from the document"
                 )
+            second_reading = second_reader.check(
+                self.root, document, document_id, page, quote
+            )
+            if second_reading == "mismatch":
+                raise CaseError(
+                    f"a figure in this quote was not found by an independent reading of "
+                    f"{document_id} page {page}; do not use it until a person has checked the page"
+                )
         except (CaseError, document_text.DocumentError, TypeError, ValueError) as error:
             self.data["rejected_facts"].append(
                 {
@@ -1067,6 +1076,7 @@ class CaseRecord:
             "transcription_source": evidence_context["transcription_source"],
             "page": page,
             "quote": quote,
+            "second_reading": second_reading,
             "claim": str(claim),
             "at": now(),
         }
