@@ -11,7 +11,7 @@ _TRUE = {"on", "1", "true", "yes"}
 
 
 def model_provider() -> str:
-    """Configured model provider preset (meta, gemini, openai, ollama, custom)."""
+    """Configured model provider preset (meta, nebius, gemini, openai, ollama, custom)."""
     return resolve_provider().name
 
 
@@ -26,6 +26,19 @@ def model() -> str:
 def sam_model() -> str:
     """The segmentation model check_signatures uses (SAM_MODEL, default sam-3.1)."""
     return os.environ.get("SAM_MODEL") or "sam-3.1"
+
+
+def tavily_api_key() -> str:
+    """Configured Tavily API key (TAVILY_API_KEY) for live external verification."""
+    return os.environ.get("TAVILY_API_KEY", "").strip()
+
+
+def tavily_enabled() -> bool:
+    """Enable the verify_external_source tool when TAVILY_API_KEY or TAVILY_ENABLED=on is set."""
+    explicit = os.environ.get("TAVILY_ENABLED", "").strip().lower()
+    if explicit:
+        return explicit in _TRUE
+    return bool(tavily_api_key())
 
 
 def verification_enabled() -> bool:

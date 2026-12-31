@@ -786,7 +786,9 @@ def extract_text(client: OpenAI, root: Path, document_id: str) -> dict:
     # The provider's PDF visual path is limited to the first 50 page images.
     # Larger PDFs therefore use our complete, SHA-256-verified render manifest
     # and sequential <=50-page requests to preserve full-page visual coverage.
-    if (
+    # Chat Completions providers (e.g. Nebius Token Factory with NVIDIA Nemotron 3.5 Super VL)
+    # inspect rendered page images directly via multimodal image_url rather than Meta Files API.
+    if getattr(client, "uses_chat_completions", False) or (
         document["modality"] == "pdf"
         and int(document["pages"]) > MAX_RENDERED_FALLBACK_PAGES
     ):
