@@ -146,7 +146,9 @@ def current_case_snapshot(root: Path) -> dict:
     if not documents:
         raise CaseApprovalError("case approval cannot be issued for an empty document inbox")
 
-    base_url = (os.environ.get("MODEL_API_BASE_URL") or "https://api.meta.ai/v1").strip().rstrip("/")
+    from .client import resolve_provider
+
+    base_url = (os.environ.get("MODEL_API_BASE_URL") or resolve_provider().base_url).strip().rstrip("/")
     return {
         "schema_version": SCHEMA_VERSION,
         "case_id": case_id,

@@ -218,6 +218,74 @@ class TavilyExternalVerificationTests(unittest.TestCase):
                 self.assertIn("error", too_long)
                 self.assertIn("400", too_long["error"])
 
+    def test_privacy_guardrail_blocks_confidential_settlement_amounts_and_pii(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = self._make_ctx(Path(tmp))
+            ctx.case.data["facts"] = [{"id": "F1", "document_id": "NBI-00000086"}]
+            with mock.patch.dict(os.environ, _provider_env(TAVILY_API_KEY="tvly-test-key"), clear=True):
+                res1 = verify_external_source.run(
+                    ctx, {"mode": "search", "query": "confidential settlement offer $2.1M"}
+                )
+                self.assertIn("error", res1)
+                self.assertIn("confidential", res1["error"].lower())
+
+                res2 = verify_external_source.run(
+                    ctx, {"mode": "search", "query": "dispute damages $9,127,500 cap"}
+                )
+                self.assertIn("error", res2)
+                self.assertIn("currency", res2["error"].lower())
+
+                res3 = verify_external_source.run(
+                    ctx, {"mode": "search", "query": "counsel email alice@example.com"}
+                )
+                self.assertIn("error", res3)
+                self.assertIn("personal", res3["error"].lower())
+
+                res4 = verify_external_source.run(
+                    ctx, {"mode": "search", "query": "lookup NBI-00000086 terms"}
+                )
+                self.assertIn("error", res4)
+                self.assertIn("document id", res4["error"].lower())
+
+
+class CaseApprovalNebiusBindingTests(unittest.TestCase):
+    def test_case_approval_snapshot_binds_nebius_endpoint_without_base_url_override(self) -> None:
+        from agent_kit import case_approval
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case_dir = root / "case"
+            (case_dir / "documents").mkdir(parents=True)
+            (case_dir / "objective.md").write_text("Audit invoice.", encoding="utf-8")
+            (case_dir / "documents" / "DOC-1.txt").write_text("hello", encoding="utf-8")
+            inbox = root / "workspace" / "inbox"
+            inbox.mkdir(parents=True)
+            (inbox / "DOC-1.txt").write_text("hello", encoding="utf-8")
+
+            fake_docs = [
+                {
+                    "id": "DOC-1",
+                    "file": "DOC-1.txt",
+                    "modality": "text",
+                    "pages": 1,
+                    "page_count_verified": True,
+                }
+            ]
+            with mock.patch.dict(
+                os.environ,
+                _provider_env(
+                    MODEL_PROVIDER="nebius",
+                    NEBIUS_API_KEY="nb-test-key",
+                    CASE_DIR=str(case_dir),
+                    CASE_ID="matter-nebius-001",
+                ),
+                clear=True,
+            ):
+                with mock.patch("agent_kit.document_text.list_documents", return_value=fake_docs):
+                    snap = case_approval.current_case_snapshot(root)
+            self.assertEqual("https://api.tokenfactory.nebius.com/v1", snap["provider_base_url"])
+            self.assertEqual("nvidia/Nemotron-3.5-Super-VL", snap["model"])
+
 
 class DirectVlmSignatureScreeningTests(unittest.TestCase):
     def test_direct_vlm_mode_skips_sam_and_uses_vlm_for_nebius(self) -> None:
