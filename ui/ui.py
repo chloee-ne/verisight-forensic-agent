@@ -31,6 +31,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import locate as quote_locator  # noqa: E402
+
 CONSOLE = Path(__file__).resolve().parent
 DEFAULT_WORKSHOP = CONSOLE.parent  # ui/ sits at the root of legal-agent-workshop
 MAX_TURNS = 200
@@ -582,6 +585,14 @@ class Console:
                 return (folder / name).read_bytes()
         raise FileNotFoundError(name)
 
+    def locate(self, doc: str, page: str, quote: str) -> dict:
+        """Where a quoted line sits on an inbox document the reviewer can already see."""
+        entry = next((d for d in self.documents()["visible"] if d["id"] == doc), None)
+        source = self.agent / "workspace/inbox" / entry["file"] if entry else None
+        if source is None or source.is_symlink():
+            raise FileNotFoundError(doc)
+        return quote_locator.locate(source, max(1, int(page)), quote[:600])
+
     def documents(self) -> dict:
         if not self.workshop:
             return {"visible": [], "withheld": 0}
@@ -821,6 +832,14 @@ def make_handler(console: Console) -> type[BaseHTTPRequestHandler]:  # noqa: C90
                             q.get("doc", [""])[0], q.get("page", ["1"])[0]
                         ),
                         "image/png",
+                    )
+                elif parts == ["api", "locate"]:
+                    self._json(
+                        console.locate(
+                            q.get("doc", [""])[0],
+                            q.get("page", ["1"])[0],
+                            q.get("quote", [""])[0],
+                        )
                     )
                 elif len(parts) == 3 and parts[:2] == ["api", "runs"]:
                     self._json(console.run_detail(parts[2]))

@@ -57,6 +57,8 @@
   .ck-tags { display:flex; gap:4px; flex-wrap:wrap; margin-top:3px; } .ck-tags .badge { font-size:10.5px; padding:0 6px; }
   .ck-cov { font-size:12px; margin:-2px 0 8px; padding:5px 8px; border-radius:6px; }
   .fact { font-size:12px; margin:4px 0 0 8px; } .fact .src{font-weight:600} .fact .q{font-style:italic}
+  .fact.cite { cursor:pointer; } .fact.cite:hover { background:#f0f6ff; }
+  .sigbox .bx.hit { border-color:#d32f2f; background:rgba(255,214,0,.28); }
   .sig { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
   .sigbox { position:relative; border:1px solid var(--line); border-radius:6px; overflow:hidden; background:#fff; }
   .sigbox img { width:100%; display:block; } .sigbox .bx { position:absolute; border:2px solid var(--violet); background:rgba(107,63,209,.12); }
@@ -475,7 +477,18 @@ function checklistSummary(cs) {
   return s;
 }
 function factsFor(cs, item) { return (cs.facts || []).filter(f => f.item === item); }
-function citeHtml(c) { return `<div class="fact"><span class="src">${esc(c.document_id)} · p${esc(c.page)}</span> <span class="q">“${esc(short(c.quote, 180))}”</span></div>`; }
+function citeHtml(c) { const a = v => esc(encodeURIComponent(v).replace(/'/g, "%27")); return `<div class="fact cite" title="Show this line on the original page" onclick="showSource('${a(c.document_id)}', ${Number(c.page) || 1}, '${a(c.quote)}')"><span class="src">${esc(c.document_id)} · p${esc(c.page)}</span> <span class="q">“${esc(short(c.quote, 180))}”</span></div>`; }
+async function showSource(doc, page, quote) {
+  const id = decodeURIComponent(doc), text = decodeURIComponent(quote);
+  try {
+    const r = await api(`/api/locate?doc=${doc}&page=${page}&quote=${quote}`);
+    const bx = r.boxes.map(b => `<div class="bx hit" style="left:${b.x1 * 100 - .4}%;top:${b.y1 * 100 - .3}%;width:${(b.x2 - b.x1) * 100 + .8}%;height:${(b.y2 - b.y1) * 100 + .6}%"></div>`).join("");
+    const note = r.method ? `Marked using the ${esc(r.method)}. Check the line yourself.` : "<b>This line could not be located on the page. Check the page yourself before relying on it.</b>";
+    dialog(`${id} page ${page}`, `<div class="small" style="margin:8px 0">“${esc(text)}”<br>${note}</div><div class="sigbox" style="max-width:720px;margin:auto"><div style="position:relative"><img src="${r.image}">${bx}</div></div>`);
+    const first = $("dlgBody").querySelector(".hit");
+    if (first) $("dlgBody").querySelector("img").onload = () => first.scrollIntoView({block: "nearest"});
+  } catch (e) { toast(e.message, true); }
+}
 
 function memoHtml(memo, cs) {
   // The memo itself; each finding's evidence is in the checklist panel (click a finding to show it there).
