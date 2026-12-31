@@ -7,9 +7,19 @@
 [![UI Preview](https://img.shields.io/badge/Demo-UI%20Preview-0ea5e9)](https://chloee-ne.github.io/verisight-forensic-agent/)
 [![Sample Dossier](https://img.shields.io/badge/Report-Two--Stage%20HITL%20Dossier-22c55e)](docs/VeriSight_Forensic_Report.html)
 
-**Plain-English Overview:** Reviewing hundreds of contract and billing PDFs during a dispute is slow, expensive, and risky if an AI invents a single quote. **VeriSight AI** is an investigation assistant that checks every recorded quote against the page it cites, models contractual damages in exact `Decimal` arithmetic, and pauses for human review whenever evidence is missing or confidential. The repository includes two synthetic dispute cases, a static UI preview, and 350+ automated tests.
+**Plain-English Overview:** Reviewing hundreds of contract and billing PDFs during a dispute is slow, expensive, and risky if an AI invents a single quote. **VeriSight AI** is an investigation assistant that checks every recorded quote against the page it cites, models contractual damages in exact `Decimal` arithmetic, and pauses for human review whenever evidence is missing or confidential. The repository includes two synthetic dispute cases, a static UI preview, and **365+ automated tests** (`335+` in `agent/tests/` and `30` in root `tests/`).
 
 > **UI Preview:** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) shows the console layout with **embedded placeholder data**. It is not a saved run and does not contain the Northbridge documents. Its controls (including `◀ Prev Step` / `▶ Next Step` / `↻ Auto-Replay`) are simulations. Running `python ui/ui.py` serves the same page at `http://127.0.0.1:8765/preview`.
+
+## What's New During the Nebius AI Builder Hackathon
+
+VeriSight started as a pre-existing forensic verification prototype built around Meta's Responses/Files APIs. During the **Nebius AI Builder Hackathon** submission window, we substantially extended the system for the **Nebius Token Factory + NVIDIA Nemotron 3.5 Super VL + Tavily** stack:
+
+- **Direct Nebius Token Factory Adapter (`agent/agent_kit/client.py`):** Added `MODEL_PROVIDER=nebius` pointing directly to `https://api.tokenfactory.nebius.com/v1/` (no third-party routers) with a full `ChatCompletionsClient` adapter translating tool calling, JSON-mode verification, and multimodal `input_image` payloads.
+- **NVIDIA Nemotron 3.5 Super VL Multimodal Pipeline (`document_text.py`, `check_signatures.py`):** Routed PDF page transcription directly through rendered page images for `nvidia/Nemotron-3.5-Super-VL` and added direct Vision-Language signature screening (`screening_mode="vlm_direct"`).
+- **Tavily Live External Verification (`verify_external_source.py`):** Built a new forensic tool calling `POST https://api.tavily.com/search` and `POST https://api.tavily.com/extract` with strict confidentiality guardrails (blocking privileged/case IDs, confidential settlement markers, currency figures, and PII) plus an auditable `external_verifications.jsonl` log.
+- **Provider-Aware Cryptographic Case Approval (`case_approval.py`):** Fixed `current_case_snapshot()` so signed matter approvals bind to the active provider endpoint (e.g., `https://api.tokenfactory.nebius.com/v1`) instead of hardcoding `api.meta.ai`.
+- **Live Stack Smoke-Test & Regression Tests (`verify_hackathon_stack.py`, `test_nebius_tavily.py`):** Added end-to-end live verification for Tavily (verified live against `courts.delaware.gov` / `govinfo.gov`) and Nebius Nemotron 3.5 Super VL.
 
 ## Why VeriSight Exists
 
@@ -69,12 +79,13 @@ View the full two-stage HTML report: **[Two-Stage HITL Forensic Dossier](docs/Ve
 
 ## 3-Command Quickstart (No API Key Required)
 
-Verify the full test suite (350+ offline tests using `fake_model.py`) and run the quantitative benchmark locally in under 10 seconds:
+Verify the full test suite (**365+ offline tests**: `30` root tests + `335+` `agent/` tests using `fake_model.py`) and run the quantitative benchmark locally in under 10 seconds:
 
 ```bash
 git clone https://github.com/chloee-ne/verisight-forensic-agent.git
 cd verisight-forensic-agent
 python3 -m pip install -r agent/requirements.txt
+VERIFICATION=on AUDIT_LOG_HMAC_REQUIRED=off AUDIT_REMOTE_REQUIRED=off python3 -m unittest discover -s tests
 (cd agent && VERIFICATION=on AUDIT_LOG_HMAC_REQUIRED=off AUDIT_REMOTE_REQUIRED=off python3 -m unittest discover -s tests)
 python3 agent/benchmark/compare_baseline_vs_verisight.py --markdown
 ```
@@ -146,11 +157,11 @@ For full security, signed matter approval, OIDC reviewer setup, privilege cleanu
 ## Key Engineering Contributions & Acknowledgments
 
 Built as an independent portfolio and hackathon project starting from a Meta Global AI Developer Hackathon workshop scaffold, with the following original architecture and extensions:
-- **Multi-Provider & Nebius/Tavily Stack:** direct Nebius Token Factory Chat Completions adapter (`nvidia/Nemotron-3.5-Super-VL`), presets for Meta, Gemini, OpenAI, Ollama, and custom endpoints (`agent/agent_kit/client.py`), plus live Tavily Search & Extract verification (`agent/agent_kit/tools/verify_external_source.py`).
+- **Multi-Provider & Nebius/Tavily Stack:** direct Nebius Token Factory Chat Completions adapter (`nvidia/Nemotron-3.5-Super-VL`), provider-aware signed case approval (`case_approval.py`), presets for Meta, Gemini, OpenAI, Ollama, and custom endpoints (`agent/agent_kit/client.py`), plus live Tavily Search & Extract verification (`agent/agent_kit/tools/verify_external_source.py`).
 - **Forensic Accounting & Sensitivity Engine:** Exact `Decimal` liability-cap modeling, 3-scenario sensitivity matrix, direct vs. consequential decomposition, simple pre-judgment interest, and audit-ready CSV reconciliation (`agent/agent_kit/tools/quantify_damages.py`).
 - **Quantitative Verification & Ablation Suite:** Deterministic Baseline vs. VeriSight comparison (`compare_baseline_vs_verisight.py`) and paired live ablation runner (`run_live_ablation.py`).
 - **Multi-Domain Generalization & Visual Screening:** Second complete synthetic dispute (*Meridian Logistics v. Apex Freight*) with held-out ground truth, plus optional scan autocontrast & `signature_block` cropping (`check_signatures.py`).
-- **UI Preview & Two-Stage HITL Dossier:** step-by-step trace replay on placeholder data, sample HTML/CSV exports on GitHub Pages, local `/preview` sync, and 350+ automated unit/integration tests.
+- **UI Preview & Two-Stage HITL Dossier:** step-by-step trace replay on placeholder data, sample HTML/CSV exports on GitHub Pages, local `/preview` sync, and 365+ automated unit/integration tests.
 
 ## License & Prototype Notice
 
