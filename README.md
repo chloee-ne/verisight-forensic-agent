@@ -28,6 +28,10 @@ flowchart LR
     E -->|All checks pass| G[Damages Sensitivity +<br/>HTML Dossier & CSV]
 ```
 
+## Second reader
+
+The model transcribes pages, so checking a quote against that transcript alone would let it grade its own reading. Before a fact is recorded, VeriSight also compares the figures in the quote with the PDF text layer (`pdftotext`) and, for scans, OCR (`tesseract`, optional). A missing figure refuses the fact. If neither reader is available, the fact is marked `unavailable`. It does not catch two amounts swapped within one page.
+
 ## Quickstart (no API key)
 
 Needs Python 3 and Poppler.
