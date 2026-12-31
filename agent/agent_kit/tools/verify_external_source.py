@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 from urllib.parse import urlparse
@@ -210,21 +211,59 @@ def _append_audit_log(root: Path, run_id: str, entry: dict[str, Any]) -> None:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+_CONFIDENTIAL_TERMS_RE = re.compile(
+    r"\b(confidential|privileged|attorney[- ]client|work[- ]product|"
+    r"settlement\s+offer|internal\s+memo|without\s+prejudice|"
+    r"do\s+not\s+distribute|non[- ]disclosure|nda|trade\s+secret)\b",
+    re.IGNORECASE,
+)
+_CURRENCY_AMOUNT_RE = re.compile(r"(?:\$|\bUSD\s*)\d[\d,]*(?:\.\d+)?(?:\s*[kKmMbB])?\b")
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_SSN_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
+
+
 def _check_query_privacy(ctx: Context, query: str) -> str | None:
-    """Reject queries that appear to leak flagged/privileged document IDs or bulk case text."""
+    """Reject queries that appear to leak case IDs, confidential terms, amounts, or PII."""
     if len(query) > MAX_QUERY_CHARS:
         return (
             f"External verification query exceeds {MAX_QUERY_CHARS} characters. "
             "Keep queries concise and limited to public legal, regulatory, or corporate facts."
         )
-    flagged_ids = list((ctx.case.data.get("privileged") or {}).keys())
     lowered = query.lower()
+    flagged_ids = list((ctx.case.data.get("privileged") or {}).keys())
     for doc_id in flagged_ids:
         if doc_id and doc_id.lower() in lowered:
             return (
                 f"Refused: query references flagged/privileged document ID {doc_id!r}. "
                 "Never send privileged case identifiers or text to external search."
             )
+    fact_doc_ids = {
+        str(f.get("document_id", "")).strip()
+        for f in (ctx.case.data.get("facts") or [])
+        if isinstance(f, dict) and f.get("document_id")
+    }
+    for doc_id in sorted(fact_doc_ids):
+        if doc_id and doc_id.lower() in lowered:
+            return (
+                f"Refused: query references internal case document ID {doc_id!r}. "
+                "External search is restricted to public legal, regulatory, and corporate facts."
+            )
+    match = _CONFIDENTIAL_TERMS_RE.search(query)
+    if match:
+        return (
+            f"Refused: query contains sensitive/confidential marker {match.group(0)!r}. "
+            "Never send confidential settlement, privilege, or internal memo text to external search."
+        )
+    if _CURRENCY_AMOUNT_RE.search(query):
+        return (
+            "Refused: query contains a specific dollar/currency figure. "
+            "Keep private dispute amounts local and query only public statutes, rates, or standards."
+        )
+    if _EMAIL_RE.search(query) or _SSN_RE.search(query):
+        return (
+            "Refused: query contains personal contact or identifier data (email/SSN). "
+            "Never send personal data to external search."
+        )
     return None
 
 
