@@ -15,6 +15,25 @@ from agent_kit import client as api_client
 from agent_kit import settings
 from agent_kit.tools import check_signatures, quantify_damages
 
+
+def _provider_env(**overrides: str) -> dict[str, str]:
+    env = dict(os.environ)
+    for key in (
+        "MODEL_PROVIDER",
+        "MODEL_API_KEY",
+        "MODEL_API_BASE_URL",
+        "MODEL_API_MODEL",
+        "MODEL_API_MODE",
+        "NEBIUS_API_KEY",
+        "GEMINI_API_KEY",
+        "OPENAI_API_KEY",
+        "TAVILY_API_KEY",
+        "TAVILY_ENABLED",
+    ):
+        env.pop(key, None)
+    env.update(overrides)
+    return env
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -28,25 +47,21 @@ class MultiProviderClientTests(unittest.TestCase):
 
     def test_gemini_and_openai_presets_resolve_keys_and_defaults(self) -> None:
         with mock.patch.dict(
-            os.environ,
-            {"MODEL_PROVIDER": "gemini", "GEMINI_API_KEY": "test-gem-key"},
-            clear=True,
+            os.environ, _provider_env(MODEL_PROVIDER="gemini", GEMINI_API_KEY="test-gem-key"), clear=True,
         ):
             self.assertEqual("gemini-2.5-flash", settings.model())
             c = api_client.make_client()
             self.assertIn("generativelanguage.googleapis.com", str(c.base_url))
 
         with mock.patch.dict(
-            os.environ,
-            {"MODEL_PROVIDER": "openai", "OPENAI_API_KEY": "test-oai-key"},
-            clear=True,
+            os.environ, _provider_env(MODEL_PROVIDER="openai", OPENAI_API_KEY="test-oai-key"), clear=True,
         ):
             self.assertEqual("gpt-4.1", settings.model())
             c = api_client.make_client()
             self.assertIn("api.openai.com", str(c.base_url))
 
     def test_ollama_works_without_api_key(self) -> None:
-        with mock.patch.dict(os.environ, {"MODEL_PROVIDER": "ollama"}, clear=True):
+        with mock.patch.dict(os.environ, _provider_env(MODEL_PROVIDER="ollama"), clear=True):
             self.assertEqual("llama3.2-vision", settings.model())
             c = api_client.make_client()
             self.assertIn("127.0.0.1:11434", str(c.base_url))
