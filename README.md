@@ -18,8 +18,9 @@ In high-stakes e-discovery and forensic accounting, a standard LLM summary that 
 ```mermaid
 flowchart LR
     A[Case Documents<br/>PDF / Scans] --> B[Plan & Checklist]
-    B --> C[Multimodal Analysis<br/>Meta Muse Spark by default]
+    B --> C[Multimodal Analysis<br/>Nebius Nemotron 3.5 Super VL / Meta]
     C --> D[Quote-Linked Facts<br/>SHA-256 + Page Ref]
+    C -.-> T[Tavily External Verification<br/>Search + Extract]
     D --> E{Verification &<br/>Privilege Gate}
     E -->|Invalid quote / gap| C
     E -->|Missing evidence| F[HITL Escalation Pause]
@@ -145,7 +146,7 @@ For full security, signed matter approval, OIDC reviewer setup, privilege cleanu
 ## Key Engineering Contributions & Acknowledgments
 
 Built as an independent portfolio and hackathon project starting from a Meta Global AI Developer Hackathon workshop scaffold, with the following original architecture and extensions:
-- **Configurable Model Client:** endpoint and model presets for Meta, Google Gemini, OpenAI, Ollama, and custom endpoints (`agent/agent_kit/client.py`); see the provider note for what is verified.
+- **Multi-Provider & Nebius/Tavily Stack:** direct Nebius Token Factory Chat Completions adapter (`nvidia/Nemotron-3.5-Super-VL`), presets for Meta, Gemini, OpenAI, Ollama, and custom endpoints (`agent/agent_kit/client.py`), plus live Tavily Search & Extract verification (`agent/agent_kit/tools/verify_external_source.py`).
 - **Forensic Accounting & Sensitivity Engine:** Exact `Decimal` liability-cap modeling, 3-scenario sensitivity matrix, direct vs. consequential decomposition, simple pre-judgment interest, and audit-ready CSV reconciliation (`agent/agent_kit/tools/quantify_damages.py`).
 - **Quantitative Verification & Ablation Suite:** Deterministic Baseline vs. VeriSight comparison (`compare_baseline_vs_verisight.py`) and paired live ablation runner (`run_live_ablation.py`).
 - **Multi-Domain Generalization & Visual Screening:** Second complete synthetic dispute (*Meridian Logistics v. Apex Freight*) with held-out ground truth, plus optional scan autocontrast & `signature_block` cropping (`check_signatures.py`).
