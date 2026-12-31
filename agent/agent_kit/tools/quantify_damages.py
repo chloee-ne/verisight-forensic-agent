@@ -107,6 +107,13 @@ DEFINITION = {
                     "modeling (e.g., 1.5; default 0)."
                 ),
             },
+            "interest_rate_source_url": {
+                "type": "string",
+                "description": (
+                    "Optional public URL supporting the interest rate. It must have been "
+                    "retrieved by verify_external_source in this run."
+                ),
+            },
             "export_csv": {
                 "type": "boolean",
                 "description": (
@@ -341,6 +348,24 @@ def _write_reconciliation_csv(
     tmp_path.replace(csv_path)
 
 
+def _checked_rate_source(root, run_id: str, url: object) -> str:
+    """Accept a rate source URL only if this run's external-search log contains it.
+
+    This proves the URL was retrieved, not that the page states the rate.
+    """
+    url = str(url or "").strip()
+    if not url:
+        return ""
+    log = Path(root) / "workspace" / "runs" / run_id / "external_verifications.jsonl"
+    if log.is_file():
+        for line in log.read_text(encoding="utf-8").splitlines():
+            if url in (json.loads(line).get("cited_urls") or []):
+                return url
+    raise ValueError(
+        "interest_rate_source_url was not retrieved by verify_external_source in this run"
+    )
+
+
 def run(ctx: Context, args: dict) -> dict:
     """Calculate a difference and sensitivity schedule from quote-linked sources."""
     try:
@@ -362,6 +387,10 @@ def run(ctx: Context, args: dict) -> dict:
             args.get("elapsed_years"),
             "elapsed_years",
             maximum=MAX_YEARS,
+        )
+
+        rate_source_url = _checked_rate_source(
+            ctx.root, ctx.run_id, args.get("interest_rate_source_url")
         )
 
         damages_breakdown: dict[str, str] | None = None
@@ -450,6 +479,7 @@ def run(ctx: Context, args: dict) -> dict:
             "annual_interest_rate_pct": str(rate_pct),
             "elapsed_years": str(elapsed_years),
             "basis": "simple_interest_illustrative_only",
+            "rate_source_url": rate_source_url,
         },
         "sensitivity_scenarios": sensitivity_scenarios,
         "limitations": [
