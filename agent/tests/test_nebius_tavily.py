@@ -12,15 +12,32 @@ from agent_kit import client as api_client
 from agent_kit import progress, settings, tools
 from agent_kit.tools import check_signatures, verify_external_source
 
+
+def _provider_env(**overrides: str) -> dict[str, str]:
+    env = dict(os.environ)
+    for key in (
+        "MODEL_PROVIDER",
+        "MODEL_API_KEY",
+        "MODEL_API_BASE_URL",
+        "MODEL_API_MODEL",
+        "MODEL_API_MODE",
+        "NEBIUS_API_KEY",
+        "GEMINI_API_KEY",
+        "OPENAI_API_KEY",
+        "TAVILY_API_KEY",
+        "TAVILY_ENABLED",
+    ):
+        env.pop(key, None)
+    env.update(overrides)
+    return env
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class NebiusTokenFactoryAdapterTests(unittest.TestCase):
     def test_nebius_preset_uses_direct_token_factory_and_nemotron_vl(self) -> None:
         with mock.patch.dict(
-            os.environ,
-            {"MODEL_PROVIDER": "nebius", "NEBIUS_API_KEY": "nb-test-key"},
-            clear=True,
+            os.environ, _provider_env(MODEL_PROVIDER="nebius", NEBIUS_API_KEY="nb-test-key"), clear=True,
         ):
             preset = api_client.resolve_provider()
             self.assertEqual("nebius", preset.name)
