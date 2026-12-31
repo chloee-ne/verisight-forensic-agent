@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 from urllib.parse import unquote, urlparse
@@ -29,6 +30,7 @@ from urllib.parse import unquote, urlparse
 import httpx
 
 from .. import settings
+from ..identity import reviewer_auth_required
 
 if TYPE_CHECKING:
     from . import Context
@@ -115,7 +117,8 @@ _SSN_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
 
 def query_approval_required() -> bool:
     """Require human approval of every external query/URL by default."""
-    return os.environ.get("TAVILY_REQUIRE_QUERY_APPROVAL", "on").strip().lower() in _TRUE
+    # Fail closed: only an explicit "off" disables approval (typos keep it on).
+    return os.environ.get("TAVILY_REQUIRE_QUERY_APPROVAL", "on").strip().lower() != "off"
 
 
 def _approval_fingerprint(mode: str, query: str, urls: list[str]) -> str:
@@ -168,6 +171,24 @@ def _is_query_approved(root: Path, run_id: str, mode: str, query: str, urls: lis
     except ValueError:
         return False
     return _approval_fingerprint(mode, query, urls) in approved
+
+
+def _ask_at_terminal(mode: str, query: str, urls: list[str]) -> bool:
+    """Show the exact request to a person at the terminal. Anything but 'y' refuses.
+
+    Not offered without a terminal, or when reviewers must be authenticated.
+    """
+    if not (sys.stdin.isatty() and sys.stdout.isatty()) or reviewer_auth_required():
+        return False
+    print(f"\nTavily request awaiting approval ({mode})")
+    if query:
+        print(f"  query: {query!r}")
+    for url in urls:
+        print(f"  url:   {url!r}")
+    try:
+        return input("Send this to Tavily? [y/N] ").strip().lower() == "y"
+    except (EOFError, KeyboardInterrupt):
+        return False
 
 
 def _validate_public_urls(urls: list[Any]) -> list[str]:
@@ -377,9 +398,16 @@ def run(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
             if url_err:
                 return {"error": url_err}
 
-    if query_approval_required() and not _is_query_approved(
+    approved = not query_approval_required() or _is_query_approved(
         ctx.root, ctx.run_id, mode, query, validated_urls
-    ):
+    )
+    if not approved and _ask_at_terminal(mode, query, validated_urls):
+        approve_external_query(
+            ctx.root, ctx.run_id, mode=mode, query=query,
+            urls=validated_urls, reviewer="terminal-user",
+        )
+        approved = True
+    if not approved:
         fingerprint = _approval_fingerprint(mode, query, validated_urls)
         _append_jsonl(
             ctx.root,
