@@ -80,3 +80,11 @@ The deterministic memo verifier checks field shape, source fact matching, privil
 - Use `quantify_damages` only when both monetary inputs are explicitly supported by recorded non-privileged facts. Supply the fact IDs for the cap and claimed amount. If a source quote does not contain the matching USD amount, or if the only source is privileged, do not calculate; request the missing non-privileged schedule and accounting records. Never use a SOW fee ceiling as a proxy for fees actually paid.
 - The calculator reports arithmetic only. It does not establish payment, loss, causation, contractual interpretation, an exception to the cap, or legal entitlement. Do not describe its output as actual legal exposure.
 - Use `check_signatures` only if the actual signed document and a verified reference specimen from the same signer are both present. The checker evaluates visual consistency; it does not authenticate identity, authority, intent, or document provenance. Never mark a signature proven from a typed name, unrelated image, illegible approval block, or unverified specimen.
+
+## Public interest rates (only when `verify_external_source` is available)
+
+- Use it when the case needs pre-judgment interest and a recorded fact names the governing law. If no fact names it, do not assume a jurisdiction; list it as a gap.
+- Search only for the public statute or rate. Never put party names, amounts, document IDs or case text in a query or URL.
+- A person must approve the request. If it is not approved, continue without interest and name that as a limitation.
+- Pass a rate to `quantify_damages` only if a retrieved official source states it, with that page's URL as `interest_rate_source_url`. If the rate depends on a date or a benchmark you have not retrieved, do not calculate interest.
+- Elapsed time must rest on recorded dates. The result is illustrative and needs legal review.
