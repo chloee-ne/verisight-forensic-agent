@@ -184,7 +184,13 @@ class TavilyExternalVerificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             ctx = self._make_ctx(root)
-            with mock.patch.dict(os.environ, {"TAVILY_API_KEY": "tvly-test-key"}, clear=True):
+            verify_external_source.approve_external_query(
+                root,
+                ctx.run_id,
+                mode="search_and_extract",
+                query="Delaware 6 Del C 2301 legal rate of interest",
+            )
+            with mock.patch.dict(os.environ, _provider_env(TAVILY_API_KEY="tvly-test-key"), clear=True):
                 with mock.patch.object(verify_external_source.httpx, "post", side_effect=fake_post):
                     res = verify_external_source.run(
                         ctx,
@@ -218,34 +224,53 @@ class TavilyExternalVerificationTests(unittest.TestCase):
                 self.assertIn("error", too_long)
                 self.assertIn("400", too_long["error"])
 
-    def test_privacy_guardrail_blocks_confidential_settlement_amounts_and_pii(self) -> None:
+    def test_hitl_approval_blocks_unapproved_queries_and_allows_public_statutes_once_approved(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ctx = self._make_ctx(Path(tmp))
+            root = Path(tmp)
+            ctx = self._make_ctx(root)
             ctx.case.data["facts"] = [{"id": "F1", "document_id": "NBI-00000086"}]
             with mock.patch.dict(os.environ, _provider_env(TAVILY_API_KEY="tvly-test-key"), clear=True):
-                res1 = verify_external_source.run(
-                    ctx, {"mode": "search", "query": "confidential settlement offer $2.1M"}
-                )
-                self.assertIn("error", res1)
-                self.assertIn("confidential", res1["error"].lower())
+                with mock.patch.object(verify_external_source.httpx, "post") as mock_post:
+                    # Unapproved private prose MUST pause for human review and never call Tavily
+                    unapproved = verify_external_source.run(
+                        ctx,
+                        {"mode": "search", "query": "Northbridge claims Caldera concealed 21 open Sev-1 defects"},
+                    )
+                    self.assertEqual("needs_input", unapproved["status"])
+                    self.assertTrue(unapproved["approval_required"])
+                    mock_post.assert_not_called()
 
-                res2 = verify_external_source.run(
-                    ctx, {"mode": "search", "query": "dispute damages $9,127,500 cap"}
-                )
-                self.assertIn("error", res2)
-                self.assertIn("currency", res2["error"].lower())
+                    # URL containing confidential markers is rejected immediately
+                    bad_url = verify_external_source.run(
+                        ctx,
+                        {"mode": "extract", "urls": ["https://example.com/confidential%20settlement%20offer"]},
+                    )
+                    self.assertIn("error", bad_url)
+                    self.assertIn("confidential", bad_url["error"].lower())
+                    mock_post.assert_not_called()
 
-                res3 = verify_external_source.run(
-                    ctx, {"mode": "search", "query": "counsel email alice@example.com"}
-                )
-                self.assertIn("error", res3)
-                self.assertIn("personal", res3["error"].lower())
+                    # Public statutory query containing a dollar threshold ($250,000) is NOT false-positive blocked
+                    statutory_q = "New York CPLR 5004 prejudgment interest $250,000 threshold"
+                    verify_external_source.approve_external_query(
+                        root, ctx.run_id, mode="search", query=statutory_q
+                    )
+                    mock_post.return_value = SimpleNamespace(
+                        raise_for_status=lambda: None,
+                        json=lambda: {"answer": "9% per annum", "results": []},
+                    )
+                    ok = verify_external_source.run(ctx, {"mode": "search", "query": statutory_q})
+                    self.assertEqual("tavily", ok["provider"])
+                    mock_post.assert_called_once()
 
-                res4 = verify_external_source.run(
+                # Internal document IDs and PII are always blocked
+                res_id = verify_external_source.run(
                     ctx, {"mode": "search", "query": "lookup NBI-00000086 terms"}
                 )
-                self.assertIn("error", res4)
-                self.assertIn("document id", res4["error"].lower())
+                self.assertIn("document id", res_id["error"].lower())
+                res_email = verify_external_source.run(
+                    ctx, {"mode": "search", "query": "counsel email alice@example.com"}
+                )
+                self.assertIn("personal", res_email["error"].lower())
 
 
 class CaseApprovalNebiusBindingTests(unittest.TestCase):
