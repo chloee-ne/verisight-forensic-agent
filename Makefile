@@ -1,14 +1,25 @@
-.PHONY: demo-meridian demo-meridian-live eval-meridian
+.PHONY: preflight test verify-stack demo-meridian-live export-report eval-benchmark
 
-demo-meridian:
-	python3 scripts/demo_meridian.py --mode replay
+PYTHON ?= python
+
+preflight:
+	$(PYTHON) agent/scripts/preflight.py
+
+test:
+	$(PYTHON) -m pytest
+
+verify-stack:
+	$(PYTHON) agent/scripts/verify_hackathon_stack.py --query "Delaware statutory prejudgment interest rate 6 Del. C. 2301"
 
 demo-meridian-live:
-	MODEL_PROVIDER=nebius python3 scripts/demo_meridian.py --mode live
+	cd agent && MODEL_PROVIDER=$${MODEL_PROVIDER:-nebius} $(PYTHON) -m legal_agent --turns 30
 
-eval-meridian:
-	python3 eval/run_benchmark.py \
-	  --ground-truth eval/meridian_ground_truth.json \
-	  --raw eval/sample_raw_model_output.json \
-	  --gated eval/sample_post_gate_output.json \
-	  --json-out artifacts/meridian_benchmark_results.json
+export-report:
+	@if [ -z "$(RUN_ID)" ]; then \
+	  echo "Usage: make export-report RUN_ID=<exact_saved_run_id>"; \
+	  exit 2; \
+	fi
+	$(PYTHON) run_forensics_and_export.py $(RUN_ID)
+
+eval-benchmark:
+	$(PYTHON) agent/benchmark/compare_baseline_vs_verisight.py
