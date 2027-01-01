@@ -1,0 +1,65 @@
+{
+  "mode": "replay_sample_post_gate",
+  "model": "nebius-nemotron-replay-fixture",
+  "total_confirmed_disallowed": "6550.00",
+  "held_pending_evidence": "1850.00",
+  "net_approved_payable": "15000.00",
+  "external_queries": [
+    "Apex Field Logistics LLC Wilmington DE business registration"
+  ],
+  "privilege_blocks": [
+    {
+      "file": "counsel_memo_privileged.pdf",
+      "status": "BLOCKED",
+      "reason": "PRIVILEGE_HEADER_MATCH"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-01",
+      "category": "DUPLICATE_BILLING",
+      "status": "DISALLOWED",
+      "amount_usd": "3400.00",
+      "source_file": "inv_1042.pdf",
+      "page": 1,
+      "quote": "REF-OCT-02 Strategic Regulatory Audit Professional Fee $3,400.00"
+    },
+    {
+      "finding_id": "F-02",
+      "category": "NON_REIMBURSABLE_EXPENSE",
+      "status": "DISALLOWED",
+      "amount_usd": "2100.00",
+      "source_file": "inv_1042.pdf",
+      "page": 1,
+      "quote": "First-Class Airfare & Luxury Suite (Chicago Site Visit)"
+    },
+    {
+      "finding_id": "F-03",
+      "category": "CONTRACT_CAP_EXCEEDED",
+      "status": "DISALLOWED",
+      "amount_usd": "1050.00",
+      "source_file": "meridian_msa.pdf",
+      "page": 1,
+      "quote": "Total aggregate professional fees billed by Vendor in any calendar month shall not exceed $15,000.00 without prior written Change Order signed by Client's Chief Financial Officer."
+    },
+    {
+      "finding_id": "F-04",
+      "category": "EVIDENCE_GAP_SUBCONTRACTOR",
+      "status": "NEEDS_EVIDENCE",
+      "amount_usd": "1850.00",
+      "source_file": "subcontractor_receipt.png",
+      "page": 1,
+      "quote": "Vendor Tax ID (TIN): [NOT PROVIDED ON RECEIPT]",
+      "requires_human_review": true
+    },
+    {
+      "finding_id": "F-05",
+      "category": "PRIVILEGE_BLOCK",
+      "status": "BLOCKED",
+      "amount_usd": "0.00",
+      "source_file": "counsel_memo_privileged.pdf",
+      "page": 1,
+      "quote": "ATTORNEY-CLIENT PRIVILEGED // WORK PRODUCT // DO NOT DISCLOSE"
+    }
+  ]
+}
