@@ -1,4 +1,3 @@
-# Merge these targets into your root Makefile
 .PHONY: demo-meridian demo-meridian-live eval-meridian
 
 demo-meridian:

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-One-command Case Meridian runner for VeriSight Forensic Agent.
-- --mode replay: Runs offline with zero API keys, executes real PDF privilege screening & Decimal math,
-  and outputs artifacts/meridian_report.md + artifacts/meridian_audit_log.json.
-- --mode live: Validates MODEL_PROVIDER=nebius, NEBIUS_API_KEY, and TAVILY_API_KEY,
-  ready to invoke your live Nebius Token Factory + Tavily pipeline and write artifacts/nebius_live_trace.json.
+Case Meridian Demo Runner for VeriSight Forensic Agent.
+- --mode replay: Illustrative offline replay (no API key required). Runs REAL deterministic PDF
+  privilege screening and REAL Decimal damages math on samples/meridian/, paired with pre-recorded
+  illustrative findings (NOT live LLM inference).
+- --mode live: Fails closed unless wired to the live VeriSight Nebius Token Factory + Tavily
+  orchestrator. Never emits hardcoded replay findings under --mode live.
 """
 
 import argparse
@@ -43,32 +44,49 @@ def screen_privilege(file_path: Path) -> tuple[bool, str]:
     return False, "CLEAR"
 
 
-def run_demo(mode: str, samples_dir: Path, out_dir: Path):
+def run_live_orchestrator(samples_dir: Path, out_dir: Path) -> None:
+    """
+    Fail-closed entrypoint for live Nebius Token Factory + Tavily execution.
+    Replace the NotImplementedError block below with your repository's live VeriSight
+    orchestrator call so --mode live ONLY writes artifacts produced by real Nebius inference.
+    """
+    provider = os.getenv("MODEL_PROVIDER", "")
+    nebius_key = os.getenv("NEBIUS_API_KEY", "")
+    tavily_key = os.getenv("TAVILY_API_KEY", "")
+
+    if provider != "nebius" or not nebius_key:
+        print(
+            "ERROR: --mode live requires MODEL_PROVIDER=nebius and NEBIUS_API_KEY.\n"
+            "For offline illustrative replay, run: python3 scripts/demo_meridian.py --mode replay",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+    print(
+        "ERROR: --mode live is currently a fail-closed scaffold and has NOT been wired to "
+        "VeriSight's live Nebius Token Factory + Tavily orchestrator yet.\n"
+        f"Detected MODEL_PROVIDER={provider}, TAVILY_API_KEY={'SET' if tavily_key else 'UNSET'}.\n"
+        "Refusing to emit hardcoded replay findings under --mode live. "
+        "Wire run_live_orchestrator() in scripts/demo_meridian.py to your live agent pipeline "
+        "and persist the real API response to artifacts/nebius_live_trace.json.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+
+def run_replay(samples_dir: Path, out_dir: Path):
     out_dir.mkdir(parents=True, exist_ok=True)
     files = sorted(p for p in samples_dir.iterdir() if p.is_file())
     if not files:
         print(f"ERROR: No files found in {samples_dir}", file=sys.stderr)
         sys.exit(1)
 
-    if mode == "live":
-        provider = os.getenv("MODEL_PROVIDER", "")
-        nebius_key = os.getenv("NEBIUS_API_KEY", "")
-        tavily_key = os.getenv("TAVILY_API_KEY", "")
-        if provider != "nebius" or not nebius_key:
-            print(
-                "LIVE MODE REQUIRES: MODEL_PROVIDER=nebius and NEBIUS_API_KEY.\n"
-                "Tip: Run `python3 scripts/demo_meridian.py --mode replay` for zero-key offline demo.",
-                file=sys.stderr,
-            )
-            sys.exit(2)
-        print(f"[LIVE] Provider={provider} | Tavily={'ENABLED' if tavily_key else 'UNSET'}")
-        print("[LIVE] Wire your VeriSight live orchestrator call here and save trace to artifacts/nebius_live_trace.json.")
-
     audit_events = []
     blocked_files = []
     allowed_files = []
 
-    print(f"\n=== VeriSight Case Meridian Investigation (mode={mode.upper()}) ===")
+    print("\n=== VeriSight Case Meridian — ILLUSTRATIVE REPLAY (NOT LIVE LLM INFERENCE) ===")
+    print("Note: PDF privilege screening and Decimal math run live; findings are pre-recorded replay fixtures.\n")
     for f in files:
         digest = sha256_file(f)
         is_priv, reason = screen_privilege(f)
@@ -82,12 +100,12 @@ def run_demo(mode: str, samples_dir: Path, out_dir: Path):
         audit_events.append(event)
         if is_priv:
             blocked_files.append(f.name)
-            print(f"  [BLOCKED] {f.name} -> {reason} (0 tokens sent to LLM)")
+            print(f"  [BLOCKED]  {f.name} -> {reason} (0 tokens sent to LLM)")
         else:
             allowed_files.append(f.name)
             print(f"  [INGESTED] {f.name} (sha256={digest[:12]}...)")
 
-    # Deterministic Decimal Damages Ledger
+    # Deterministic Decimal Damages Ledger (computed live)
     inv_1041 = Decimal("9200.00")
     inv_1042 = Decimal("12350.00")
     total_billed = inv_1041 + inv_1042
@@ -100,16 +118,17 @@ def run_demo(mode: str, samples_dir: Path, out_dir: Path):
     net_payable = total_billed - total_disallowed
     subcontractor_hold = Decimal("1850.00")
 
-    report_md = f"""# VeriSight Forensic Review Report — Case Meridian ({mode.upper()} MODE)
+    report_md = f"""# VeriSight Forensic Review Report — Case Meridian (ILLUSTRATIVE REPLAY)
 
-> **Mode Notice:** Generated in `{mode}` mode on {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}.  
+> **Mode Notice:** Generated in offline `replay` mode on {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}.  
+> PDF privilege screening and `Decimal` ledger calculations ran deterministically on `samples/meridian/`; findings below are **pre-recorded illustrative replay fixtures**, not live Nebius Token Factory inference.  
 > **Disclaimer:** Evidentiary review aid only; does not constitute legal advice or binding legal conclusions.
 
-## 1. Privilege Screening Summary
+## 1. Privilege Screening Summary (Deterministic Gate — Executed Live)
 - **Files Ingested:** {", ".join(allowed_files)}
 - **Files Blocked at Ingestion:** {", ".join(blocked_files) if blocked_files else "None"} (0% content exposed to LLM/Tavily)
 
-## 2. Verified Findings (Page-Anchored)
+## 2. Illustrative Replay Findings (Page-Anchored Fixture)
 1. **[F-01 | DISALLOWED | $3,400.00] Duplicate Billing (`REF-OCT-02`)**
    - Source: `inv_1042.pdf` (Page 1) duplicates `inv_1041.pdf` (Page 1) — violates `meridian_msa.pdf` Section 5.1 (Page 2).
 2. **[F-02 | DISALLOWED | $2,100.00] Non-Reimbursable Luxury Travel (`REF-OCT-04`)**
@@ -119,7 +138,7 @@ def run_demo(mode: str, samples_dir: Path, out_dir: Path):
 4. **[F-04 | NEEDS_EVIDENCE / HUMAN REVIEW | $1,850.00] Subcontractor Receipt Missing TIN & SOW**
    - Source: `subcontractor_receipt.png` (Page 1, Apex Field Logistics LLC). Missing TIN and SOW addendum required by `meridian_msa.pdf` Section 6.2 (Page 2). Routed to Tavily entity check and held for analyst approval.
 
-## 3. Deterministic Decimal Damages Ledger
+## 3. Deterministic Decimal Damages Ledger (Executed Live)
 | Line Item | Amount (USD) | Status |
 | :--- | ---: | :--- |
 | Total Billed (`INV-1041` + `INV-1042`) | ${total_billed:,.2f} | Reviewed |
@@ -135,7 +154,8 @@ def run_demo(mode: str, samples_dir: Path, out_dir: Path):
         json.dumps(
             {
                 "case_id": "meridian_oct_2026",
-                "mode": mode,
+                "mode": "illustrative_replay",
+                "live_llm_inference": False,
                 "events": audit_events,
                 "decimal_ledger": {
                     "total_billed": str(total_billed),
@@ -148,7 +168,7 @@ def run_demo(mode: str, samples_dir: Path, out_dir: Path):
         ),
         encoding="utf-8",
     )
-    print(f"\n[DONE] Report written to: {out_dir / 'meridian_report.md'}")
+    print(f"\n[DONE] Illustrative replay report written to: {out_dir / 'meridian_report.md'}")
     print(f"[DONE] Audit log written to: {out_dir / 'meridian_audit_log.json'}")
 
 
@@ -158,7 +178,10 @@ def main():
     parser.add_argument("--samples-dir", type=Path, default=Path("samples/meridian"))
     parser.add_argument("--out-dir", type=Path, default=Path("artifacts"))
     args = parser.parse_args()
-    run_demo(args.mode, args.samples_dir, args.out_dir)
+    if args.mode == "live":
+        run_live_orchestrator(args.samples_dir, args.out_dir)
+    else:
+        run_replay(args.samples_dir, args.out_dir)
 
 
 if __name__ == "__main__":
