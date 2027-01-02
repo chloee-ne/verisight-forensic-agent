@@ -4,9 +4,19 @@
 
 [![Tests](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Live RunReport](https://img.shields.io/badge/Nebius_Live_Run-Verified_%240.2675-10b981)](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md)
 
-**Plain-English Overview:** Reviewing hundreds of contract and billing PDFs during a dispute is slow, expensive, and risky if an AI invents a single quote or swaps two invoice figures. **VeriSight AI** is a defense-in-depth multimodal forensic agent built on **Nebius Token Factory**, **NVIDIA Nemotron 3.5 Super VL + Lightning**, **NVIDIA OpenShell**, **Tavily REST API**, and **Nebius Object Storage (WORM)**. Every recorded quote is checked by a layout-aware, model-independent Second Reader, contractual damages are computed in exact `Decimal` arithmetic, privileged documents are blocked by code, and unresolved contradictions trigger an independent Adversarial Audit with a hard **49/100 Integrity Cap**. The repository includes two synthetic dispute cases, a zero-latency **Verified Replay UI**, and **385+ automated tests + 46 subtests** (`352` in `agent/tests/` and `33` in root `tests/`).
+**Plain-English Overview:** Reviewing contract, invoice, and billing PDFs during a dispute is slow and error-prone. A model can misquote a source, associate an amount with the wrong row, or state a claim more confidently than the evidence permits. **VeriSight AI** is an experimental multimodal forensic investigation agent built on **Nebius Token Factory**, **NVIDIA Nemotron 3.5 Super VL + Lightning**, **NVIDIA OpenShell**, **Tavily REST API**, and **Nebius Object Storage (WORM)**. It combines model-based document interpretation with a separate layout-aware Second Reader, deterministic `Decimal` calculations, configured privilege controls, adversarial review, and human sign-off. The repository includes two synthetic dispute cases, a public **Verified Replay UI**, benchmark evaluators, and **385+ automated tests + 46 subtests** (`352` in `agent/tests/` and `33` in root `tests/`). These tests and demonstrations do not constitute independent forensic validation or production certification.
 
 > **Interactive Demo (Verified Replay):** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) loads the verified **Nebius Token Factory live trace** (`docs/live_runs/latest_replay.json`) immediately on page load—zero server cold-start and zero risk of exhausting credits during judging. Running `python ui/ui.py` locally connects the same console to the live FastAPI backend at `http://127.0.0.1:8765`.
+
+## What Judges Can Verify Quickly
+
+- **[Open the Verified Replay](https://chloee-ne.github.io/verisight-forensic-agent/)** — inspect the published trace and investigation decisions.
+- **[Read the live RunReport](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md)** — see actual status, cost, accepted/rejected facts, and unresolved blockers.
+- **[Read the paired verification ablation](docs/live_runs/meridian_live_ablation.json)** — compare one synthetic matter with verification off and on.
+- **[Read the benchmark guide](agent/benchmark/README.md)** — understand what each evaluator measures and what it does not measure.
+
+**Evidence scope:** the six-case live amount check is a small smoke test, not a general accuracy estimate. The offline baseline comparison uses synthetic fixtures. The 30-turn live run recorded zero row-swap blocks and ended with an unresolved signature-related blocker; the separate Meridian ablation is a different run. These are distinct evidence artifacts, not one broad accuracy claim.
+
 
 ## Defense-in-Depth Architecture
 
@@ -37,7 +47,7 @@ flowchart LR
 
 ### Layout-Aware Second Reader (Solving Same-Page Row Swaps)
 
-Before any fact is recorded, `agent/agent_kit/second_reader.py` verifies the quote independently against the PDF text layer (`pdftotext -layout`) and 300 DPI OCR (`tesseract` + TSV bounding-box rows). Beyond checking whether figures exist on the page, the upgraded **Layout-Aware Entity-Amount Proximity** check normalizes broken PDF glyph spacing/underscores and verifies that claimed labels and figures co-occur on the same layout row—rejecting same-page swapped-row hallucinations (`row_swap_mismatch`) and forcing the agent to re-read.
+Before any fact is recorded, `agent/agent_kit/second_reader.py` verifies the quote independently against the PDF text layer (`pdftotext -layout`) and 300 DPI OCR (`tesseract` + TSV bounding-box rows). Beyond checking whether figures exist on the page, the upgraded **Layout-Aware Entity-Amount Proximity** check normalizes broken PDF glyph spacing/underscores and checks whether claimed labels and figures co-occur on the same layout row (`row_swap_mismatch`), rejecting or escalating mismatches. This describes the implemented verification rule; the cited 30-turn live RunReport records **zero row-swap blocks**, so do not present that particular run as a demonstrated row-swap catch.
 
 ## Verified Live Run on Nebius Token Factory + Tavily
 
@@ -50,7 +60,7 @@ Executed directly against `https://api.tokenfactory.nebius.com/v1/` (`nvidia/Nem
 | **Turns & Final Status** | `30` turns · `needs_input` (HITL escalation preserved) | 
 | **Measured Total Cost** | **`$0.2675`** (LLM `$0.2515` + Tavily `2` credits / `$0.0160`) | 
 | **Token Volume** | `669,740` input tokens · `56,219` output tokens | 
-| **Facts Recorded vs. Blocked** | **`12` verified facts recorded** · **`7` candidate facts blocked by Second Reader** | 
+| **Facts Recorded vs. Blocked** | **`12` facts recorded** · **`7` candidate facts rejected by Second Reader** | 
 | **Multimodal Signature Screening** | Turn 13 flagged `APEX-0003` as **`signature inconsistent`** | 
 | **Tavily HITL Verification** | Turn 23 human-approved query (`6 Del. C. § 2301`) → `ok` (`2` credits) | 
 | **Adversarial Audit Integrity Score** | **`49 / 100` (CAPPED)** — unresolved `[HIGH] signature_consistent` + 3 `[MEDIUM]` challenges | 
@@ -64,7 +74,7 @@ Executed directly against `https://api.tokenfactory.nebius.com/v1/` (`nvidia/Nem
 
 ### Live Paired Ablation (`VERIFICATION=off` vs `VERIFICATION=on`)
 
-Measured live on **Nebius Token Factory (`nvidia/Nemotron-3.5-Super-VL`)** on `cases/meridian-invoice-audit` (`30`-turn cap, zero routers):
+Measured live on **Nebius Token Factory (`nvidia/Nemotron-3.5-Super-VL`)** on `cases/meridian-invoice-audit` (`30`-turn cap, zero routers). This is a **single-case live ablation**, useful for showing a workflow difference but not a statistical estimate of privilege-detection performance:
 
 | Observed Behavior / Gate | `VERIFICATION=off` (`run-20270102T035234Z-ddfed1`) | `VERIFICATION=on` (`run-20270102T035457Z-a42fd8`) | 
 | ----- | ----- | ----- | 
@@ -128,7 +138,7 @@ VeriSight originated from an earlier forensic verification prototype built on Me
 
 3. **Layout-Aware Second Reader (`agent/agent_kit/second_reader.py`, `case_record.py`):**
 
-   * Eliminates the same-page row-swap blind spot using `pdftotext -layout` line proximity and Tesseract 300 DPI TSV bounding-box row grouping (`row_swap_mismatch`).
+   * Adds a layout-aware entity-amount proximity check using `pdftotext -layout` line proximity and Tesseract 300 DPI TSV bounding-box row grouping (`row_swap_mismatch`). This describes the implemented check; the cited 30-turn live report records zero row-swap blocks.
 
 4. **Adversarial Audit, 49/100 Integrity Cap & Unified `RunReport` (`adversarial_audit.py`, `run_report.py`):**
 
