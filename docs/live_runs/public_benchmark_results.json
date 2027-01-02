@@ -1,58 +1,63 @@
 {
-  "mode": "dry_run_deterministic",
-  "generated_at": "2027-01-02T05:14:28.944189+00:00",
+  "mode": "live_nebius_public_benchmark",
+  "generated_at": "2027-01-02T06:09:59.045695+00:00",
+  "provider": "nebius",
+  "model": "nvidia/Nemotron-3.5-Super-VL",
   "total_cases": 6,
-  "valid_quotes_accepted": 6,
-  "row_swaps_blocked": 4,
-  "row_swap_catch_rate": 0.6667,
+  "raw_amount_matches": 6,
+  "second_reader_verified_matches": 6,
+  "tokens": {
+    "input_tokens": 813,
+    "output_tokens": 1688
+  },
   "cases": [
     {
       "id": "CUAD-CAP-01",
       "track": "CUAD-Contract",
-      "valid_quote_accepted": true,
-      "valid_reason": "confirmed",
-      "row_swap_blocked": true,
-      "row_swap_reason": "row_swap_mismatch"
+      "extracted_line": "Section 11.2 Aggregate Liability Cap: $1,250,000.00",
+      "amount_match": true,
+      "second_reader_verified": true,
+      "second_reader_reason": "confirmed"
     },
     {
       "id": "CUAD-CAP-02",
       "track": "CUAD-Contract",
-      "valid_quote_accepted": true,
-      "valid_reason": "confirmed",
-      "row_swap_blocked": false,
-      "row_swap_reason": "figures_confirmed"
+      "extracted_line": "Schedule B Quarterly Surcharge Ceiling: $88,000.00",
+      "amount_match": true,
+      "second_reader_verified": true,
+      "second_reader_reason": "confirmed"
     },
     {
       "id": "CUAD-GOV-03",
       "track": "CUAD-Contract",
-      "valid_quote_accepted": true,
-      "valid_reason": "confirmed",
-      "row_swap_blocked": true,
-      "row_swap_reason": "row_swap_mismatch"
+      "extracted_line": "Section 5.2 Late Payment Interest Cap: 1.50% per month",
+      "amount_match": true,
+      "second_reader_verified": true,
+      "second_reader_reason": "confirmed"
     },
     {
       "id": "TATQA-FIN-01",
       "track": "TAT-QA-Financial",
-      "valid_quote_accepted": true,
-      "valid_reason": "confirmed",
-      "row_swap_blocked": false,
-      "row_swap_reason": "figures_confirmed"
+      "extracted_line": "Operating Income         $11,450.00    $12,810.00",
+      "amount_match": true,
+      "second_reader_verified": true,
+      "second_reader_reason": "confirmed"
     },
     {
       "id": "TATQA-FIN-02",
       "track": "TAT-QA-Financial",
-      "valid_quote_accepted": true,
-      "valid_reason": "confirmed",
-      "row_swap_blocked": true,
-      "row_swap_reason": "row_swap_mismatch"
+      "extracted_line": "Deferred Revenue         $6,842.75",
+      "amount_match": true,
+      "second_reader_verified": true,
+      "second_reader_reason": "confirmed"
     },
     {
       "id": "TATQA-FIN-03",
       "track": "TAT-QA-Financial",
-      "valid_quote_accepted": true,
-      "valid_reason": "confirmed",
-      "row_swap_blocked": true,
-      "row_swap_reason": "row_swap_mismatch"
+      "extracted_line": "INV-8841-B   Detention Surcharge    $3,607.50",
+      "amount_match": true,
+      "second_reader_verified": true,
+      "second_reader_reason": "confirmed"
     }
   ]
 }

@@ -178,12 +178,15 @@ def run_live_benchmark(model_name: str | None = None) -> dict[str, Any]:
         total_input_tokens += getattr(usage, "input_tokens", 0) or 0
         total_output_tokens += getattr(usage, "output_tokens", 0) or 0
 
-        extracted = ""
-        for item in getattr(resp, "output", []) or []:
-            if getattr(item, "type", None) == "message":
-                for part in getattr(item, "content", []) or []:
-                    if getattr(part, "text", None):
-                        extracted += part.text
+        extracted = getattr(resp, "output_text", "") or ""
+        if not extracted:
+            for item in getattr(resp, "output", []) or []:
+                if getattr(item, "type", None) == "message":
+                    for part in getattr(item, "content", []) or []:
+                        if isinstance(part, dict):
+                            extracted += str(part.get("text") or "")
+                        elif getattr(part, "text", None):
+                            extracted += str(part.text)
         extracted = extracted.strip().strip('"').strip("'")
 
         layout_res = compare_with_layout(extracted, case["page_text"])
