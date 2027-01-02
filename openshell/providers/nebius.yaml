@@ -1,0 +1,12 @@
+provider: nebius-token-factory
+base_url: https://api.tokenfactory.nebius.com/v1/
+auth:
+  header: Authorization
+  scheme: Bearer
+  secret_ref: env://HOST_NEBIUS_API_KEY  # Resolved ONLY in OpenShell Supervisor outside sandbox
+models:
+  primary_vl: nvidia/Nemotron-3.5-Super-VL
+  fast_text: nvidia/Nemotron-3_5-Lightning
+data_governance:
+  require_zdr_attestation: true
+  eu_only_requires_dedicated_endpoint: true

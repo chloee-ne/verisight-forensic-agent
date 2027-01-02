@@ -1,0 +1,12 @@
+provider: tavily-rest-api
+base_url: https://api.tavily.com
+auth:
+  header: Authorization
+  scheme: Bearer
+  secret_ref: env://HOST_TAVILY_API_KEY  # Resolved ONLY in OpenShell Supervisor outside sandbox
+endpoints:
+  - /search
+  - /extract
+  - /research
+  - /usage
+hitl_approval_required: true

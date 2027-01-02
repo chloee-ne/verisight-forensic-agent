@@ -1,18 +1,20 @@
 """verify_external_source: Live external legal, regulatory, and financial verification via Tavily API.
 
 Calls Tavily REST endpoints directly using httpx (no extra SDK dependency):
-  - POST https://api.tavily.com/search  (targeted public web/finance/news search)
-  - POST https://api.tavily.com/extract (structured markdown extraction from authoritative URLs)
+  - POST https://api.tavily.com/search   (targeted public web/finance/news search + domain allowlist)
+  - POST https://api.tavily.com/extract  (structured markdown extraction from authoritative URLs)
+  - POST https://api.tavily.com/research (multi-step cited research report with SSE streaming)
+  - GET  https://api.tavily.com/usage    (live account & project credit accounting)
 
 Human-in-the-Loop (HITL) Privacy Control & Audit Trail:
-  - Keyword filters cannot reliably prevent private case prose from leaking to external web search.
   - By default (TAVILY_REQUIRE_QUERY_APPROVAL=on), every exact query and URL must be approved by a
-    human reviewer before any request is sent to Tavily. Unapproved calls pause with
-    status="needs_input" and record the pending request in
-    workspace/runs/<run_id>/pending_external_queries.jsonl.
-  - Basic local sanity checks also run on both queries and URLs (length cap, flagged/internal
-    document IDs, obvious confidentiality markers, and email/SSN patterns).
-  - Every executed external call is logged in workspace/runs/<run_id>/external_verifications.jsonl.
+    human reviewer before any request is sent to Tavily.
+  - Every executed call passes include_usage=True plus X-Project-ID / X-Session-Id headers and
+    logs exact credit consumption into workspace/runs/<run_id>/external_verifications.jsonl.
+  - HTTP 432 (plan limit exhausted) and HTTP 433 (pay-as-you-go cap reached) fail fast without
+    blind retries.
+  - Zero-result searches are recorded as first-class structured evidence
+    (evidence_status="verified_no_public_match") rather than null.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import Any, Callable, TYPE_CHECKING
 from urllib.parse import unquote, urlparse
 
 import httpx
@@ -37,22 +39,48 @@ if TYPE_CHECKING:
 
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"
 TAVILY_EXTRACT_URL = "https://api.tavily.com/extract"
+TAVILY_RESEARCH_URL = "https://api.tavily.com/research"
+TAVILY_USAGE_URL = "https://api.tavily.com/usage"
 DEFAULT_TIMEOUT_SECONDS = 30.0
+RESEARCH_TIMEOUT_SECONDS = 120.0
 MAX_QUERY_CHARS = 400
 MAX_EXTRACT_URLS = 5
 MAX_EXCERPT_CHARS = 1800
+MAX_INCLUDE_DOMAINS = 300
+MAX_EXCLUDE_DOMAINS = 150
 _TRUE = {"on", "1", "true", "yes"}
+
+DEFAULT_AUTHORITATIVE_DOMAINS: tuple[str, ...] = (
+    "delcode.delaware.gov",
+    "federalreserve.gov",
+    "sec.gov",
+    "law.cornell.edu",
+    "irs.gov",
+    "supremecourt.gov",
+    "uscourts.gov",
+    "govinfo.gov",
+)
+
+
+class TavilyQuotaError(RuntimeError):
+    """Fail-fast error for HTTP 432 (plan credit limit) or HTTP 433 (PAYG cap)."""
+
+    def __init__(self, status_code: int, message: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
 
 DEFINITION = {
     "type": "function",
     "name": "verify_external_source",
     "description": (
         "Verify public external legal, statutory, regulatory, or corporate facts using "
-        "Tavily Search (POST https://api.tavily.com/search) and/or Tavily Extract "
-        "(POST https://api.tavily.com/extract). Use ONLY for public reference facts "
-        "(such as statutory pre-judgment interest rates, GAAP/ASC standards, public SEC "
-        "filings, or corporate status). By default, every query and URL requires human "
-        "approval before transmission."
+        "Tavily Search (POST https://api.tavily.com/search), Tavily Extract "
+        "(POST https://api.tavily.com/extract), or Tavily Research "
+        "(POST https://api.tavily.com/research, model='mini' with SSE streaming). "
+        "Use ONLY for public reference facts (such as statutory pre-judgment interest rates, "
+        "GAAP/ASC standards, public SEC filings, or corporate status). By default, every query "
+        "and URL requires human approval before transmission."
     ),
     "parameters": {
         "type": "object",
@@ -60,18 +88,18 @@ DEFINITION = {
         "properties": {
             "mode": {
                 "type": "string",
-                "enum": ["search", "extract", "search_and_extract"],
+                "enum": ["search", "extract", "search_and_extract", "research"],
                 "description": (
                     "'search' calls Tavily /search; 'extract' calls Tavily /extract on "
                     "supplied URLs; 'search_and_extract' searches first then extracts "
-                    "the top authoritative URL(s)."
+                    "the top authoritative URL(s); 'research' runs multi-step cited research."
                 ),
             },
             "query": {
                 "type": "string",
                 "description": (
-                    "Concise public research query (required for 'search' and "
-                    "'search_and_extract'; max 400 chars; no confidential case text)."
+                    "Concise public research query (required for 'search', "
+                    "'search_and_extract', and 'research'; max 400 chars; no confidential case text)."
                 ),
             },
             "urls": {
@@ -100,6 +128,23 @@ DEFINITION = {
                 "enum": ["basic", "advanced"],
                 "description": "Tavily extract depth (default: 'basic').",
             },
+            "include_domains": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Optional allowlist of authoritative domains (up to 300).",
+            },
+            "exclude_domains": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Optional denylist of domains to exclude (up to 150).",
+            },
+            "prefer_authoritative_domains": {
+                "type": "boolean",
+                "description": (
+                    "If true, restrict search to primary statutory/regulatory domains "
+                    "(.gov, federalreserve.gov, sec.gov, law.cornell.edu)."
+                ),
+            },
         },
         "required": ["mode"],
     },
@@ -117,7 +162,6 @@ _SSN_RE = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
 
 def query_approval_required() -> bool:
     """Require human approval of every external query/URL by default."""
-    # Fail closed: only an explicit "off" disables approval (typos keep it on).
     return os.environ.get("TAVILY_REQUIRE_QUERY_APPROVAL", "on").strip().lower() != "off"
 
 
@@ -174,10 +218,7 @@ def _is_query_approved(root: Path, run_id: str, mode: str, query: str, urls: lis
 
 
 def _ask_at_terminal(mode: str, query: str, urls: list[str]) -> bool:
-    """Show the exact request to a person at the terminal. Anything but 'y' refuses.
-
-    Not offered without a terminal, or when reviewers must be authenticated.
-    """
+    """Show the exact request to a person at the terminal. Anything but 'y' refuses."""
     if not (sys.stdin.isatty() and sys.stdout.isatty()) or reviewer_auth_required():
         return False
     print(f"\nTavily request awaiting approval ({mode})")
@@ -206,6 +247,63 @@ def _validate_public_urls(urls: list[Any]) -> list[str]:
     return cleaned
 
 
+def _tavily_headers(
+    api_key: str,
+    *,
+    project_id: str | None = None,
+    session_id: str | None = None,
+) -> dict[str, str]:
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    pid = (project_id or os.environ.get("CASE_ID") or "").strip()
+    if pid:
+        headers["X-Project-ID"] = pid
+    if session_id:
+        headers["X-Session-Id"] = session_id
+    return headers
+
+
+def _check_tavily_status(response: Any) -> None:
+    status_code = getattr(response, "status_code", 200)
+    if status_code == 432:
+        raise TavilyQuotaError(
+            432,
+            "Tavily HTTP 432: Current plan credit limit exhausted. Top up credits before retrying.",
+        )
+    if status_code == 433:
+        raise TavilyQuotaError(
+            433,
+            "Tavily HTTP 433: Pay-as-you-go monthly spending cap reached. Increase cap in Tavily console.",
+        )
+    response.raise_for_status()
+
+
+def _extract_credits(data: dict[str, Any]) -> int:
+    usage = data.get("usage")
+    if isinstance(usage, dict) and usage.get("credits") is not None:
+        try:
+            return int(usage["credits"])
+        except (TypeError, ValueError):
+            return 0
+    return 0
+
+
+def tavily_usage(
+    *,
+    api_key: str,
+    project_id: str | None = None,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """Query GET https://api.tavily.com/usage for live credit accounting."""
+    headers = _tavily_headers(api_key, project_id=project_id)
+    response = httpx.get(TAVILY_USAGE_URL, headers=headers, timeout=timeout)
+    _check_tavily_status(response)
+    data = response.json()
+    return {"endpoint": TAVILY_USAGE_URL, "usage": data}
+
+
 def tavily_search(
     query: str,
     *,
@@ -214,27 +312,34 @@ def tavily_search(
     search_depth: str = "basic",
     max_results: int = 5,
     include_answer: bool = True,
+    include_domains: list[str] | None = None,
+    exclude_domains: list[str] | None = None,
+    project_id: str | None = None,
+    session_id: str | None = None,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """Call Tavily Search REST API directly (POST https://api.tavily.com/search)."""
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
-    payload = {
+    headers = _tavily_headers(api_key, project_id=project_id, session_id=session_id)
+    payload: dict[str, Any] = {
         "query": query,
         "topic": topic,
         "search_depth": search_depth,
         "max_results": max(1, min(10, int(max_results))),
         "include_answer": include_answer,
+        "include_usage": True,
     }
+    if include_domains:
+        payload["include_domains"] = [str(d).strip() for d in include_domains[:MAX_INCLUDE_DOMAINS] if str(d).strip()]
+    if exclude_domains:
+        payload["exclude_domains"] = [str(d).strip() for d in exclude_domains[:MAX_EXCLUDE_DOMAINS] if str(d).strip()]
+
     response = httpx.post(
         TAVILY_SEARCH_URL,
         headers=headers,
         json=payload,
         timeout=timeout,
     )
-    response.raise_for_status()
+    _check_tavily_status(response)
     data = response.json()
     results = [
         {
@@ -245,11 +350,14 @@ def tavily_search(
         }
         for item in (data.get("results") or [])
     ]
+    credits_used = _extract_credits(data)
     return {
         "endpoint": TAVILY_SEARCH_URL,
         "query": query,
         "answer": data.get("answer") or "",
         "results": results,
+        "evidence_status": "matched" if results else "verified_no_public_match",
+        "credits_used": credits_used,
     }
 
 
@@ -259,17 +367,17 @@ def tavily_extract(
     api_key: str,
     extract_depth: str = "basic",
     format: str = "markdown",
+    project_id: str | None = None,
+    session_id: str | None = None,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """Call Tavily Extract REST API directly (POST https://api.tavily.com/extract)."""
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
+    headers = _tavily_headers(api_key, project_id=project_id, session_id=session_id)
     payload = {
         "urls": urls,
         "extract_depth": extract_depth,
         "format": format,
+        "include_usage": True,
     }
     response = httpx.post(
         TAVILY_EXTRACT_URL,
@@ -277,7 +385,7 @@ def tavily_extract(
         json=payload,
         timeout=timeout,
     )
-    response.raise_for_status()
+    _check_tavily_status(response)
     data = response.json()
     extracted = [
         {
@@ -286,10 +394,78 @@ def tavily_extract(
         }
         for item in (data.get("results") or [])
     ]
+    credits_used = _extract_credits(data)
     return {
         "endpoint": TAVILY_EXTRACT_URL,
         "extracted": extracted,
         "failed_results": data.get("failed_results") or [],
+        "credits_used": credits_used,
+    }
+
+
+def tavily_research_stream(
+    query: str,
+    *,
+    api_key: str,
+    model: str = "mini",
+    project_id: str | None = None,
+    session_id: str | None = None,
+    on_event: Callable[[dict[str, Any]], None] | None = None,
+    timeout: float = RESEARCH_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """Call POST https://api.tavily.com/research (model='mini') with SSE streaming progress."""
+    headers = _tavily_headers(api_key, project_id=project_id, session_id=session_id)
+    headers["Accept"] = "text/event-stream"
+    payload = {
+        "input": query,
+        "model": model,
+        "stream": True,
+        "include_usage": True,
+    }
+    chunks: list[str] = []
+    sources: list[dict[str, Any]] = []
+    credits_used = 0
+    events_seen = 0
+
+    with httpx.stream(
+        "POST",
+        TAVILY_RESEARCH_URL,
+        headers=headers,
+        json=payload,
+        timeout=timeout,
+    ) as response:
+        _check_tavily_status(response)
+        for line in response.iter_lines():
+            if not line or not line.startswith("data:"):
+                continue
+            raw_data = line[len("data:") :].strip()
+            if not raw_data or raw_data == "[DONE]":
+                continue
+            try:
+                event = json.loads(raw_data)
+            except ValueError:
+                continue
+            events_seen += 1
+            if on_event is not None:
+                on_event(event)
+            if isinstance(event.get("content"), str):
+                chunks.append(event["content"])
+            elif isinstance(event.get("delta"), str):
+                chunks.append(event["delta"])
+            if isinstance(event.get("sources"), list):
+                sources = event["sources"]
+            c = _extract_credits(event)
+            if c:
+                credits_used = c
+
+    return {
+        "endpoint": TAVILY_RESEARCH_URL,
+        "model": model,
+        "query": query,
+        "report": "".join(chunks)[: MAX_EXCERPT_CHARS * 4],
+        "sources": sources,
+        "events_seen": events_seen,
+        "credits_used": credits_used,
     }
 
 
@@ -306,11 +482,7 @@ def _append_jsonl(root: Path, run_id: str, filename: str, entry: dict[str, Any])
 
 
 def _check_text_sanity(ctx: Context, text: str, *, label: str) -> str | None:
-    """Basic local sanity checks on query text or decoded URL strings.
-
-    Note: Heuristic filters are defense-in-depth only; human query/URL approval
-    (TAVILY_REQUIRE_QUERY_APPROVAL=on) is the primary confidentiality control.
-    """
+    """Basic local sanity checks on query text or decoded URL strings."""
     decoded = unquote(text)
     lowered = decoded.lower()
     flagged_ids = list((ctx.case.data.get("privileged") or {}).keys())
@@ -361,8 +533,10 @@ def run(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
         }
 
     mode = str(args.get("mode", "")).strip().lower()
-    if mode not in ("search", "extract", "search_and_extract"):
-        return {"error": "mode must be one of: 'search', 'extract', 'search_and_extract'"}
+    if mode not in ("search", "extract", "search_and_extract", "research"):
+        return {
+            "error": "mode must be one of: 'search', 'extract', 'search_and_extract', 'research'"
+        }
 
     topic = str(args.get("topic") or "general").strip().lower()
     if topic not in ("general", "news", "finance"):
@@ -375,11 +549,16 @@ def run(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
         extract_depth = "basic"
     max_results = int(args.get("max_results") or 5)
 
+    include_domains = args.get("include_domains")
+    if args.get("prefer_authoritative_domains") and not include_domains:
+        include_domains = list(DEFAULT_AUTHORITATIVE_DOMAINS)
+    exclude_domains = args.get("exclude_domains")
+
     query = str(args.get("query") or "").strip()
     raw_urls = args.get("urls")
     validated_urls: list[str] = []
 
-    if mode in ("search", "search_and_extract"):
+    if mode in ("search", "search_and_extract", "research"):
         if not query:
             return {"error": f"mode={mode!r} requires a non-empty public 'query'"}
         privacy_error = _check_query_privacy(ctx, query)
@@ -437,6 +616,8 @@ def run(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
 
     out: dict[str, Any] = {"provider": "tavily", "mode": mode}
     cited_urls: list[str] = []
+    total_credits = 0
+    project_id = os.environ.get("CASE_ID", "").strip() or ctx.run_id
 
     try:
         if mode in ("search", "search_and_extract"):
@@ -446,8 +627,14 @@ def run(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
                 topic=topic,
                 search_depth=search_depth,
                 max_results=max_results,
+                include_domains=include_domains,
+                exclude_domains=exclude_domains,
+                project_id=project_id,
+                session_id=ctx.run_id,
             )
             out["search"] = search_res
+            out["evidence_status"] = search_res["evidence_status"]
+            total_credits += int(search_res.get("credits_used") or 0)
             cited_urls.extend(
                 r["url"] for r in search_res.get("results", []) if r.get("url")
             )
@@ -459,12 +646,36 @@ def run(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
                     target_urls,
                     api_key=api_key,
                     extract_depth=extract_depth,
+                    project_id=project_id,
+                    session_id=ctx.run_id,
                 )
                 out["extract"] = extract_res
+                total_credits += int(extract_res.get("credits_used") or 0)
                 for item in extract_res.get("extracted", []):
                     if item.get("url") and item["url"] not in cited_urls:
                         cited_urls.append(item["url"])
 
+        if mode == "research":
+            research_res = tavily_research_stream(
+                query,
+                api_key=api_key,
+                model="mini",
+                project_id=project_id,
+                session_id=ctx.run_id,
+            )
+            out["research"] = research_res
+            total_credits += int(research_res.get("credits_used") or 0)
+            for src in research_res.get("sources") or []:
+                url = src.get("url") if isinstance(src, dict) else None
+                if url and url not in cited_urls:
+                    cited_urls.append(url)
+
+    except TavilyQuotaError as exc:
+        return {
+            "error": str(exc),
+            "quota_exhausted": True,
+            "http_status": exc.status_code,
+        }
     except httpx.HTTPStatusError as exc:
         return {
             "error": (
@@ -484,9 +695,13 @@ def run(ctx: Context, args: dict[str, Any]) -> dict[str, Any]:
             "mode": mode,
             "query": query,
             "cited_urls": cited_urls,
+            "credits_used": total_credits,
+            "evidence_status": out.get("evidence_status", "matched" if cited_urls else "verified_no_public_match"),
+            "project_id": project_id,
         },
     )
     out["cited_urls"] = cited_urls
+    out["credits_used"] = total_credits
     out["note"] = (
         "External web sources are supplemental public context only; internal case "
         "findings must still be grounded in verified case documents."

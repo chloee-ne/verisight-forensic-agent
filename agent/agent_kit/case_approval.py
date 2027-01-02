@@ -41,6 +41,36 @@ DEFAULT_ALLOWED_ROLES = {"case-admin", "privacy-officer", "legal-counsel"}
 class CaseApprovalError(PermissionError):
     """Raised when case-scoped authorization is missing, invalid, or stale."""
 
+def nebius_governance_snapshot(provider_name: str, model_name: str) -> dict[str, Any]:
+    """Capture Nebius ZDR attestation and effective data-residency region."""
+    from .client import NEBIUS_MODEL_REGIONS
+
+    zdr_attested = os.environ.get("NEBIUS_ZDR_ATTESTED", "off").strip().lower() in {"on", "1", "true", "yes"}
+    residency = os.environ.get("DATA_RESIDENCY", "").strip().upper() or "ANY"
+    dedicated_region = os.environ.get("NEBIUS_DEDICATED_ENDPOINT_REGION", "").strip().lower()
+    effective_region = dedicated_region or NEBIUS_MODEL_REGIONS.get(model_name, "unknown")
+    return {
+        "nebius_zdr_attested": zdr_attested,
+        "data_residency": residency,
+        "model_processing_region": effective_region,
+        "dedicated_endpoint": bool(dedicated_region),
+    }
+
+
+def enforce_nebius_data_residency(provider_name: str, model_name: str) -> dict[str, Any]:
+    """Block EU_ONLY confidential matters from hitting US-hosted public serverless endpoints."""
+    gov = nebius_governance_snapshot(provider_name, model_name)
+    if gov["data_residency"] == "EU_ONLY" and provider_name == "nebius":
+        region = gov["model_processing_region"]
+        if not region.startswith("eu-"):
+            raise CaseApprovalError(
+                f"DATA_RESIDENCY=EU_ONLY blocks sending case files to {model_name!r} in region "
+                f"{region!r}. Configure a Dedicated Endpoint in eu-north1 "
+                "(NEBIUS_DEDICATED_ENDPOINT_REGION=eu-north1) or route to an EU-hosted model."
+            )
+    return gov
+
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -148,16 +178,25 @@ def current_case_snapshot(root: Path) -> dict:
 
     from .client import resolve_provider
 
-    base_url = (os.environ.get("MODEL_API_BASE_URL") or resolve_provider().base_url).strip().rstrip("/")
-    return {
+    preset = resolve_provider()
+    base_url = (os.environ.get("MODEL_API_BASE_URL") or preset.base_url).strip().rstrip("/")
+    active_model = model()
+    snapshot = {
         "schema_version": SCHEMA_VERSION,
         "case_id": case_id,
         "objective_sha256": _sha256(objective),
         "documents": sorted(documents, key=lambda item: (item["id"], item["file"])),
         "provider_base_url": base_url,
-        "model": model(),
+        "model": active_model,
         "sam_model": sam_model(),
     }
+    if (
+        preset.name == "nebius"
+        or os.environ.get("NEBIUS_ZDR_ATTESTED", "").strip()
+        or os.environ.get("DATA_RESIDENCY", "").strip()
+    ):
+        snapshot.update(nebius_governance_snapshot(preset.name, active_model))
+    return snapshot
 
 
 def create_approval_request(root: Path, purposes: list[str]) -> dict:
@@ -304,6 +343,10 @@ def verify_case_approval(
     except InvalidSignature as error:
         raise CaseApprovalError("case approval signature is invalid") from error
 
+    from .client import resolve_provider
+    from .settings import model as active_model_fn
+
+    enforce_nebius_data_residency(resolve_provider().name, active_model_fn())
     current = current_case_snapshot(Path(root))
     for field, expected in current.items():
         if payload.get(field) != expected:

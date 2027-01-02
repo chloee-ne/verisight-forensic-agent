@@ -744,13 +744,13 @@
 
         <span id="modePill" class="mode-pill preview">
           <span class="dot"></span>
-          <span id="modePillText">DETECTING API...</span>
+          <span id="modePillText">REPLAY MODE · NEBIUS + NEMOTRON</span>
         </span>
       </div>
 
       <div class="controls-group">
         <select id="runSelector" class="run-select" aria-label="Select investigation run">
-          <option value="">Loading runs...</option>
+          <option value="run-sample-preview-001">REPLAY · Meridian / Northbridge Forensic Trace</option>
         </select>
 
         <button id="btnRefresh" class="btn" title="Refresh runs and active snapshot">↻ Refresh</button>
@@ -767,23 +767,23 @@
     <section class="kpi-strip" aria-label="Investigation metrics">
       <div class="kpi-card">
         <div class="kpi-label">Checklist Proven</div>
-        <div id="kpiProven" class="kpi-value">0 / 0</div>
+        <div id="kpiProven" class="kpi-value">2 / 3</div>
         <div class="kpi-sub">Agent-recorded status</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Escalated / Open</div>
-        <div id="kpiEscalatedOpen" class="kpi-value amber">0 / 0</div>
+        <div id="kpiEscalatedOpen" class="kpi-value amber">1 / 0</div>
         <div class="kpi-sub">Items awaiting evidence or review</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Non-Privileged Facts</div>
-        <div id="kpiFacts" class="kpi-value teal">0</div>
-        <div id="kpiFactsSub" class="kpi-sub">0 privileged withheld • 0 rejected</div>
+        <div id="kpiFacts" class="kpi-value teal">4</div>
+        <div id="kpiFactsSub" class="kpi-sub">1 privileged withheld • 1 Second-Reader rejected</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Open Evidence Requests</div>
-        <div id="kpiRequests" class="kpi-value">0</div>
-        <div id="kpiRunStatusSub" class="kpi-sub mono">status: — • turn 0</div>
+        <div id="kpiRequests" class="kpi-value">1</div>
+        <div id="kpiRunStatusSub" class="kpi-sub mono">status: awaiting_signoff • turn 6</div>
       </div>
     </section>
 
@@ -795,13 +795,13 @@
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
             <strong style="font-size:12.5px;">Document Viewer</strong>
             <select id="docSelector" class="mono" style="max-width:230px;" aria-label="Select document">
-              <option value="">No documents</option>
+              <option value="SAMPLE-DOC-001">SAMPLE-DOC-001 (Master Services Agreement)</option>
             </select>
           </div>
 
           <div style="display:flex;align-items:center;gap:6px;">
             <button id="btnPrevPage" class="btn btn-sm" aria-label="Previous page">‹ Prev</button>
-            <span id="pageIndicator" class="mono muted" style="font-size:11.5px;min-width:74px;text-align:center;">Page — / —</span>
+            <span id="pageIndicator" class="mono muted" style="font-size:11.5px;min-width:74px;text-align:center;">Page 1 / 2</span>
             <button id="btnNextPage" class="btn btn-sm" aria-label="Next page">Next ›</button>
           </div>
         </div>
@@ -1155,10 +1155,28 @@
       };
     }
 
+    function isLocalApiHost() {
+      const h = (window.location && window.location.hostname) || "";
+      return h === "localhost" || h === "127.0.0.1" || h === "::1";
+    }
+
+    async function tryLoadVerifiedLiveTrace() {
+      try {
+        const res = await fetch("./live_runs/latest_replay.json", { cache: "no-store" });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.run_id && Array.isArray(data.documents) && data.documents.length > 0) {
+          return data;
+        }
+      } catch (_) {}
+      return null;
+    }
+
     async function bootstrap() {
       closeStream();
-      try {
-        const health = await apiFetch("/api/health", { timeout: 2500 });
+      if (isLocalApiHost()) {
+        try {
+          const health = await apiFetch("/api/health", { timeout: 1500 });
         if (health && health.ok) {
           state.health = health;
           const [runsRes, docsRes] = await Promise.all([
@@ -1188,11 +1206,15 @@
           await loadSnapshot(preferred, true);
           return;
         }
-      } catch (_) {
-        // Fallback to Offline UI Preview Mode
+        } catch (_) {
+          // Local API not running; fall back to Replay Mode
+        }
       }
 
+      const verifiedTrace = await tryLoadVerifiedLiveTrace();
+      const activeSnapshot = verifiedTrace || JSON.parse(JSON.stringify(PREVIEW_SNAPSHOT));
       state.mode = "preview";
+      state.verifiedLiveTrace = Boolean(verifiedTrace);
       state.health = null;
       state.runs = [{
         run_id: PREVIEW_SNAPSHOT.run_id,
@@ -1207,8 +1229,8 @@
         total_checklist: 3,
         open_requests: 1
       }];
-      state.selectedRunId = PREVIEW_SNAPSHOT.run_id;
-      state.snapshot = JSON.parse(JSON.stringify(PREVIEW_SNAPSHOT));
+      state.selectedRunId = activeSnapshot.run_id;
+      state.snapshot = activeSnapshot;
       state.documents = state.snapshot.documents;
       state.selectedDocId = state.documents[0].document_id;
       state.selectedPage = state.documents[0].pages[0] || 1;

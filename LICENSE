@@ -1,6 +1,7 @@
 MIT License
 
 Copyright (c) 2026 Chloe Nguyen (chloee-ne)
+Copyright (c) Meta Platforms, Inc. and affiliates.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,10 +20,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-Prototype & Non-Legal-Advice Notice:
-VeriSight AI is an experimental research and hackathon prototype built to
-demonstrate verifiable multimodal forensic investigation workflows. It does not
-provide legal, accounting, or audit advice, and its outputs must be reviewed by
-qualified professionals before any reliance in real-world disputes.

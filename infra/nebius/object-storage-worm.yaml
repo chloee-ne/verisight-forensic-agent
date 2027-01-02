@@ -1,0 +1,25 @@
+# Nebius AI Cloud Object Storage (S3-Compatible WORM Audit Bucket)
+# Pricing reference (Dec 2026): Standard Storage $0.0147/GiB-month, Egress $0.015/GiB (~$0.07/mo for 5 GiB)
+# Verify and enable Object Lock directly in Nebius Console when creating the bucket.
+apiVersion: storage.nebius.cloud/v1
+kind: ObjectStorageBucket
+metadata:
+  name: verisight-audit-worm
+  region: eu-north1
+spec:
+  endpoint: https://storage.eu-north1.nebius.cloud
+  storageClass: STANDARD
+  versioning:
+    enabled: true
+  objectLock:
+    enabled: true
+    defaultRetention:
+      mode: COMPLIANCE
+      days: 365
+  encryption:
+    algorithm: AES256
+  publicAccessBlock:
+    blockPublicAcls: true
+    blockPublicPolicy: true
+    ignorePublicAcls: true
+    restrictPublicBuckets: true
