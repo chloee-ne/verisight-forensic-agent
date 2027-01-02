@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "verified_at": "2027-01-02T06:00:35.567487+00:00",
+  "live_verified": true,
+  "provider": "Nebius AI Cloud Object Storage (WORM)",
+  "endpoint": "https://storage.us-central1.nebius.cloud",
+  "bucket": "verisight-audit-worm-chloe",
+  "object_key": "verisight/runs/run-20270102T030820Z-6e41ff_run_report.json",
+  "source_file": "docs\\live_runs\\run-20270102T030820Z-6e41ff_run_report.json",
+  "payload_bytes": 2456,
+  "payload_sha256": "e698a1682811230ded8233167935340fd0bcc9aa4ce83898aac87ffcb71bbdcd",
+  "object_lock_mode": "GOVERNANCE",
+  "retain_until": "2027-02-01T06:00:35.567467+00:00",
+  "etag": "a4166cf764b2278f71c897786bbb2d3f",
+  "version_id": "1"
+}
