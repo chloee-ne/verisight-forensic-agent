@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "run_id": "run-20270102T030820Z-6e41ff",
+  "generated_at": "2027-01-02T03:15:09.545243+00:00",
+  "status": "needs_input",
+  "turns": 30,
+  "models_used": [
+    "nvidia/Nemotron-3.5-Super-VL"
+  ],
+  "tokens": {
+    "input_tokens": 669740,
+    "uncached_input_tokens": 669740,
+    "cached_input_tokens": 0,
+    "cache_hit_rate": 0.0,
+    "output_tokens": 56219,
+    "reasoning_tokens": 0
+  },
+  "cost_usd": {
+    "llm_usd": 0.251521,
+    "tavily_credits": 2,
+    "tavily_estimated_usd": 0.016,
+    "total_usd": 0.267521
+  },
+  "latency_ms": {
+    "p50": 0.0,
+    "p95": 0.0,
+    "mean": 0.0
+  },
+  "defense_telemetry": {
+    "facts_recorded": 12,
+    "facts_rejected_total": 7,
+    "second_reader_rejections": 7,
+    "row_swap_blocks": 0,
+    "openshell_policy_blocks": 0,
+    "privileged_documents_withheld": 0,
+    "tavily_calls_executed": 1,
+    "tavily_zero_result_records": 0
+  },
+  "adversarial_audit": {
+    "integrity_score": 49,
+    "integrity_cap_applied": true,
+    "integrity_cap_limit": 49,
+    "unresolved_blockers": [
+      "Checklist item signature_consistent marked proven while signature authenticity check is unresolved."
+    ],
+    "coverage_gaps": [
+      "7 candidate fact(s) were rejected by verification gates; confirm replacement citations."
+    ],
+    "alternative_narratives": [
+      {
+        "item_id": "counterevidence",
+        "challenge": "Conclusion rests on a single corroborating fact; verify whether a subsequent addendum, credit memo, or email modifies this term.",
+        "severity": "medium"
+      },
+      {
+        "item_id": "hitl_escalation",
+        "challenge": "Conclusion rests on a single corroborating fact; verify whether a subsequent addendum, credit memo, or email modifies this term.",
+        "severity": "medium"
+      },
+      {
+        "item_id": "privilege_flag",
+        "challenge": "Conclusion rests on a single corroborating fact; verify whether a subsequent addendum, credit memo, or email modifies this term.",
+        "severity": "medium"
+      },
+      {
+        "item_id": "signature_consistent",
+        "challenge": "Disputed or unverified signature could reflect unauthorized execution or altered copy.",
+        "severity": "high"
+      }
+    ],
+    "privileged_documents_withheld": []
+  },
+  "audit_digest_sha256": "77b68166cd8cadd8a46e8ae8b5b4e973ea4ac269cb1bf3cfa69e828e4e6efec5"
+}
