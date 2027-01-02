@@ -2,10 +2,7 @@
 
 ### Verifiable Multimodal Forensic Investigation Agent for Legal & Financial Disputes
 
-[Tests](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml)
-[License: MIT](LICENSE)
-
-[Live RunReport](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md)
+[[https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml/badge.svg]](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml) [[https://img.shields.io/badge/License-MIT-blue.svg]](LICENSE) [[https://img.shields.io/badge/Nebius_Live_Run-Verified_%240.2675-10b981]](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md)
 
 **Plain-English Overview:** Reviewing hundreds of contract and billing PDFs during a dispute is slow, expensive, and risky if an AI invents a single quote or swaps two invoice figures. **VeriSight AI** is a defense-in-depth multimodal forensic agent built on **Nebius Token Factory**, **NVIDIA Nemotron 3.5 Super VL + Lightning**, **NVIDIA OpenShell**, **Tavily REST API**, and **Nebius Object Storage (WORM)**. Every recorded quote is checked by a layout-aware, model-independent Second Reader, contractual damages are computed in exact `Decimal` arithmetic, privileged documents are blocked by code, and unresolved contradictions trigger an independent Adversarial Audit with a hard **49/100 Integrity Cap**. The repository includes two synthetic dispute cases, a zero-latency **Verified Replay UI**, and **385+ automated tests + 46 subtests** (`352` in `agent/tests/` and `33` in root `tests/`).
 
@@ -15,7 +12,7 @@
 
 In high-stakes e-discovery and forensic accounting, no organization allows an LLM to grade its own reading. VeriSight pairs **OS/network containment (NVIDIA OpenShell)** with **deterministic semantic verification**:
 
-```
+```mermaid
 flowchart LR
     Docs["Case PDFs (Read-Only)<br/>300 DPI + Text Layer"] --> OS
 
