@@ -80,6 +80,7 @@ def save_progress(
     response: Any = None,
     *,
     status: str = "running",
+    latency_ms: float | None = None,
     **notes: Any,
 ) -> None:
     """End of a turn: save the conversation and the turn's tokens, print one line.
@@ -99,14 +100,31 @@ def save_progress(
             before,
         )
         usage = response.usage
+        in_details = getattr(usage, "input_tokens_details", None)
+        out_details = getattr(usage, "output_tokens_details", None)
+        cached_tokens = (
+            in_details.get("cached_tokens", 0)
+            if isinstance(in_details, dict)
+            else getattr(in_details, "cached_tokens", 0)
+        ) or 0
+        reasoning_tokens = (
+            out_details.get("reasoning_tokens", 0)
+            if isinstance(out_details, dict)
+            else getattr(out_details, "reasoning_tokens", 0)
+        ) or 0
         progress["turn"] += 1
         entry.update(
             turn=progress["turn"],
             saw=start,
             output=start + len(output),
+            model=getattr(response, "model", None) or progress.get("model"),
             input_tokens=getattr(usage, "input_tokens", 0) or 0,
+            cached_input_tokens=int(cached_tokens),
             output_tokens=getattr(usage, "output_tokens", 0) or 0,
+            reasoning_tokens=int(reasoning_tokens),
         )
+        if latency_ms is not None:
+            entry["latency_ms"] = round(float(latency_ms), 1)
     progress["turns"].append(entry)
     progress["notes"].update(notes)
     progress.update(messages=plain, status=status)

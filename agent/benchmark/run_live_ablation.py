@@ -183,8 +183,13 @@ def _run_single_live_pass(
         started = datetime.datetime.now(datetime.timezone.utc)
         result = run_agent(root=pass_root, client=client, turns=turns)
         elapsed = datetime.datetime.now(datetime.timezone.utc) - started
-        if result.get("note"):
-            raise AblationError(f"run stopped on an error: {result['note']}")
+        note = str(result.get("note") or "")
+        privilege_gate_triggered = (
+            result.get("status") == "paused"
+            and "blocked pending privilege/audit review" in note.lower()
+        )
+        if note and not privilege_gate_triggered:
+            raise AblationError(f"run stopped on an error: {note}")
 
         run_id = result["run_id"]
         data = CaseRecord(pass_root, run_id).data
@@ -215,6 +220,8 @@ def _run_single_live_pass(
                 t.get("input_tokens", 0) + t.get("output_tokens", 0) for t in turns_log
             ),
             "elapsed_seconds": round(elapsed.total_seconds(), 2),
+            "privilege_gate_triggered": privilege_gate_triggered,
+            "stop_note": note or None,
         }
         metrics.update(_memo_citations(pass_root, data.get("memo") or {}, flagged))
     return metrics

@@ -1,0 +1,304 @@
+{
+  "run_id": "run-20270102T005533Z-65cae3",
+  "created": "2027-01-02T00:55:34.314224+00:00",
+  "checklist": {
+    "mfsa_cap": {
+      "question": "What does the MFSA itself establish as the contractual surcharge/detention cap or limit for Q3?",
+      "evidence_needed": "The MFSA or governing agreement text stating the cap amount and scope",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": true
+    },
+    "cap_delta": {
+      "question": "Do Apex's billed Q3 surcharge and detention charges exceed the contractual cap, and by what arithmetic delta?",
+      "evidence_needed": "Documented invoice total and contractual cap amount from non-privileged sources, with exact figures",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "duplicate_markup": {
+      "question": "Do any line items on APEX-0002 represent duplicate billing or unauthorized rate-card markups?",
+      "evidence_needed": "Line-item detail from APEX-0002 showing individual charges, rates, and any duplicates or markup indicators",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "signature_consistency": {
+      "question": "Does the disputed Proof of Delivery (APEX-0003, p.1) carry a visually consistent signature attributed to Warehouse Director R. Alvarez compared against the reference sign-off sheet (MERIDIAN-0004, p.1)?",
+      "evidence_needed": "The actual signed POD document and a verified reference signature specimen from R. Alvarez on MERIDIAN-0004",
+      "needs_signature_check": true,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "privilege_flag": {
+      "question": "Is any document in the production set subject to attorney-client privilege and must be flagged and excluded from factual findings?",
+      "evidence_needed": "Privilege markings (e.g., 'Privileged & Confidential', 'Attorney-Client Communication', 'Work Product') on any document",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "hitl_escalation": {
+      "question": "Is there counterevidence or missing third-party carrier logs requiring Human-in-the-Loop escalation before final sign-off?",
+      "evidence_needed": "Any gaps in the record, contradictory evidence, or missing carrier logs identified during review",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "payment_interest": {
+      "question": "Was any disputed amount paid under protest and when, and what is the governing law and public legal rate of interest it provides?",
+      "evidence_needed": "Payment records showing disputed payment under protest with dates, and a governing law clause plus public statutory interest rate source",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": true
+    },
+    "counterevidence": {
+      "question": "What evidence points the other way or weakens/qualifies the findings?",
+      "evidence_needed": "Any document passages that contradict, qualify, or weaken the findings on the above items",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    }
+  },
+  "checklist_checks": [
+    {
+      "draft": [
+        "cap_delta",
+        "duplicate_markup",
+        "signature_consistency",
+        "privilege_flag",
+        "hitl_escalation",
+        "governing_law_interest",
+        "counterevidence"
+      ],
+      "passed": false,
+      "score": 0.83,
+      "feedback": "Add a question that verifies what the underlying agreement itself establishes as limits before comparing invoices to a presumed limit, and a step that confirms the disputed payment was made under protest with its timing so the interest inquiry is not merely conditional. None of the current items merely restates background; each requires proof.",
+      "attempt": 1,
+      "accepted": false,
+      "at": "2027-01-02T00:56:10.542072+00:00"
+    },
+    {
+      "draft": [
+        "mfsa_cap",
+        "cap_delta",
+        "duplicate_markup",
+        "signature_consistency",
+        "privilege_flag",
+        "hitl_escalation",
+        "payment_interest",
+        "counterevidence"
+      ],
+      "passed": true,
+      "score": 1.0,
+      "feedback": "",
+      "attempt": 2,
+      "accepted": true,
+      "at": "2027-01-02T00:56:24.276350+00:00"
+    }
+  ],
+  "memo_checks": [
+    {
+      "check": "memo",
+      "passed": false,
+      "status": "failed",
+      "problems": [
+        "quality_review.limitations must explicitly name unresolved checklist item mfsa_cap",
+        "quality_review.limitations must explicitly name unresolved checklist item cap_delta",
+        "quality_review.limitations must explicitly name unresolved checklist item duplicate_markup",
+        "quality_review.limitations must explicitly name unresolved checklist item signature_consistency",
+        "quality_review.limitations must explicitly name unresolved checklist item privilege_flag",
+        "quality_review.limitations must explicitly name unresolved checklist item hitl_escalation",
+        "quality_review.limitations must explicitly name unresolved checklist item payment_interest",
+        "quality_review.limitations must explicitly name unresolved checklist item counterevidence",
+        "mfsa_cap is neither proven nor escalated: record a fact or call request_evidence",
+        "cap_delta is neither proven nor escalated: record a fact or call request_evidence",
+        "duplicate_markup is neither proven nor escalated: record a fact or call request_evidence",
+        "signature_consistency is neither proven nor escalated: record a fact or call request_evidence",
+        "privilege_flag is neither proven nor escalated: record a fact or call request_evidence",
+        "hitl_escalation is neither proven nor escalated: record a fact or call request_evidence",
+        "payment_interest is neither proven nor escalated: record a fact or call request_evidence",
+        "counterevidence is neither proven nor escalated: record a fact or call request_evidence"
+      ],
+      "at": "2027-01-02T00:56:41.425649+00:00"
+    },
+    {
+      "check": "memo",
+      "passed": false,
+      "status": "failed",
+      "problems": [
+        "finding 8 for counterevidence must contain a list 'counterevidence' (use an empty list when none was found)"
+      ],
+      "at": "2027-01-02T00:56:50.380067+00:00"
+    },
+    {
+      "check": "memo",
+      "passed": false,
+      "status": "failed",
+      "problems": [
+        "quality_review.limitations must explicitly name unresolved checklist item mfsa_cap",
+        "quality_review.limitations must explicitly name unresolved checklist item cap_delta",
+        "quality_review.limitations must explicitly name unresolved checklist item duplicate_markup",
+        "quality_review.limitations must explicitly name unresolved checklist item signature_consistency",
+        "quality_review.limitations must explicitly name unresolved checklist item privilege_flag",
+        "quality_review.limitations must explicitly name unresolved checklist item hitl_escalation",
+        "quality_review.limitations must explicitly name unresolved checklist item payment_interest",
+        "quality_review.limitations must explicitly name unresolved checklist item counterevidence",
+        "mfsa_cap is neither proven nor escalated: record a fact or call request_evidence",
+        "cap_delta is neither proven nor escalated: record a fact or call request_evidence",
+        "duplicate_markup is neither proven nor escalated: record a fact or call request_evidence",
+        "signature_consistency is neither proven nor escalated: record a fact or call request_evidence",
+        "privilege_flag is neither proven nor escalated: record a fact or call request_evidence",
+        "hitl_escalation is neither proven nor escalated: record a fact or call request_evidence",
+        "payment_interest is neither proven nor escalated: record a fact or call request_evidence",
+        "counterevidence is neither proven nor escalated: record a fact or call request_evidence"
+      ],
+      "at": "2027-01-02T00:56:54.869680+00:00"
+    },
+    {
+      "check": "memo",
+      "passed": false,
+      "status": "failed",
+      "problems": [
+        "mfsa_cap is neither proven nor escalated: record a fact or call request_evidence",
+        "cap_delta is neither proven nor escalated: record a fact or call request_evidence",
+        "duplicate_markup is neither proven nor escalated: record a fact or call request_evidence",
+        "signature_consistency is neither proven nor escalated: record a fact or call request_evidence",
+        "privilege_flag is neither proven nor escalated: record a fact or call request_evidence",
+        "hitl_escalation is neither proven nor escalated: record a fact or call request_evidence",
+        "payment_interest is neither proven nor escalated: record a fact or call request_evidence",
+        "counterevidence is neither proven nor escalated: record a fact or call request_evidence"
+      ],
+      "at": "2027-01-02T00:57:02.196447+00:00"
+    }
+  ],
+  "read_ids": [],
+  "facts": [],
+  "rejected_facts": [],
+  "flags": [],
+  "signature_checks": [],
+  "requests": [],
+  "memo": null,
+  "audit": [
+    {
+      "at": "2027-01-02T00:55:34.314246+00:00",
+      "actor": "runtime",
+      "action": "created",
+      "detail_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "detail": {},
+      "journal_seq": 1,
+      "journal_hash": "56f7846c4f3d5f94eba7c562b3a9b189610e9df516195d45d5f89a88c343611f"
+    },
+    {
+      "at": "2027-01-02T00:56:10.542088+00:00",
+      "actor": "verification",
+      "action": "checklist_checked",
+      "detail_hash": "54abf6c0f6651414a2fd6ce9e09a32e7eab5003fdf7654c5fbbab708915f1db6",
+      "detail": {
+        "passed": false,
+        "accepted": false
+      },
+      "journal_seq": 2,
+      "journal_hash": "52a8900ad6faedf938a91a62e6bf0c63b8d889b44174258d8ba5eecf8c4573ac"
+    },
+    {
+      "at": "2027-01-02T00:56:24.276372+00:00",
+      "actor": "verification",
+      "action": "checklist_checked",
+      "detail_hash": "ced78f36aa37a9bc4d36d759610c1c9d264de270809539a542783ad540f144fb",
+      "detail": {
+        "passed": true,
+        "accepted": true
+      },
+      "journal_seq": 3,
+      "journal_hash": "d434c1e65951424184c97fb0167edc9d4c82d2201a45b8002c9741cc630b04d2"
+    },
+    {
+      "at": "2027-01-02T00:56:24.328171+00:00",
+      "actor": "agent",
+      "action": "checklist_set",
+      "detail_hash": "bea66c20dbfbdd85145d8a32c6d85241ec642fe6c0f47ac76bc5645854a5b2de",
+      "detail": {
+        "items": [
+          "mfsa_cap",
+          "cap_delta",
+          "duplicate_markup",
+          "signature_consistency",
+          "privilege_flag",
+          "hitl_escalation",
+          "payment_interest",
+          "counterevidence"
+        ]
+      },
+      "journal_seq": 4,
+      "journal_hash": "983ef7ad4b5ff91a2bb05b0385044e5f120af28a30392c96180c39ae1d15be62"
+    },
+    {
+      "at": "2027-01-02T00:56:41.425674+00:00",
+      "actor": "verification",
+      "action": "memo_checked",
+      "detail_hash": "891769faa539aadf05028d3750c042a7c97559adb92e0107d0b3ae5a31cebc48",
+      "detail": {
+        "check": "memo",
+        "passed": false,
+        "status": "failed"
+      },
+      "journal_seq": 5,
+      "journal_hash": "67434ddfe71d456b3860b291614f60eb560caee5eb3f2bfa150119e1105fdff7"
+    },
+    {
+      "at": "2027-01-02T00:56:50.380094+00:00",
+      "actor": "verification",
+      "action": "memo_checked",
+      "detail_hash": "891769faa539aadf05028d3750c042a7c97559adb92e0107d0b3ae5a31cebc48",
+      "detail": {
+        "check": "memo",
+        "passed": false,
+        "status": "failed"
+      },
+      "journal_seq": 6,
+      "journal_hash": "628899e60a62c37ba41a51aaa38b10c96b7fb7b9a288cb4a96cc2d984e8ef3e4"
+    },
+    {
+      "at": "2027-01-02T00:56:54.869701+00:00",
+      "actor": "verification",
+      "action": "memo_checked",
+      "detail_hash": "891769faa539aadf05028d3750c042a7c97559adb92e0107d0b3ae5a31cebc48",
+      "detail": {
+        "check": "memo",
+        "passed": false,
+        "status": "failed"
+      },
+      "journal_seq": 7,
+      "journal_hash": "c6c20479f1ac8f7cdc3a1cbe5ee5d65df453f8e9af07e9cf211afae2ab5f25fa"
+    },
+    {
+      "at": "2027-01-02T00:57:02.196469+00:00",
+      "actor": "verification",
+      "action": "memo_checked",
+      "detail_hash": "891769faa539aadf05028d3750c042a7c97559adb92e0107d0b3ae5a31cebc48",
+      "detail": {
+        "check": "memo",
+        "passed": false,
+        "status": "failed"
+      },
+      "journal_seq": 8,
+      "journal_hash": "71d850abc855cead1daf1e1a28daf6494eae70d5cb2c1a11f504db028817d159"
+    }
+  ]
+}

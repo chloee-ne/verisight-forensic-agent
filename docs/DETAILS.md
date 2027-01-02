@@ -110,5 +110,5 @@ Built as an independent portfolio and hackathon project starting from a Meta Glo
 - **Forensic Accounting & Sensitivity Engine:** Exact `Decimal` liability-cap modeling, 3-scenario sensitivity matrix, direct vs. consequential decomposition, simple pre-judgment interest, and audit-ready CSV reconciliation (`agent/agent_kit/tools/quantify_damages.py`).
 - **Quantitative Verification & Ablation Suite:** Deterministic Baseline vs. VeriSight comparison (`compare_baseline_vs_verisight.py`) and paired live ablation runner (`run_live_ablation.py`).
 - **Multi-Domain Generalization & Visual Screening:** Second complete synthetic dispute (*Meridian Logistics v. Apex Freight*) with held-out ground truth, plus optional scan autocontrast & `signature_block` cropping (`check_signatures.py`).
-- **UI Preview & Two-Stage HITL Dossier:** step-by-step trace replay on placeholder data, sample HTML/CSV exports on GitHub Pages, local `/preview` sync, and 365+ automated unit/integration tests.
+- **Verified Replay UI & Two-Stage HITL Dossier:** instant Verified Replay of real Nebius Token Factory live traces (`docs/live_runs/latest_replay.json`) on GitHub Pages, RunReport JSON/MD exports, local Live BYOK API mode, and 385+ automated unit/integration tests.
 

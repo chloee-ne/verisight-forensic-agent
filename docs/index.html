@@ -1216,25 +1216,26 @@
       state.mode = "preview";
       state.verifiedLiveTrace = Boolean(verifiedTrace);
       state.health = null;
+      const activeCs = activeSnapshot.checklist_summary || { proven: 0, total: (activeSnapshot.checklist || []).length };
       state.runs = [{
-        run_id: PREVIEW_SNAPSHOT.run_id,
-        status: PREVIEW_SNAPSHOT.status,
-        turn: PREVIEW_SNAPSHOT.turn,
-        model: PREVIEW_SNAPSHOT.model,
-        verification: PREVIEW_SNAPSHOT.verification,
-        started: PREVIEW_SNAPSHOT.started,
-        has_damages: true,
-        fact_count: PREVIEW_SNAPSHOT.facts.length,
-        proven_count: 2,
-        total_checklist: 3,
-        open_requests: 1
+        run_id: activeSnapshot.run_id,
+        status: activeSnapshot.status,
+        turn: activeSnapshot.turn,
+        model: activeSnapshot.model,
+        verification: activeSnapshot.verification,
+        started: activeSnapshot.started,
+        has_damages: Boolean(activeSnapshot.damages),
+        fact_count: (activeSnapshot.facts || []).length,
+        proven_count: activeCs.proven || 0,
+        total_checklist: activeCs.total || 0,
+        open_requests: (activeSnapshot.requests || []).filter(r => r.status === "open").length
       }];
       state.selectedRunId = activeSnapshot.run_id;
       state.snapshot = activeSnapshot;
       state.documents = state.snapshot.documents;
       state.selectedDocId = state.documents[0].document_id;
       state.selectedPage = state.documents[0].pages[0] || 1;
-      state.sseState = "Preview Ready";
+      state.sseState = state.verifiedLiveTrace ? "Verified Live Replay Ready" : "Preview Ready";
       renderAll();
     }
 
@@ -1288,6 +1289,9 @@
       } else if (state.mode === "catalog") {
         pill.className = "mode-pill catalog";
         pillText.textContent = "LIVE CATALOG MODE";
+      } else if (state.verifiedLiveTrace) {
+        pill.className = "mode-pill live";
+        pillText.textContent = "REPLAY · VERIFIED NEBIUS LIVE TRACE";
       } else {
         pill.className = "mode-pill preview";
         pillText.textContent = "PREVIEW MODE";
@@ -1331,22 +1335,38 @@
 
       if (state.mode === "preview") {
         startBtn.disabled = false;
-        exportBtn.href = "VeriSight_Forensic_Report.html";
-        exportBtn.textContent = "View Sample Dossier (HTML)";
-        exportBtn.title = "Open the two-stage HITL sample forensic dossier (illustrative data).";
-        exportBtn.style.opacity = "1";
+        if (state.verifiedLiveTrace && state.snapshot) {
+          const rid = encodeURIComponent(state.snapshot.run_id);
+          startBtn.textContent = "↻ Replay Trace";
+          startBtn.title = "Step through the recorded Nebius Token Factory live trace.";
+          exportBtn.href = `live_runs/${rid}_run_report.md`;
+          exportBtn.textContent = "View RunReport (MD)";
+          exportBtn.title = "Open the verified Nebius Token Factory RunReport markdown.";
+          exportBtn.style.opacity = "1";
 
-        const sampleCsv = [
-          "Section,Metric / Scenario,Principal (USD),Delta vs Cap,Simple Interest (6% x 1.5y),Total Exposure (USD)",
-          "Core Arithmetic,Contractual Liability Cap,$4187500.00,$0.00,$376875.00,$4564375.00",
-          "Sensitivity Scenario,Base - Partial Uplift (50%),$6657500.00,+$2470000.00,$599175.00,$7256675.00",
-          "Sensitivity Scenario,Upside - Uncapped Claim (100%),$9127500.00,+$4940000.00,$821475.00,$9948975.00"
-        ].join("\n");
-        downloadBtn.href = "data:text/csv;charset=utf-8," + encodeURIComponent(sampleCsv);
-        downloadBtn.setAttribute("download", "VeriSight_Sample_Damages_Sensitivity.csv");
-        downloadBtn.textContent = "Download Sample CSV";
-        downloadBtn.title = "Download the illustrative Financial Exposure & Sensitivity schedule as CSV.";
-        downloadBtn.style.opacity = "1";
+          downloadBtn.href = `live_runs/${rid}_run_report.json`;
+          downloadBtn.setAttribute("download", `${state.snapshot.run_id}_run_report.json`);
+          downloadBtn.textContent = "Download RunReport JSON";
+          downloadBtn.title = "Download the signed RunReport JSON with cost, token, and adversarial audit telemetry.";
+          downloadBtn.style.opacity = "1";
+        } else {
+          exportBtn.href = "VeriSight_Forensic_Report.html";
+          exportBtn.textContent = "View Sample Dossier (HTML)";
+          exportBtn.title = "Open the two-stage HITL sample forensic dossier (illustrative data).";
+          exportBtn.style.opacity = "1";
+
+          const sampleCsv = [
+            "Section,Metric / Scenario,Principal (USD),Delta vs Cap,Simple Interest (6% x 1.5y),Total Exposure (USD)",
+            "Core Arithmetic,Contractual Liability Cap,$4187500.00,$0.00,$376875.00,$4564375.00",
+            "Sensitivity Scenario,Base - Partial Uplift (50%),$6657500.00,+$2470000.00,$599175.00,$7256675.00",
+            "Sensitivity Scenario,Upside - Uncapped Claim (100%),$9127500.00,+$4940000.00,$821475.00,$9948975.00"
+          ].join("\n");
+          downloadBtn.href = "data:text/csv;charset=utf-8," + encodeURIComponent(sampleCsv);
+          downloadBtn.setAttribute("download", "VeriSight_Sample_Damages_Sensitivity.csv");
+          downloadBtn.textContent = "Download Sample CSV";
+          downloadBtn.title = "Download the illustrative Financial Exposure & Sensitivity schedule as CSV.";
+          downloadBtn.style.opacity = "1";
+        }
       } else if (state.mode === "catalog") {
         startBtn.disabled = state.health && state.health.live_run_ready === false;
         exportBtn.removeAttribute("href");
@@ -1367,7 +1387,29 @@
       const wrap = document.getElementById("bannersWrap");
       const items = [];
 
-      if (state.mode === "preview") {
+      if (state.mode === "preview" && state.verifiedLiveTrace && state.snapshot) {
+        const rr = state.snapshot.run_report || {};
+        const costUsd = rr.cost_usd && rr.cost_usd.total_usd !== undefined ? `$${Number(rr.cost_usd.total_usd).toFixed(4)}` : "n/a";
+        const adv = rr.adversarial_audit || {};
+        const scoreLabel = adv.integrity_score !== undefined
+          ? `${adv.integrity_score}/100${adv.capped ? " (CAPPED — unresolved blocker)" : ""}`
+          : "n/a";
+        const digestShort = rr.audit_digest_sha256 ? `${String(rr.audit_digest_sha256).slice(0, 16)}…` : "n/a";
+        items.push(`
+          <div class="banner banner-cyan">
+            <div>
+              <strong>VERIFIED REPLAY MODE — Real Nebius Token Factory Live Trace (<span class="mono">${escapeHtml(state.snapshot.run_id)}</span>).</strong>
+              Executed live on <span class="mono">${escapeHtml(state.snapshot.model)}</span> + Tavily on <span class="mono">cases/meridian-invoice-audit</span> ·
+              <strong>Cost:</strong> <span class="mono">${escapeHtml(costUsd)}</span> ·
+              <strong>Adversarial Integrity:</strong> <span class="mono">${escapeHtml(scoreLabel)}</span> ·
+              <strong>Audit SHA-256:</strong> <span class="mono">${escapeHtml(digestShort)}</span>.
+              <p style="margin:6px 0 0;">
+                <strong>Want Live BYOK Execution?</strong> Run <span class="mono">python ui/ui.py</span> locally with your own <span class="mono">NEBIUS_API_KEY</span> &amp; <span class="mono">TAVILY_API_KEY</span> — this console automatically connects to <span class="mono">127.0.0.1:8765</span> in Live API Mode. Synthetic demonstration case only; not legal advice.
+              </p>
+            </div>
+          </div>
+        `);
+      } else if (state.mode === "preview") {
         items.push(`
           <div class="banner banner-amber">
             <div>
@@ -1477,14 +1519,14 @@
               <rect width="540" height="680" fill="#f8fafc"/>
               <rect x="28" y="28" width="484" height="624" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
               <text x="52" y="72" font-family="ui-monospace, monospace" font-size="13" fill="#475569">${escapeHtml(doc.document_id)} · p.${escapeHtml(state.selectedPage)}</text>
-              <text x="52" y="100" font-family="Inter, sans-serif" font-size="20" font-weight="700" fill="#0f172a">[Sample Preview Document Sheet]</text>
+              <text x="52" y="100" font-family="Inter, sans-serif" font-size="20" font-weight="700" fill="#0f172a">${state.verifiedLiveTrace ? escapeHtml(doc.document_id) + " — Verified Case Document" : "[Sample Preview Document Sheet]"}</text>
               <line x1="52" y1="118" x2="488" y2="118" stroke="#94a3b8" stroke-width="1"/>
               <rect x="52" y="148" width="436" height="12" rx="3" fill="#cbd5e1"/>
               <rect x="52" y="172" width="410" height="12" rx="3" fill="#e2e8f0"/>
               <rect x="52" y="196" width="424" height="12" rx="3" fill="#e2e8f0"/>
               <rect x="52" y="236" width="436" height="72" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
-              <text x="68" y="264" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#92400e">ILLUSTRATIVE PREVIEW PLACEHOLDER</text>
-              <text x="68" y="286" font-family="Inter, sans-serif" font-size="12" fill="#78350f">Illustrative sample page — not connected to a live agent.</text>
+              <text x="68" y="264" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#92400e">${state.verifiedLiveTrace ? "VERIFIED NEBIUS LIVE TRACE · MERIDIAN CASE" : "ILLUSTRATIVE PREVIEW PLACEHOLDER"}</text>
+              <text x="68" y="286" font-family="Inter, sans-serif" font-size="12" fill="#78350f">${state.verifiedLiveTrace ? "Inspect real verified quotes &amp; SHA-256 provenance below." : "Illustrative sample page — not connected to a live agent."}</text>
               <rect x="52" y="340" width="436" height="12" rx="3" fill="#e2e8f0"/>
               <rect x="52" y="364" width="380" height="12" rx="3" fill="#e2e8f0"/>
               <rect x="52" y="388" width="420" height="12" rx="3" fill="#e2e8f0"/>

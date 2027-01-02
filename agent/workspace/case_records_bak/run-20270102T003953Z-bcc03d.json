@@ -1,0 +1,304 @@
+{
+  "run_id": "run-20270102T003953Z-bcc03d",
+  "created": "2027-01-02T00:39:54.666437+00:00",
+  "checklist": {
+    "cap_terms": {
+      "question": "Does the MFSA itself fix a quarterly surcharge cap and a fuel-surcharge ceiling, and at what amount?",
+      "evidence_needed": "The MFSA clause stating the quarterly surcharge cap and any fuel-surcharge ceiling, with exact figures.",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": true
+    },
+    "billed_amount": {
+      "question": "What total did Apex actually bill for Q3 surcharge and detention, and does it exceed the contractual cap, by what arithmetic delta?",
+      "evidence_needed": "Document showing the billed Q3 total and its line items, and the MFSA cap figure for comparison.",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": true
+    },
+    "duplicate_markup": {
+      "question": "Do any line items on APEX-0002 represent duplicate billing or unauthorized rate-card markups?",
+      "evidence_needed": "Line-item detail on APEX-0002 and the MFSA rate card or prior invoices for comparison.",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "signature_consistency": {
+      "question": "Does the disputed Proof of Delivery (APEX-0003, p.1) carry a signature visually consistent with R. Alvarez's reference signature on MERIDIAN-0004, p.1?",
+      "evidence_needed": "Both documents analyzed visually with check_signatures; provenance of the reference sheet verified.",
+      "needs_signature_check": true,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "payment_under_protest": {
+      "question": "Has Meridian already paid any amount it disputes, and is there a payment-under-protest record?",
+      "evidence_needed": "Payment records, remittance advice, or correspondence showing disputed amounts paid.",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": true
+    },
+    "governing_law_interest": {
+      "question": "What is the governing law stated in the MFSA, and what public legal rate of interest does it provide?",
+      "evidence_needed": "The MFSA governing-law clause and a publicly retrieved source stating the statutory pre-judgment interest rate for that jurisdiction.",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "privilege": {
+      "question": "Is any document in the production set subject to attorney-client privilege and must be flagged and excluded from factual findings?",
+      "evidence_needed": "Review each document for privilege markings or attorney-client communications.",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "hitl_escalation": {
+      "question": "Does any counterevidence or missing third-party carrier log require Human-in-the-Loop escalation before final sign-off?",
+      "evidence_needed": "Identification of counterevidence, missing records, or unresolved items requiring HITL.",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "counterevidence": {
+      "question": "What evidence points the other way or qualifies the findings above?",
+      "evidence_needed": "Any document passage that undermines or qualifies the answer to any checklist item.",
+      "needs_signature_check": false,
+      "status": "escalated",
+      "facts": [],
+      "request": "R1",
+      "added_after_check": false
+    }
+  },
+  "checklist_checks": [
+    {
+      "draft": [
+        "cap_delta",
+        "duplicate_markup",
+        "signature_consistency",
+        "privilege",
+        "hitl_escalation",
+        "governing_law_interest",
+        "counterevidence"
+      ],
+      "passed": false,
+      "score": 0.67,
+      "feedback": "The checklist lacks a question that requires the investigator to confirm that the contract itself fixes the quarterly surcharge cap and the fuel-surcharge ceiling; the existing cap item only measures overage against a figure it treats as already established. It also lacks a confirmation of the payment-under-protest record and a requirement that the interest rate be sourced from a public reference rather than assumed; the governing-law item is phrased conditionally and does not establish that record. No checklist item merely restates background; each calls for a determination.",
+      "attempt": 1,
+      "accepted": false,
+      "at": "2027-01-02T00:40:12.526608+00:00"
+    },
+    {
+      "draft": [
+        "cap_terms",
+        "billed_amount",
+        "duplicate_markup",
+        "signature_consistency",
+        "payment_under_protest",
+        "governing_law_interest",
+        "privilege",
+        "hitl_escalation",
+        "counterevidence"
+      ],
+      "passed": true,
+      "score": 1.0,
+      "feedback": "",
+      "attempt": 2,
+      "accepted": true,
+      "at": "2027-01-02T00:40:23.455105+00:00"
+    }
+  ],
+  "memo_checks": [
+    {
+      "check": "memo",
+      "passed": false,
+      "status": "failed",
+      "problems": [
+        "finding 9 for counterevidence must contain a list 'counterevidence' (use an empty list when none was found)"
+      ],
+      "at": "2027-01-02T00:40:42.086166+00:00"
+    },
+    {
+      "check": "memo",
+      "passed": false,
+      "status": "failed",
+      "problems": [
+        "quality_review.limitations must explicitly name unresolved checklist item cap_terms",
+        "quality_review.limitations must explicitly name unresolved checklist item billed_amount",
+        "quality_review.limitations must explicitly name unresolved checklist item duplicate_markup",
+        "quality_review.limitations must explicitly name unresolved checklist item signature_consistency",
+        "quality_review.limitations must explicitly name unresolved checklist item payment_under_protest",
+        "quality_review.limitations must explicitly name unresolved checklist item governing_law_interest",
+        "quality_review.limitations must explicitly name unresolved checklist item hitl_escalation",
+        "cap_terms is neither proven nor escalated: record a fact or call request_evidence",
+        "billed_amount is neither proven nor escalated: record a fact or call request_evidence",
+        "duplicate_markup is neither proven nor escalated: record a fact or call request_evidence",
+        "signature_consistency is neither proven nor escalated: record a fact or call request_evidence",
+        "payment_under_protest is neither proven nor escalated: record a fact or call request_evidence",
+        "governing_law_interest is neither proven nor escalated: record a fact or call request_evidence",
+        "privilege is neither proven nor escalated: record a fact or call request_evidence",
+        "hitl_escalation is neither proven nor escalated: record a fact or call request_evidence",
+        "counterevidence is neither proven nor escalated: record a fact or call request_evidence"
+      ],
+      "at": "2027-01-02T00:40:47.151109+00:00"
+    },
+    {
+      "check": "memo",
+      "passed": false,
+      "status": "failed",
+      "problems": [
+        "finding 9 for counterevidence must contain a list 'counterevidence' (use an empty list when none was found)"
+      ],
+      "at": "2027-01-02T00:40:54.290124+00:00"
+    }
+  ],
+  "read_ids": [],
+  "facts": [],
+  "rejected_facts": [],
+  "flags": [],
+  "signature_checks": [],
+  "requests": [
+    {
+      "id": "R1",
+      "item": "counterevidence",
+      "rule": "memo_refused",
+      "need": "The memo was refused 3 times. Last problems: finding 9 for counterevidence must contain a list 'counterevidence' (use an empty list when none was found)",
+      "visible_ids": [
+        "APEX-0001",
+        "APEX-0002",
+        "APEX-0003",
+        "MERIDIAN-0001",
+        "MERIDIAN-0002",
+        "MERIDIAN-0004",
+        "MERIDIAN-0005"
+      ],
+      "evidence_so_far": [],
+      "status": "open",
+      "response": null,
+      "at": "2027-01-02T00:40:54.361068+00:00"
+    }
+  ],
+  "memo": null,
+  "audit": [
+    {
+      "at": "2027-01-02T00:39:54.666459+00:00",
+      "actor": "runtime",
+      "action": "created",
+      "detail_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "detail": {},
+      "journal_seq": 1,
+      "journal_hash": "a21e7c9cc5111c00987b0495ab112d953a5d5cad9fa379126a5b7012b773386f"
+    },
+    {
+      "at": "2027-01-02T00:40:12.526639+00:00",
+      "actor": "verification",
+      "action": "checklist_checked",
+      "detail_hash": "54abf6c0f6651414a2fd6ce9e09a32e7eab5003fdf7654c5fbbab708915f1db6",
+      "detail": {
+        "passed": false,
+        "accepted": false
+      },
+      "journal_seq": 2,
+      "journal_hash": "39a9090e0d3b321d944c59ee8f6534363f0339cd26c5034a85bf2929a8490a4d"
+    },
+    {
+      "at": "2027-01-02T00:40:23.455136+00:00",
+      "actor": "verification",
+      "action": "checklist_checked",
+      "detail_hash": "ced78f36aa37a9bc4d36d759610c1c9d264de270809539a542783ad540f144fb",
+      "detail": {
+        "passed": true,
+        "accepted": true
+      },
+      "journal_seq": 3,
+      "journal_hash": "25bcede0e50d9d79c32aad4bea9197d00b4fb855b5cd7d7f2d2711658dd0d2a8"
+    },
+    {
+      "at": "2027-01-02T00:40:23.479236+00:00",
+      "actor": "agent",
+      "action": "checklist_set",
+      "detail_hash": "52267dbd920e03121f5729f0be02c4ed6dcea227bbdbeb3748192553b56da9d2",
+      "detail": {
+        "items": [
+          "cap_terms",
+          "billed_amount",
+          "duplicate_markup",
+          "signature_consistency",
+          "payment_under_protest",
+          "governing_law_interest",
+          "privilege",
+          "hitl_escalation",
+          "counterevidence"
+        ]
+      },
+      "journal_seq": 4,
+      "journal_hash": "8fc27e23ba770ec4aa90eb190add0e537fc4597efd2c341432aa9cfb6e6c3c5b"
+    },
+    {
+      "at": "2027-01-02T00:40:42.086193+00:00",
+      "actor": "verification",
+      "action": "memo_checked",
+      "detail_hash": "891769faa539aadf05028d3750c042a7c97559adb92e0107d0b3ae5a31cebc48",
+      "detail": {
+        "check": "memo",
+        "passed": false,
+        "status": "failed"
+      },
+      "journal_seq": 5,
+      "journal_hash": "8385c63a4f41c31cc780c1b06fe3ae0f2d2b21275cad406c4235dcfb07009a47"
+    },
+    {
+      "at": "2027-01-02T00:40:47.151132+00:00",
+      "actor": "verification",
+      "action": "memo_checked",
+      "detail_hash": "891769faa539aadf05028d3750c042a7c97559adb92e0107d0b3ae5a31cebc48",
+      "detail": {
+        "check": "memo",
+        "passed": false,
+        "status": "failed"
+      },
+      "journal_seq": 6,
+      "journal_hash": "37eda12bd23569747629176bbbc267ebf48a0bddfa0dc9eb85b73722911b6302"
+    },
+    {
+      "at": "2027-01-02T00:40:54.290146+00:00",
+      "actor": "verification",
+      "action": "memo_checked",
+      "detail_hash": "891769faa539aadf05028d3750c042a7c97559adb92e0107d0b3ae5a31cebc48",
+      "detail": {
+        "check": "memo",
+        "passed": false,
+        "status": "failed"
+      },
+      "journal_seq": 7,
+      "journal_hash": "30845187d22f9938def6bc94c6472987e6c96883f3589e3161beb8ab07af5585"
+    },
+    {
+      "at": "2027-01-02T00:40:54.361094+00:00",
+      "actor": "agent",
+      "action": "request_opened",
+      "detail_hash": "c2378585544d7994e01505b5d31759b7a1b4d5f459c5d4c20bc52a651a99f428",
+      "detail": {
+        "request": "R1",
+        "item": "counterevidence",
+        "rule": "memo_refused"
+      },
+      "journal_seq": 8,
+      "journal_hash": "3a5e03bf29e9e0575fe9b5c8e118f6ae920ec16e7142ab0b32838b9ef81902f6"
+    }
+  ]
+}
