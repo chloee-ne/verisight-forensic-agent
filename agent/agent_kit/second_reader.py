@@ -137,15 +137,19 @@ def _has_row_swap(quote: str, text: str, *, line_window: int = 0) -> bool:
     if not labels or not wanted_figs:
         return False
 
-    label_lines: list[int] = []
+    overlaps: list[tuple[int, int]] = []
     figure_lines: list[int] = []
     for idx, line in enumerate(lines):
         line_tokens = _label_tokens(line)
         line_figs = _figures(line)
-        if labels & line_tokens:
-            label_lines.append(idx)
+        overlap = len(labels & line_tokens)
+        if overlap:
+            overlaps.append((idx, overlap))
         if wanted_figs <= line_figs or (wanted_figs & line_figs):
             figure_lines.append(idx)
+
+    max_overlap = max((ov for _, ov in overlaps), default=0)
+    label_lines = [idx for idx, ov in overlaps if ov == max_overlap]
 
     if not label_lines or not figure_lines:
         return False

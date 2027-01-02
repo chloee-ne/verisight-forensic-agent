@@ -12,3 +12,4 @@ workspace/case_records/
 workspace/cache/
 workspace/audit/
 workspace/control.json
+agent/workspace/
