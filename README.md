@@ -20,6 +20,8 @@ A typical workflow starts with a candidate financial claim, traces it to the sou
 - **[Open the Verified Replay](https://chloee-ne.github.io/verisight-forensic-agent/)** — inspect the published trace and investigation decisions.
 - **[Read the live RunReport](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md)** — see actual status, cost, accepted/rejected facts, and unresolved blockers.
 - **[Read the paired verification ablation](docs/live_runs/meridian_live_ablation.json)** — compare one synthetic matter with verification off and on.
+- **[Read the live Nebius Object Storage WORM receipt](docs/live_runs/nebius_worm_proof.json)** — verified `GOVERNANCE` Object Lock upload (`live_verified: true`) on `storage.us-central1.nebius.cloud`.
+- **[Read the 6-case CUAD/TAT-QA live smoke test](docs/live_runs/public_benchmark_results.json)** — live `nvidia/Nemotron-3.5-Super-VL` amount & Second Reader check (`6/6 confirmed`).
 - **[Read the benchmark guide](agent/benchmark/README.md)** — understand what each evaluator measures and what it does not measure.
 
 **Evidence scope:** the six-case live amount check is a small smoke test, not a general accuracy estimate. The offline baseline comparison uses synthetic fixtures. The 30-turn live run recorded zero row-swap blocks and ended with an unresolved signature-related blocker; the separate Meridian ablation is a different run. These are distinct evidence artifacts, not one broad accuracy claim.
@@ -65,7 +67,7 @@ flowchart LR
 
 ### Layout-Aware Second Reader (Solving Same-Page Row Swaps)
 
-Before any fact is recorded, `agent/agent_kit/second_reader.py` verifies the quote independently against the PDF text layer (`pdftotext -layout`) and 300 DPI OCR (`tesseract` + TSV bounding-box rows). Beyond checking whether figures exist on the page, the upgraded **Layout-Aware Entity-Amount Proximity** check normalizes broken PDF glyph spacing/underscores and checks whether claimed labels and figures co-occur on the same layout row (`row_swap_mismatch`), rejecting or escalating mismatches. This describes the implemented verification rule; the cited 30-turn live RunReport records **zero row-swap blocks**, so do not present that particular run as a demonstrated row-swap catch.
+Before any fact is recorded, `agent/agent_kit/second_reader.py` verifies the quote independently against the PDF text layer (`pdftotext -layout`) and 300 DPI OCR (`tesseract` + TSV bounding-box rows). Beyond checking whether figures exist on the page, the upgraded **Layout-Aware Entity-Amount Proximity** check normalizes broken PDF glyph spacing/underscores and checks whether claimed labels and figures co-occur on the same layout row (`row_swap_mismatch`), rejecting or escalating mismatches. That 30-turn live RunReport recorded **zero row-swap blocks**; row-swap rejection is currently verified in offline ground-truth fixtures and automated unit tests.
 
 ## Verified Live Run on Nebius Token Factory + Tavily
 

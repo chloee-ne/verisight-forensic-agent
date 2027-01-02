@@ -1,6 +1,6 @@
 # VeriSight AI — Devpost Submission Pack (Nebius AI Builder Hackathon)
 
-> Ready-to-paste English submission copy for Devpost. Metrics are tied to repository artifacts; live smoke tests, one-case ablations, synthetic offline fixtures, and automated tests are labeled separately. None should be presented as an independent forensic-accuracy study.
+> Ready-to-paste English submission copy for Devpost. Metrics are tied to repository artifacts; live smoke tests, one-case ablations, synthetic offline fixtures, and automated tests are labeled separately. They document prototype behavior and workflow checks rather than an independent forensic-accuracy study.
 
 ---
 
@@ -22,7 +22,7 @@ In high-stakes legal e-discovery and commercial billing audits, a standard LLM s
 VeriSight AI investigates multi-document legal and financial disputes (such as `cases/meridian-invoice-audit`, a freight billing dispute involving a Master Freight Services Agreement, competing invoices, a disputed Proof of Delivery signature, and a privileged outside-counsel email):
 
 1. **Hybrid Multimodal Reasoning on Nebius Token Factory:** Routes vision-heavy PDF inspection and signature screening to **`nvidia/Nemotron-3.5-Super-VL`** and fast text/routing steps to **`nvidia/Nemotron-3_5-Lightning`**, with role-based dynamic `enable_thinking` and prefix-cache telemetry.
-2. **Layout-Aware Second Reader (Model-Independent):** Candidate facts are checked against `pdftotext` and 300-DPI OCR, with entity-amount row-proximity checks (`row_swap_mismatch`) intended to detect mismatched table relationships. The live 30-turn run below records zero row-swap blocks; the feature description is not a claim that this particular run caught a row swap.
+2. **Layout-Aware Second Reader (Model-Independent):** Candidate facts are checked against `pdftotext` and 300-DPI OCR, with entity-amount row-proximity checks (`row_swap_mismatch`) intended to detect mismatched table relationships. The live 30-turn run below recorded zero row-swap blocks; row-swap rejection is verified in offline ground-truth fixtures and automated tests.
 3. **Exact `Decimal` Damages Engine:** Reconciles billed claims against contractual caps (e.g., `$142,500.00` claimed vs. `$88,000.00` quarterly cap = `$54,500.00` excess + `$3,607.50` duplicate `INV-8841-B`) without floating-point drift.
 4. **HITL-Gated Tavily Verification:** Verifies external statutory references (e.g., Delaware prejudgment interest under `6 Del. C. § 2301`) via Tavily Search/Extract with `.gov` domain allowlists, `X-Project-ID`/`X-Session-Id` attribution, and fail-fast quota handling.
 5. **Privilege Review Gate & 49/100 Adversarial Integrity Cap:** In the published one-case ablation, the verification-on run flagged `MERIDIAN-0005`, retracted a tainted fact, and paused external calls pending human review, while the verification-off run filed a memo without flagging it. This demonstrates a workflow difference in that synthetic case, not a general privilege-detection rate. The Adversarial Audit caps runs with unresolved blockers at **49/100** and emits a **SHA-256 Audit Digest** for the configured audit-storage workflow.

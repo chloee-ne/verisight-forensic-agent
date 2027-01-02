@@ -472,3 +472,18 @@ def test_latest_replay_json_matches_ui_snapshot_schema():
     assert isinstance(data.get("facts"), list) and len(data["facts"]) > 0
     assert isinstance(data.get("trace"), list) and len(data["trace"]) > 0
     assert isinstance(data.get("run_report"), dict) and data["run_report"].get("audit_digest_sha256")
+
+
+def test_row_swap_catches_shared_token_financial_rows():
+    """Shared generic tokens like 'Income' must not mask a row swap between Operating Income and Net Income."""
+    from agent_kit.second_reader import compare_with_layout
+
+    page = (
+        "Operating Income         $11,450.00    $12,810.00\n"
+        "Net Income                $8,730.00     $9,640.00\n"
+    )
+    ok = compare_with_layout("Operating Income $11,450.00", page)
+    swapped = compare_with_layout("Operating Income $8,730.00", page)
+    assert ok["status"] in ("confirmed", "figures_confirmed")
+    assert swapped["status"] == "row_swap_mismatch"
+    assert swapped["row_swap_detected"] is True
