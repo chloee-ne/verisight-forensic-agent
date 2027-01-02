@@ -9,30 +9,82 @@ Configure via MODEL_PROVIDER (default: meta; set to nebius for Nebius Token Fact
 MODEL_API_KEY / NEBIUS_API_KEY, and optional MODEL_API_BASE_URL / MODEL_API_MODEL
 overrides in agent/.env.
 
-For providers that expose OpenAI Chat Completions rather than the OpenAI Responses API
-(such as Nebius Token Factory at https://api.tokenfactory.nebius.com/v1/),
-make_client() wraps the OpenAI SDK client in a ChatCompletionsClient adapter so the
-entire VeriSight agent loop, multimodal document reader, and verification pipeline work
-directly against Nebius Token Factory with zero third-party routers.
+For Nebius Token Factory (https://api.tokenfactory.nebius.com/v1/), make_client() wraps
+the OpenAI SDK client in a ChatCompletionsClient adapter with:
+  - Hybrid Nemotron routing (nvidia/Nemotron-3.5-Super-VL + nvidia/Nemotron-3_5-Lightning)
+  - Role-based dynamic reasoning toggle (chat_template_kwargs.enable_thinking)
+  - Reasoning-delta separation and finish_reason=="length" truncation guard + retry
+  - Live catalog & pricing lookup via GET /v1/models?verbose=true
+  - Distinct HTTP 429 (dynamic rate limit) vs HTTP 529 (overloaded) backoff with jitter
+  - Automatic Prefix Caching telemetry (cached_input_tokens)
 """
 
 from __future__ import annotations
 
 import json
 import os
+import random
 import re
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
 from openai import OpenAI
 
 DEFAULT_BASE_URL = "https://api.meta.ai/v1"
 NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1/"
 NEBIUS_DEFAULT_MODEL = "nvidia/Nemotron-3.5-Super-VL"
+NEBIUS_LIGHTNING_MODEL = "nvidia/Nemotron-3_5-Lightning"
 MAX_RETRIES = 4
 TIMEOUT_SECONDS = 180
+DEFAULT_MAX_TOKENS = 16384
+EXPANDED_MAX_TOKENS = 32768
 
 _JSON_FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL | re.IGNORECASE)
+
+# Public serverless model regions on Nebius Token Factory (verified Oct/Dec 2026)
+NEBIUS_MODEL_REGIONS: dict[str, str] = {
+    "nvidia/Nemotron-3.5-Super-VL": "us-north1",
+    "nvidia/Nemotron-3_5-Lightning": "eu-north1",
+}
+
+# Fallback public Token Factory rates (USD per 1M tokens) when /v1/models?verbose=true is not fetched
+NEBIUS_DEFAULT_PRICING_PER_1M: dict[str, dict[str, float]] = {
+    "nvidia/Nemotron-3.5-Super-VL": {
+        "input": 0.30,
+        "cached_input": 0.06,
+        "output": 0.90,
+    },
+    "nvidia/Nemotron-3_5-Lightning": {
+        "input": 0.06,
+        "cached_input": 0.06,
+        "output": 0.24,
+    },
+}
+
+# Roles that require deep chain-of-thought reasoning vs fast deterministic transcription/triage
+_THINKING_ON_ROLES = frozenset({
+    "contradiction_audit",
+    "signature_screening",
+    "damages_audit",
+    "adversarial_audit",
+    "verification",
+    "memo_synthesis",
+})
+_THINKING_OFF_ROLES = frozenset({
+    "transcription",
+    "ocr_cleanup",
+    "text_triage",
+    "privilege_screen",
+    "classification",
+})
+_LIGHTNING_ELIGIBLE_ROLES = frozenset({
+    "text_triage",
+    "privilege_screen",
+    "classification",
+    "text_cross_check",
+})
 
 
 @dataclass(frozen=True)
@@ -93,6 +145,133 @@ class MissingKeyError(RuntimeError):
     pass
 
 
+class TruncatedResponseError(RuntimeError):
+    """Raised when the model hits finish_reason=='length' even after budget expansion."""
+
+
+# ---- Nebius Token Factory hybrid routing, thinking toggle & catalog ----------
+
+
+def nebius_lightning_model() -> str:
+    return os.environ.get("NEBIUS_LIGHTNING_MODEL", "").strip() or NEBIUS_LIGHTNING_MODEL
+
+
+def select_nebius_model(
+    task_role: str | None = None,
+    *,
+    has_images: bool = False,
+    default_model: str = NEBIUS_DEFAULT_MODEL,
+) -> str:
+    """Route pure-text triage/classification to Nemotron-3.5-Lightning; keep VL on Super VL."""
+    if has_images:
+        return default_model
+    role = (task_role or "").strip().lower()
+    if role in _LIGHTNING_ELIGIBLE_ROLES:
+        return nebius_lightning_model()
+    return default_model
+
+
+def resolve_thinking_config(task_role: str | None = None) -> dict[str, Any]:
+    """Return role-appropriate chat_template_kwargs + sampling for Nemotron 3.5 Super VL."""
+    role = (task_role or "").strip().lower()
+    if role in _THINKING_OFF_ROLES:
+        return {
+            "temperature": 0.6,
+            "top_p": 0.95,
+            "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+        }
+    if role in _THINKING_ON_ROLES:
+        return {
+            "extra_body": {"chat_template_kwargs": {"enable_thinking": True}},
+        }
+    return {}
+
+
+def estimate_nebius_cost_usd(
+    model: str,
+    *,
+    input_tokens: int,
+    output_tokens: int,
+    cached_input_tokens: int = 0,
+    pricing_override: dict[str, float] | None = None,
+) -> float:
+    """Estimate USD cost separating uncached input, cached prefix input, and output tokens."""
+    rates = pricing_override or NEBIUS_DEFAULT_PRICING_PER_1M.get(
+        model, NEBIUS_DEFAULT_PRICING_PER_1M[NEBIUS_DEFAULT_MODEL]
+    )
+    cached = max(0, min(int(cached_input_tokens), int(input_tokens)))
+    uncached = max(0, int(input_tokens) - cached)
+    cost = (
+        (uncached / 1_000_000.0) * float(rates.get("input", 0.30))
+        + (cached / 1_000_000.0) * float(rates.get("cached_input", rates.get("input", 0.06)))
+        + (max(0, int(output_tokens)) / 1_000_000.0) * float(rates.get("output", 0.90))
+    )
+    return round(cost, 6)
+
+
+def fetch_nebius_catalog(
+    base_url: str = NEBIUS_BASE_URL,
+    api_key: str | None = None,
+    *,
+    timeout: float = 15.0,
+) -> dict[str, dict[str, Any]]:
+    """Query GET /v1/models?verbose=true to verify live case-sensitive model IDs and pricing."""
+    key = (api_key or os.environ.get("NEBIUS_API_KEY") or os.environ.get("MODEL_API_KEY") or "").strip()
+    url = base_url.rstrip("/") + "/models"
+    headers = {"Accept": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    response = httpx.get(url, params={"verbose": "true"}, headers=headers, timeout=timeout)
+    response.raise_for_status()
+    payload = response.json()
+    catalog: dict[str, dict[str, Any]] = {}
+    for entry in payload.get("data") or []:
+        if not isinstance(entry, dict) or not entry.get("id"):
+            continue
+        model_id = str(entry["id"])
+        pricing = entry.get("pricing") if isinstance(entry.get("pricing"), dict) else {}
+        catalog[model_id] = {
+            "id": model_id,
+            "context_length": entry.get("context_length") or entry.get("max_model_len"),
+            "pricing": pricing,
+            "owned_by": entry.get("owned_by", ""),
+            "region": NEBIUS_MODEL_REGIONS.get(model_id, entry.get("region", "unknown")),
+        }
+    return catalog
+
+
+def _parse_rate_limit_headers(headers: Any) -> dict[str, Any]:
+    if not headers:
+        return {}
+    lowered = {str(k).lower(): str(v) for k, v in dict(headers).items()}
+    parsed: dict[str, Any] = {}
+    for key in (
+        "x-ratelimit-remaining-requests",
+        "x-ratelimit-remaining-tokens",
+        "x-ratelimit-over-limit",
+        "retry-after",
+    ):
+        if key in lowered:
+            parsed[key] = lowered[key]
+    return parsed
+
+
+def _retry_delay_seconds(status_code: int, attempt: int, headers: dict[str, Any]) -> float:
+    """Compute distinct backoff for HTTP 429 (dynamic rate limit) vs HTTP 529 (overloaded)."""
+    retry_after = headers.get("retry-after")
+    if retry_after:
+        try:
+            base = max(0.25, float(retry_after))
+            return base + random.uniform(0.05, 0.35)
+        except ValueError:
+            pass
+    if status_code == 529:
+        # Overloaded backend: back off slightly more aggressively with jitter
+        return min(30.0, (1.5 * (2 ** attempt)) + random.uniform(0.2, 0.9))
+    # 429 dynamic rate limit (15-min burst window)
+    return min(20.0, (1.0 * (2 ** attempt)) + random.uniform(0.1, 0.5))
+
+
 # ---- Responses-API-to-Chat-Completions adapter (for Nebius Token Factory) ----
 
 
@@ -101,13 +280,20 @@ class _AdaptedUsage:
     input_tokens: int = 0
     output_tokens: int = 0
     total_tokens: int = 0
+    cached_input_tokens: int = 0
+    reasoning_tokens: int = 0
 
     def model_dump(self, mode: str = "json", exclude_none: bool = True) -> dict[str, int]:
-        return {
+        data = {
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,
             "total_tokens": self.total_tokens,
         }
+        if self.cached_input_tokens:
+            data["cached_input_tokens"] = self.cached_input_tokens
+        if self.reasoning_tokens:
+            data["reasoning_tokens"] = self.reasoning_tokens
+        return data
 
 
 @dataclass
@@ -151,6 +337,9 @@ class _AdaptedResponse:
     usage: _AdaptedUsage
     model: str = ""
     raw_response: Any = None
+    reasoning_text: str = ""
+    finish_reason: str = ""
+    rate_limit_headers: dict[str, Any] = field(default_factory=dict)
 
 
 def _to_plain_item(item: Any) -> dict[str, Any]:
@@ -196,6 +385,16 @@ def _convert_content_parts(content: Any) -> Any:
     if len(parts) == 1 and parts[0].get("type") == "text":
         return parts[0]["text"]
     return parts
+
+
+def _messages_contain_images(messages: list[dict[str, Any]]) -> bool:
+    for msg in messages:
+        content = msg.get("content")
+        if isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict) and part.get("type") == "image_url":
+                    return True
+    return False
 
 
 def _convert_input_to_chat_messages(
@@ -280,11 +479,39 @@ def _strip_json_fences(text: str) -> str:
     return match.group(1) if match else text
 
 
+def _extract_reasoning_text(message: Any) -> str:
+    for attr in ("reasoning_content", "reasoning"):
+        val = getattr(message, attr, None)
+        if isinstance(val, str) and val.strip():
+            return val
+    return ""
+
+
 class _ChatCompletionsResponsesAdapter:
     """Implements client.responses.create(...) on top of client.chat.completions.create(...)."""
 
-    def __init__(self, raw_client: OpenAI) -> None:
+    def __init__(self, raw_client: OpenAI, provider_name: str = "nebius") -> None:
         self._raw = raw_client
+        self._provider_name = provider_name
+
+    def _invoke_with_retry(self, kwargs: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+        last_exc: Exception | None = None
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                completion = self._raw.chat.completions.create(**kwargs)
+                headers = _parse_rate_limit_headers(getattr(completion, "_headers", None))
+                return completion, headers
+            except Exception as exc:
+                status_code = getattr(exc, "status_code", None)
+                if status_code not in (429, 529) or attempt >= MAX_RETRIES:
+                    raise
+                last_exc = exc
+                resp = getattr(exc, "response", None)
+                headers = _parse_rate_limit_headers(getattr(resp, "headers", None))
+                delay = _retry_delay_seconds(int(status_code), attempt, headers)
+                time.sleep(delay)
+        assert last_exc is not None
+        raise last_exc
 
     def create(
         self,
@@ -296,11 +523,23 @@ class _ChatCompletionsResponsesAdapter:
         parallel_tool_calls: bool | None = None,
         text: dict[str, Any] | None = None,
         store: bool | None = None,  # unused in Chat Completions
+        task_role: str | None = None,
         **extra: Any,
     ) -> _AdaptedResponse:
         messages = _convert_input_to_chat_messages(input, instructions=instructions)
+        has_images = _messages_contain_images(messages)
+        target_model = model
+        if (
+            self._provider_name == "nebius"
+            and task_role
+            and os.environ.get("NEBIUS_HYBRID_ROUTING", "on").strip().lower() != "off"
+        ):
+            target_model = select_nebius_model(
+                task_role, has_images=has_images, default_model=model
+            )
+
         kwargs: dict[str, Any] = {
-            "model": model,
+            "model": target_model,
             "messages": messages,
         }
         converted_tools = _convert_tools(tools)
@@ -316,11 +555,34 @@ class _ChatCompletionsResponsesAdapter:
                 kwargs["response_format"] = {"type": "json_object"}
                 json_mode = True
 
-        kwargs.update(extra)
-        completion = self._raw.chat.completions.create(**kwargs)
+        if self._provider_name == "nebius" and task_role:
+            thinking_cfg = resolve_thinking_config(task_role)
+            for k, v in thinking_cfg.items():
+                kwargs.setdefault(k, v)
 
+        kwargs.update(extra)
+
+        completion, rl_headers = self._invoke_with_retry(kwargs)
         choice = completion.choices[0] if getattr(completion, "choices", None) else None
+        finish_reason = str(getattr(choice, "finish_reason", "") or "")
+
+        # Guard against shared thinking+output max_tokens truncation (finish_reason == "length")
+        if finish_reason == "length":
+            current_max = int(kwargs.get("max_tokens") or DEFAULT_MAX_TOKENS)
+            if current_max < EXPANDED_MAX_TOKENS:
+                retry_kwargs = dict(kwargs)
+                retry_kwargs["max_tokens"] = EXPANDED_MAX_TOKENS
+                completion, rl_headers = self._invoke_with_retry(retry_kwargs)
+                choice = completion.choices[0] if getattr(completion, "choices", None) else None
+                finish_reason = str(getattr(choice, "finish_reason", "") or "")
+            if finish_reason == "length":
+                raise TruncatedResponseError(
+                    f"Model {target_model} response truncated (finish_reason='length') even at "
+                    f"max_tokens={kwargs.get('max_tokens', EXPANDED_MAX_TOKENS)}."
+                )
+
         message = getattr(choice, "message", None)
+        reasoning_text = _extract_reasoning_text(message)
         content_raw = getattr(message, "content", None) or ""
         if isinstance(content_raw, list):
             content_text = "".join(
@@ -351,17 +613,26 @@ class _ChatCompletionsResponsesAdapter:
             )
 
         raw_usage = getattr(completion, "usage", None)
+        prompt_details = getattr(raw_usage, "prompt_tokens_details", None)
+        completion_details = getattr(raw_usage, "completion_tokens_details", None)
+        cached_tokens = int(getattr(prompt_details, "cached_tokens", 0) or 0)
+        reasoning_tokens = int(getattr(completion_details, "reasoning_tokens", 0) or 0)
         usage = _AdaptedUsage(
             input_tokens=int(getattr(raw_usage, "prompt_tokens", 0) or 0),
             output_tokens=int(getattr(raw_usage, "completion_tokens", 0) or 0),
             total_tokens=int(getattr(raw_usage, "total_tokens", 0) or 0),
+            cached_input_tokens=cached_tokens,
+            reasoning_tokens=reasoning_tokens,
         )
         return _AdaptedResponse(
             output=output_items,
             output_text=content_text,
             usage=usage,
-            model=str(getattr(completion, "model", model) or model),
+            model=str(getattr(completion, "model", target_model) or target_model),
             raw_response=completion,
+            reasoning_text=reasoning_text,
+            finish_reason=finish_reason,
+            rate_limit_headers=rl_headers,
         )
 
 
@@ -373,7 +644,9 @@ class ChatCompletionsClient:
     def __init__(self, raw_client: OpenAI, provider_name: str = "nebius") -> None:
         self._raw = raw_client
         self.provider_name = provider_name
-        self.responses = _ChatCompletionsResponsesAdapter(raw_client)
+        self.responses = _ChatCompletionsResponsesAdapter(
+            raw_client, provider_name=provider_name
+        )
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._raw, name)

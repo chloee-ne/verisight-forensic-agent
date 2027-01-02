@@ -1,0 +1,66 @@
+# NVIDIA OpenShell Defense-in-Depth Sandbox Policy for VeriSight AI
+# Validate offline with: openshell policy lint openshell/policy.yaml
+version: "1.0"
+name: verisight-forensic-sandbox
+enforcement_mode: enforce  # Hardened: explicit enforce (overrides default audit-only mode)
+
+process:
+  run_as_non_root: true
+  uid: 10001
+  seccomp_profile: strict-default
+  no_new_privileges: true
+
+filesystem:
+  landlock:
+    enabled: true
+    min_abi_version: 3
+    read_only:
+      - /cases
+      - /app/agent
+      - /app/ground_truth
+    read_write:
+      - /artifacts
+      - /tmp
+    deny:
+      - /root
+      - /etc/shadow
+      - /home
+
+network:
+  default_egress: deny
+  l7_inspection:
+    mode: enforce
+    engine: opa
+  allow_egress:
+    - host: api.tokenfactory.nebius.com
+      port: 443
+      protocol: https
+      methods: ["GET", "POST"]
+      paths:
+        - /v1/models
+        - /v1/chat/completions
+      credential_broker: nebius-token-factory
+    - host: api.tavily.com
+      port: 443
+      protocol: https
+      methods: ["GET", "POST"]
+      paths:
+        - /search
+        - /extract
+        - /research
+        - /usage
+      credential_broker: tavily-rest-api
+    - host: storage.eu-north1.nebius.cloud
+      port: 443
+      protocol: https
+      methods: ["PUT", "HEAD"]
+      paths:
+        - /verisight-audit-worm/*
+      credential_broker: nebius-object-storage
+
+credentials:
+  broker_mode: opaque_placeholder
+  inject_only_on_allowed_hosts: true
+  placeholders:
+    NEBIUS_API_KEY: "openshell-broker://nebius-token-factory"
+    TAVILY_API_KEY: "openshell-broker://tavily-rest-api"

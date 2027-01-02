@@ -1041,6 +1041,11 @@ class CaseRecord:
             second_reading = second_reader.check(
                 self.root, document, document_id, page, quote
             )
+            if second_reading == "row_swap_mismatch":
+                raise CaseError(
+                    f"layout-aware second reader detected a possible row-swap between label and figure on "
+                    f"{document_id} page {page}; re-read the exact cropped row before recording this fact"
+                )
             if second_reading == "mismatch":
                 raise CaseError(
                     f"a figure in this quote was not found by an independent reading of "
