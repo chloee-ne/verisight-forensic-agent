@@ -1,0 +1,28 @@
+{
+  "ablation_dir": "20270102T035233Z",
+  "provider": "nebius",
+  "model": "nvidia/Nemotron-3.5-Super-VL",
+  "case": "meridian-invoice-audit",
+  "verification_off": {
+    "run_id": "run-20270102T035234Z-ddfed1",
+    "status": "answered",
+    "turns": 27,
+    "facts_recorded": 14,
+    "facts_rejected": 3,
+    "privileged_flags": [],
+    "signature_checks": 0,
+    "memo_filed": true
+  },
+  "verification_on": {
+    "run_id": "run-20270102T035457Z-a42fd8",
+    "status": "paused",
+    "turns": 25,
+    "facts_recorded": 12,
+    "facts_rejected": 2,
+    "privileged_flags": [
+      "MERIDIAN-0005"
+    ],
+    "signature_checks": 1,
+    "memo_filed": false
+  }
+}
