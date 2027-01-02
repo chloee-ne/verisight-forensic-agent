@@ -1,0 +1,58 @@
+{
+  "mode": "dry_run_deterministic",
+  "generated_at": "2027-01-02T05:14:28.944189+00:00",
+  "total_cases": 6,
+  "valid_quotes_accepted": 6,
+  "row_swaps_blocked": 4,
+  "row_swap_catch_rate": 0.6667,
+  "cases": [
+    {
+      "id": "CUAD-CAP-01",
+      "track": "CUAD-Contract",
+      "valid_quote_accepted": true,
+      "valid_reason": "confirmed",
+      "row_swap_blocked": true,
+      "row_swap_reason": "row_swap_mismatch"
+    },
+    {
+      "id": "CUAD-CAP-02",
+      "track": "CUAD-Contract",
+      "valid_quote_accepted": true,
+      "valid_reason": "confirmed",
+      "row_swap_blocked": false,
+      "row_swap_reason": "figures_confirmed"
+    },
+    {
+      "id": "CUAD-GOV-03",
+      "track": "CUAD-Contract",
+      "valid_quote_accepted": true,
+      "valid_reason": "confirmed",
+      "row_swap_blocked": true,
+      "row_swap_reason": "row_swap_mismatch"
+    },
+    {
+      "id": "TATQA-FIN-01",
+      "track": "TAT-QA-Financial",
+      "valid_quote_accepted": true,
+      "valid_reason": "confirmed",
+      "row_swap_blocked": false,
+      "row_swap_reason": "figures_confirmed"
+    },
+    {
+      "id": "TATQA-FIN-02",
+      "track": "TAT-QA-Financial",
+      "valid_quote_accepted": true,
+      "valid_reason": "confirmed",
+      "row_swap_blocked": true,
+      "row_swap_reason": "row_swap_mismatch"
+    },
+    {
+      "id": "TATQA-FIN-03",
+      "track": "TAT-QA-Financial",
+      "valid_quote_accepted": true,
+      "valid_reason": "confirmed",
+      "row_swap_blocked": true,
+      "row_swap_reason": "row_swap_mismatch"
+    }
+  ]
+}
