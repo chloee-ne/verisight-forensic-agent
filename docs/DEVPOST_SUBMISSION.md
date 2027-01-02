@@ -58,12 +58,15 @@ Deterministic checks and multimodal models serve different roles: Nemotron 3.5 S
 
 ---
 
-## Partner Prize Eligibility & Feedback
+## Technical Implementation & Partner Feedback
 
-### Eligible Tracks
-- [x] **Overall Grand Prize** (Nebius Token Factory + Nebius Object Storage WORM)
-- [x] **Best Use of NVIDIA** (`nvidia/Nemotron-3.5-Super-VL`, `nvidia/Nemotron-3_5-Lightning`, NVIDIA OpenShell `enforce` sandbox)
-- [x] **Best Use of Tavily** (HITL-gated Search, Extract, `.gov` allowlist, `/research` SSE streaming, usage telemetry)
+### Technologies Used in the Project
+- **Nebius Token Factory:** Direct inference endpoint for the investigation workflow; no third-party model router.
+- **NVIDIA Nemotron 3.5 Super VL:** Multimodal document-page interpretation, followed by separate source checks.
+- **NVIDIA Nemotron 3.5 Lightning:** Selected text-oriented triage tasks.
+- **NVIDIA OpenShell:** Configured sandbox and egress controls for the runtime.
+- **Tavily Search and Extract:** Human-approved retrieval of external sources, with source metadata retained for review.
+- **Nebius Object Storage:** Configured storage for audit artifacts, subject to the selected object-lock settings.
 
 ### Constructive Partner Feedback
 - **Nebius Token Factory:** The OpenAI-compatible API and `nvidia/Nemotron-3.5-Super-VL` multimodal support made porting our forensic loop seamless, and `$0.2675` for a 30-turn multimodal audit is remarkably cost-efficient. Exposing `prompt_tokens_details.cached_tokens` consistently across all Nemotron vision endpoints would make prefix-cache cost telemetry even easier to monitor in production.
