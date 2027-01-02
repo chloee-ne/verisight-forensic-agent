@@ -6,9 +6,16 @@
 
 **Plain-English Overview:** Reviewing contract, invoice, and billing PDFs during a dispute is slow and error-prone. A model can misquote a source, associate an amount with the wrong row, or state a claim more confidently than the evidence permits. **VeriSight AI** is an experimental multimodal forensic investigation agent built on **Nebius Token Factory**, **NVIDIA Nemotron 3.5 Super VL + Lightning**, **NVIDIA OpenShell**, **Tavily REST API**, and **Nebius Object Storage (WORM)**. It combines model-based document interpretation with a separate layout-aware Second Reader, deterministic `Decimal` calculations, configured privilege controls, adversarial review, and human sign-off. The repository includes two synthetic dispute cases, a public **Verified Replay UI**, benchmark evaluators, and **385+ automated tests + 46 subtests** (`352` in `agent/tests/` and `33` in root `tests/`). These tests and demonstrations do not constitute independent forensic validation or production certification.
 
-> **Interactive Demo (Verified Replay):** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) loads the verified **Nebius Token Factory live trace** (`docs/live_runs/latest_replay.json`) immediately on page load—zero server cold-start and zero risk of exhausting credits during judging. Running `python ui/ui.py` locally connects the same console to the live FastAPI backend at `http://127.0.0.1:8765`.
+## Intended Workflow
 
-## What Judges Can Verify Quickly
+VeriSight is designed for forensic accounting, commercial-dispute consulting, and litigation-support teams reviewing contracts, invoices, payment records, schedules, and damages claims. It focuses on checking evidence relationships and calculations within a matter; it is not a general-purpose legal chatbot and does not replace an attorney, forensic accountant, e-discovery platform, or professional judgment.
+
+A typical workflow starts with a candidate financial claim, traces it to the source document and page, checks that the quotation and related entity/amount fields match the source layout, recomputes supported arithmetic deterministically, and escalates contradictions or unresolved evidence for human review. These are intended users and workflows; the repository does not claim validated customer demand or paid pilots.
+
+
+> **Interactive Demo (Verified Replay):** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) loads the verified **Nebius Token Factory live trace** (`docs/live_runs/latest_replay.json`) immediately on page load without triggering a new inference request—zero server cold-start and no additional model credits consumed for replay. Running `python ui/ui.py` locally connects the same console to the live FastAPI backend at `http://127.0.0.1:8765`.
+
+## Explore the Evidence
 
 - **[Open the Verified Replay](https://chloee-ne.github.io/verisight-forensic-agent/)** — inspect the published trace and investigation decisions.
 - **[Read the live RunReport](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md)** — see actual status, cost, accepted/rejected facts, and unresolved blockers.
@@ -44,6 +51,17 @@ flowchart LR
 
 
 ```
+
+### Technology Roles
+
+| Component | Role in VeriSight |
+|---|---|
+| **Nebius Token Factory** | Hosts direct model inference for the multimodal investigation workflow. |
+| **NVIDIA Nemotron 3.5 Super VL** | Interprets rendered document pages and visual structure; its output is checked separately before evidence is accepted. |
+| **NVIDIA Nemotron 3.5 Lightning** | Handles selected text-oriented triage and routing tasks. |
+| **NVIDIA OpenShell** | Applies the configured runtime sandbox and egress policies; the effective deployment policy must be reviewed. |
+| **Tavily Search / Extract** | Retrieves public external sources after the configured human approval step; retrieval does not itself establish legal support. |
+| **Nebius Object Storage (WORM)** | Stores configured audit artifacts under the selected object-lock settings; this is not a claim of universal remote-data deletion. |
 
 ### Layout-Aware Second Reader (Solving Same-Page Row Swaps)
 
