@@ -8,6 +8,7 @@ filed, a person needed), at the turn limit, or if the Model API keeps failing ("
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import openai
@@ -61,6 +62,7 @@ def drive(
             messages.append(
                 user("This is your last turn. Call submit_memo now with what you have.")
             )
+        t0 = time.perf_counter()
         try:
             response = client.responses.create(  # plan: the model picks the next step
                 model=settings.model(),
@@ -70,6 +72,7 @@ def drive(
                 parallel_tool_calls=False,
                 store=False,  # the whole conversation is kept in messages and sent every turn
             )
+            turn_latency_ms = (time.perf_counter() - t0) * 1000.0
         except openai.APIError as error:  # still failing after the SDK's retries
             save_progress(root, run_id, messages, status="paused", error=str(error))
             return {
@@ -88,7 +91,7 @@ def drive(
             messages.append(user("Plain text is not accepted. Call exactly one tool."))
         if status == "running" and turn >= last_turn:
             status = "paused"
-        save_progress(root, run_id, messages, response, status=status)
+        save_progress(root, run_id, messages, response, status=status, latency_ms=turn_latency_ms)
     return {"run_id": run_id, "status": status, "turn": turn}
 
 

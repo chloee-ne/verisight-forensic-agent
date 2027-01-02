@@ -422,3 +422,53 @@ class GitHubPagesInstantReplayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_progress_records_latency_and_cached_reasoning_tokens(tmp_path):
+    """save_progress must persist latency_ms, cached_input_tokens, reasoning_tokens, and model."""
+    from types import SimpleNamespace
+    from agent_kit.progress import load_progress, new_run, save_progress
+
+    run_id = new_run(tmp_path, instructions="sys", objective="obj", verification=True)
+    fake_resp = SimpleNamespace(
+        model="nvidia/Nemotron-3.5-Super-VL",
+        output=[],
+        usage=SimpleNamespace(
+            input_tokens=1200,
+            output_tokens=300,
+            input_tokens_details={"cached_tokens": 780},
+            output_tokens_details={"reasoning_tokens": 120},
+        ),
+    )
+    save_progress(
+        tmp_path,
+        run_id,
+        [{"role": "user", "content": "obj"}],
+        fake_resp,
+        status="paused",
+        latency_ms=842.67,
+    )
+    prog = load_progress(tmp_path, run_id)
+    turn_entry = prog["turns"][-1]
+    assert turn_entry["latency_ms"] == 842.7
+    assert turn_entry["cached_input_tokens"] == 780
+    assert turn_entry["reasoning_tokens"] == 120
+    assert turn_entry["model"] == "nvidia/Nemotron-3.5-Super-VL"
+
+
+def test_latest_replay_json_matches_ui_snapshot_schema():
+    """docs/live_runs/latest_replay.json must match the top-level schema expected by docs/index.html."""
+    import json
+
+    repo_root = Path(__file__).resolve().parents[2]
+    replay_path = repo_root / "docs" / "live_runs" / "latest_replay.json"
+    assert replay_path.is_file()
+    data = json.loads(replay_path.read_text(encoding="utf-8"))
+    assert data.get("verified_nebius_live_trace") is True
+    assert data.get("run_id")
+    assert isinstance(data.get("documents"), list) and len(data["documents"]) > 0
+    assert isinstance(data.get("checklist"), list) and len(data["checklist"]) > 0
+    assert isinstance(data.get("checklist_summary"), dict)
+    assert isinstance(data.get("facts"), list) and len(data["facts"]) > 0
+    assert isinstance(data.get("trace"), list) and len(data["trace"]) > 0
+    assert isinstance(data.get("run_report"), dict) and data["run_report"].get("audit_digest_sha256")

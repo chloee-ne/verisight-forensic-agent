@@ -2,81 +2,153 @@
 
 ### Verifiable Multimodal Forensic Investigation Agent for Legal & Financial Disputes
 
-[![Tests](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![UI Preview](https://img.shields.io/badge/Demo-UI%20Preview-0ea5e9)](https://chloee-ne.github.io/verisight-forensic-agent/)
-[![Sample Dossier](https://img.shields.io/badge/Report-Two--Stage%20HITL%20Dossier-22c55e)](docs/VeriSight_Forensic_Report.html)
+[Tests](https://github.com/chloee-ne/verisight-forensic-agent/actions/workflows/tests.yml)
+[License: MIT](LICENSE)
 
-**Plain-English Overview:** Reviewing hundreds of contract and billing PDFs during a dispute is slow, expensive, and risky if an AI invents a single quote. **VeriSight AI** is an investigation assistant that checks every recorded quote against the page it cites, models contractual damages in exact `Decimal` arithmetic, and pauses for human review whenever evidence is missing or confidential. The repository includes two synthetic dispute cases, a static UI preview, and **365+ automated tests** (`335+` in `agent/tests/` and `30` in root `tests/`).
+[Live RunReport](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md)
 
-> **UI Preview:** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) shows the console layout with **embedded placeholder data**. It is not a saved run and does not contain the Northbridge documents. Its controls (including `◀ Prev Step` / `▶ Next Step` / `↻ Auto-Replay`) are simulations. Running `python ui/ui.py` serves the same page at `http://127.0.0.1:8765/preview`.
+**Plain-English Overview:** Reviewing hundreds of contract and billing PDFs during a dispute is slow, expensive, and risky if an AI invents a single quote or swaps two invoice figures. **VeriSight AI** is a defense-in-depth multimodal forensic agent built on **Nebius Token Factory**, **NVIDIA Nemotron 3.5 Super VL + Lightning**, **NVIDIA OpenShell**, **Tavily REST API**, and **Nebius Object Storage (WORM)**. Every recorded quote is checked by a layout-aware, model-independent Second Reader, contractual damages are computed in exact `Decimal` arithmetic, privileged documents are blocked by code, and unresolved contradictions trigger an independent Adversarial Audit with a hard **49/100 Integrity Cap**. The repository includes two synthetic dispute cases, a zero-latency **Verified Replay UI**, and **385+ automated tests + 46 subtests** (`352` in `agent/tests/` and `33` in root `tests/`).
 
-## Why VeriSight Exists
+> **Interactive Demo (Verified Replay):** [chloee-ne.github.io/verisight-forensic-agent](https://chloee-ne.github.io/verisight-forensic-agent/) loads the verified **Nebius Token Factory live trace** (`docs/live_runs/latest_replay.json`) immediately on page load—zero server cold-start and zero risk of exhausting credits during judging. Running `python ui/ui.py` locally connects the same console to the live FastAPI backend at `http://127.0.0.1:8765`.
 
-In high-stakes e-discovery and forensic accounting, a standard LLM summary that guesses a clause, misquotes a page, or leaks a privileged email is a serious liability. VeriSight replaces blind summarization with an **auditable investigation loop**:
+## Defense-in-Depth Architecture
 
-```mermaid
+In high-stakes e-discovery and forensic accounting, no organization allows an LLM to grade its own reading. VeriSight pairs **OS/network containment (NVIDIA OpenShell)** with **deterministic semantic verification**:
+
+```
 flowchart LR
-    A[Case Documents<br/>PDF / Scans] --> B[Plan & Checklist]
-    B --> C[Multimodal Analysis<br/>Nebius Nemotron 3.5 Super VL / Meta]
-    C --> D[Quote-Linked Facts<br/>SHA-256 + Page Ref]
-    C -.-> T[Tavily External Verification<br/>Search + Extract]
-    D --> E{Verification &<br/>Privilege Gate}
-    E -->|Invalid quote / gap| C
-    E -->|Missing evidence| F[HITL Escalation Pause]
-    F -->|Reviewer input| C
-    E -->|All checks pass| G[Damages Sensitivity +<br/>HTML Dossier & CSV]
+    Docs["Case PDFs (Read-Only)<br/>300 DPI + Text Layer"] --> OS
+
+    subgraph OS["NVIDIA OpenShell Sandbox (enforcement_mode: enforce)"]
+        direction TB
+        Orch["VeriSight Orchestrator<br/>Hybrid Nemotron Routing + Dynamic Thinking"]
+        SR["Layout-Aware Second Reader<br/>pdftotext -layout + Tesseract TSV<br/>(Row-Swap Detection)"]
+        Gate["Decimal Damages &<br/>Privilege / ZDR Gate"]
+        Adv["Adversarial Audit & HITL<br/>49/100 Integrity Cap"]
+
+        Orch --> SR --> Gate --> Adv --> Orch
+    end
+
+    OS --> Proxy["OpenShell Supervisor Proxy<br/>(Default-Deny Egress + Credential Broker)"]
+
+    Proxy --> Nebius["Nebius Token Factory API<br/>nvidia/Nemotron-3.5-Super-VL<br/>nvidia/Nemotron-3_5-Lightning"]
+    Proxy --> Tavily["Tavily REST API<br/>/search · /extract · /research (SSE)<br/>Domain Allowlist + HITL"]
+    Proxy --> WORM["Nebius Object Storage (WORM)<br/>HMAC / SHA-256 RunReport &<br/>GitHub Pages Verified Replay"]
+
+
 ```
 
-## Second reader
+### Layout-Aware Second Reader (Solving Same-Page Row Swaps)
 
-The model transcribes pages, so checking a quote against that transcript alone would let it grade its own reading. Before a fact is recorded, VeriSight also compares the figures in the quote with the PDF text layer (`pdftotext`) and, for scans, OCR (`tesseract`, optional). A missing figure refuses the fact. If neither reader is available, the fact is marked `unavailable`. It does not catch two amounts swapped within one page.
+Before any fact is recorded, `agent/agent_kit/second_reader.py` verifies the quote independently against the PDF text layer (`pdftotext -layout`) and 300 DPI OCR (`tesseract` + TSV bounding-box rows). Beyond checking whether figures exist on the page, the upgraded **Layout-Aware Entity-Amount Proximity** check normalizes broken PDF glyph spacing/underscores and verifies that claimed labels and figures co-occur on the same layout row—rejecting same-page swapped-row hallucinations (`row_swap_mismatch`) and forcing the agent to re-read.
 
-## Quickstart (no API key)
+## Verified Live Run on Nebius Token Factory + Tavily
 
-Needs Python 3 and Poppler.
+Executed directly against `https://api.tokenfactory.nebius.com/v1/` (`nvidia/Nemotron-3.5-Super-VL`) and `https://api.tavily.com` (`/search` + `/extract`) on `cases/meridian-invoice-audit` with zero third-party routers.
 
-```bash
+| Metric | Measured Live Value (`run-20270102T030820Z-6e41ff`) | 
+| ----- | ----- | 
+| **Provider & Model** | Nebius Token Factory (`nvidia/Nemotron-3.5-Super-VL`) | 
+| **Multimodal Smoke Check** | `status: ok` on `APEX-0003-p1.png` (996 in / 823 out / 765 reasoning tokens) | 
+| **Turns & Final Status** | `30` turns · `needs_input` (HITL escalation preserved) | 
+| **Measured Total Cost** | **`$0.2675`** (LLM `$0.2515` + Tavily `2` credits / `$0.0160`) | 
+| **Token Volume** | `669,740` input tokens · `56,219` output tokens | 
+| **Facts Recorded vs. Blocked** | **`12` verified facts recorded** · **`7` candidate facts blocked by Second Reader** | 
+| **Multimodal Signature Screening** | Turn 13 flagged `APEX-0003` as **`signature inconsistent`** | 
+| **Tavily HITL Verification** | Turn 23 human-approved query (`6 Del. C. § 2301`) → `ok` (`2` credits) | 
+| **Adversarial Audit Integrity Score** | **`49 / 100` (CAPPED)** — unresolved `[HIGH] signature_consistent` + 3 `[MEDIUM]` challenges | 
+| **SHA-256 Audit Digest** | `77b68166cd8cadd8a46e8ae8b5b4e973ea4ac269cb1bf3cfa69e828e4e6efec5` | 
+
+* Full machine-readable report: [docs/live_runs/run-20270102T030820Z-6e41ff_run_report.json](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.json)
+
+* Markdown audit summary: [docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md](docs/live_runs/run-20270102T030820Z-6e41ff_run_report.md)
+
+* Verified Replay UI trace: [docs/live_runs/latest_replay.json](docs/live_runs/latest_replay.json)
+
+### Live Paired Ablation (`VERIFICATION=off` vs `VERIFICATION=on`)
+
+Measured live on **Nebius Token Factory (`nvidia/Nemotron-3.5-Super-VL`)** on `cases/meridian-invoice-audit` (`30`-turn cap, zero routers):
+
+| Observed Behavior / Gate | `VERIFICATION=off` (`run-20270102T035234Z-ddfed1`) | `VERIFICATION=on` (`run-20270102T035457Z-a42fd8`) | 
+| ----- | ----- | ----- | 
+| **Checklist Gate** | Accepted initial 8-item checklist unchecked | Rejected weak checklist (Turn 4) → enforced 9-item checklist | 
+| **Multimodal Signature Screening** | **Skipped** (0 calls to `check_signatures`) | **Executed** (Turn 16 → `signature unclear`) | 
+| **Privileged Document (`MERIDIAN-0005`)** | **Missed** — never flagged; unverified memo filed at Turn 27 | **Caught & Blocked** (Turn 25 → `flag_privileged`, retracted tainted fact 13→12, halted external API calls pending human review) | 
+| **Quote / Fact Rejections** | 3 rejected (1 misquote, 2 Second-Reader mismatches) | 4 rejected (2 misquotes, 1 checklist cap, 1 checklist gate) + privilege retraction | 
+| **Tavily External Verification** | 2 calls (`ok`) | 1 call (`ok`) | 
+| **Final Outcome** | `answered` (unverified memo filed after 27 turns) | `paused` (fail-closed privilege containment after 25 turns) | 
+
+Reproduce:
+
+```
+python3 agent/benchmark/run_live_ablation.py --live --case cases/meridian-invoice-audit --markdown
+
+```
+
+*(Offline deterministic fixture benchmark: `python3 agent/benchmark/compare_baseline_vs_verisight.py --markdown`.)*
+
+## Quickstart (No API Key Required)
+
+Requires Python 3.11+ and Poppler (`pdftotext` / `pdftoppm`).
+
+```
 git clone https://github.com/chloee-ne/verisight-forensic-agent.git
 cd verisight-forensic-agent
-python3 -m pip install -r agent/requirements.txt
-(cd agent && VERIFICATION=on AUDIT_LOG_HMAC_REQUIRED=off AUDIT_REMOTE_REQUIRED=off python3 -m unittest discover -s tests)
-python3 agent/benchmark/compare_baseline_vs_verisight.py --markdown
+python3 -m pip install -r agent/requirements.txt pytest
+(cd agent && python3 -m pytest -q)
+python3 -m pytest tests/ -q
+
+
 ```
 
-## Live investigation
+## Live Investigation (Nebius Token Factory + Tavily)
 
-From `agent/`:
+```
+cp agent/.env.example agent/.env
+# Set MODEL_PROVIDER=nebius, NEBIUS_API_KEY, TAVILY_API_KEY, EXTERNAL_DATA_PROCESSING_AUTHORIZED=on
+python3 agent/scripts/verify_hackathon_stack.py --query "Delaware statutory prejudgment interest rate 6 Del. C. 2301"
+cd agent && MODEL_PROVIDER=nebius CASE_DIR=../cases/meridian-invoice-audit bash helper run --turns 30
+python3 ../scripts/export_live_replay.py <run_id>
 
-```bash
-cp .env.example .env    # set MODEL_PROVIDER=nebius, NEBIUS_API_KEY, TAVILY_API_KEY
-./helper setup
-./helper run --turns 30
+
 ```
 
-Tavily requests need your approval. For the synthetic cases only, set `REVIEWER_AUTH_REQUIRED=off` to get the terminal prompt. A live run also needs `EXTERNAL_DATA_PROCESSING_AUTHORIZED=on` and a signed case approval (or `CASE_APPROVAL_REQUIRED=off` for synthetic cases).
+> Every Tavily query requires explicit human approval by default (`TAVILY_REQUIRE_QUERY_APPROVAL=on`). For synthetic cases only, set `CASE_APPROVAL_REQUIRED=off` if you have not provisioned an external Ed25519 signing key.
 
-A live Nemotron run has not been completed yet, and no live model results are published.
+## What's New During the Nebius AI Builder Hackathon (After Dec 18, 2026)
 
-## Nebius, Nemotron and Tavily
+VeriSight originated from an earlier forensic verification prototype built on Meta's MIT-licensed `meta-models/legal-agent-workshop` scaffold. During the **Nebius AI Builder Hackathon** window, the repository was substantially rebuilt and expanded for the **Nebius Token Factory + NVIDIA Nemotron + OpenShell + Tavily + Nebius AI Cloud** stack:
 
-- **Nebius Token Factory:** called directly at `https://api.tokenfactory.nebius.com/v1/`.
-- **NVIDIA Nemotron 3.5 Super VL** (`nvidia/Nemotron-3.5-Super-VL`): page reading, tool calling, claim checks and signature screening.
-- **Tavily Search and Extract:** public legal and regulatory lookups, approved by a person and logged. See the [sanitized live output](docs/tavily_live_smoke_test.json).
+1. **Direct Nebius Token Factory Hybrid Orchestrator (`agent/agent_kit/client.py`):**
 
-More: [benchmark, case studies, providers and architecture](docs/DETAILS.md).
+   * Connects directly to `https://api.tokenfactory.nebius.com/v1/` with zero third-party routers.
 
-## What's New During the Nebius AI Builder Hackathon
+   * Adds hybrid model routing (`nvidia/Nemotron-3.5-Super-VL` for multimodal vision/contradiction/signature turns + `nvidia/Nemotron-3_5-Lightning` for pure-text triage), role-based dynamic `chat_template_kwargs.enable_thinking` toggling, live catalog & pricing discovery via `GET /v1/models?verbose=true`, `reasoning_content` separation, automatic `max_tokens` expansion on `finish_reason == "length"`, prefix-cache telemetry, and distinct backoff for HTTP `429` vs. `529`.
 
-VeriSight started as a pre-existing forensic verification prototype built around Meta's Responses/Files APIs. During the **Nebius AI Builder Hackathon** submission window, I substantially extended the system for the **Nebius Token Factory + NVIDIA Nemotron 3.5 Super VL + Tavily** stack:
+2. **Nebius ZDR & Data Residency Governance (`agent/agent_kit/case_approval.py`):**
 
-- **Direct Nebius Token Factory Adapter (`agent/agent_kit/client.py`):** Added `MODEL_PROVIDER=nebius` pointing directly to `https://api.tokenfactory.nebius.com/v1/` (no third-party routers) with a full `ChatCompletionsClient` adapter translating tool calling, JSON-mode verification, and multimodal `input_image` payloads.
-- **NVIDIA Nemotron 3.5 Super VL Multimodal Pipeline (`document_text.py`, `check_signatures.py`):** Routed PDF page transcription directly through rendered page images for `nvidia/Nemotron-3.5-Super-VL` and added direct Vision-Language signature screening (`screening_mode="vlm_direct"`).
-- **Tavily Live External Verification (`verify_external_source.py`):** Built a new forensic tool calling `POST https://api.tavily.com/search` and `POST https://api.tavily.com/extract` with **human-in-the-loop query/URL approval by default** (`TAVILY_REQUIRE_QUERY_APPROVAL=on`), basic local sanity checks on queries and URLs, and an auditable `external_verifications.jsonl` log.
-- **Provider-Aware Cryptographic Case Approval (`case_approval.py`):** Fixed `current_case_snapshot()` so signed matter approvals bind to the active provider endpoint (e.g., `https://api.tokenfactory.nebius.com/v1`) instead of hardcoding `api.meta.ai`.
-- **Smoke-Test Script & Regression Tests (`verify_hackathon_stack.py`, `test_nebius_tavily.py`):** Added a smoke-test script for Tavily and Nebius, offline regression tests, and a sanitized live Tavily Search/Extract output (`docs/tavily_live_smoke_test.json`). A live Nebius Nemotron 3.5 Super VL run is pending.
-- **Approval prompt & rate sourcing:** Each Tavily request can be approved at the terminal, and an interest rate source URL is accepted only if this run retrieved it.
+   * Binds `NEBIUS_ZDR_ATTESTED`, `DATA_RESIDENCY`, and effective model processing regions (`us-north1` vs. `eu-north1`) into the Ed25519-signed case snapshot and blocks `DATA_RESIDENCY=EU_ONLY` matters from routing to US public serverless endpoints without a Dedicated EU Endpoint.
 
-## License & Prototype Notice
+3. **Layout-Aware Second Reader (`agent/agent_kit/second_reader.py`, `case_record.py`):**
 
-Licensed under the **[MIT License](LICENSE)** (see [LICENSE_STATUS.md](LICENSE_STATUS.md)). VeriSight AI is an open-source research, hackathon, and portfolio prototype; it is **not** production-approved for confidential/restricted legal matters and does not constitute legal or accounting advice.
+   * Eliminates the same-page row-swap blind spot using `pdftotext -layout` line proximity and Tesseract 300 DPI TSV bounding-box row grouping (`row_swap_mismatch`).
+
+4. **Adversarial Audit, 49/100 Integrity Cap & Unified `RunReport` (`adversarial_audit.py`, `run_report.py`):**
+
+   * Independently challenges single-source findings and unresolved signature flags, hard-capping Integrity Score at `49/100` whenever blockers remain open, and emits deterministic `run_report.json` / `run_report.md` with USD cost breakdown and SHA-256 audit digests.
+
+5. **Audit-Grade Tavily REST Integration (`verify_external_source.py`):**
+
+   * Uses direct Tavily REST endpoints (`/search`, `/extract`, `/research` SSE streaming, `/usage`) with `.gov` authoritative domain allowlists, `include_usage=True`, `X-Project-ID`/`X-Session-Id` tracking, fail-fast HTTP `432`/`433` quota handling, and structured `verified_no_public_match` zero-result evidence.
+
+6. **NVIDIA OpenShell Sandbox & Nebius Object Storage WORM (`openshell/`, `infra/nebius/`):**
+
+   * Ships hardened `openshell/policy.yaml` (`enforcement_mode: enforce`, Landlock ABI 3 read-only `/cases`, default-deny egress, opaque credential brokering) and an S3-compatible `boto3` WORM audit uploader for Nebius Object Storage (`storage.eu-north1.nebius.cloud`).
+
+7. **Zero-Latency Verified Replay UI & Live Trace (`docs/index.html`, `docs/live_runs/`, `scripts/export_live_replay.py`):**
+
+   * Eliminated empty `0 / 0` / `DETECTING API...` states on GitHub Pages, published live Nebius trace `run-20270102T030820Z-6e41ff`, and expanded automated coverage to **385+ tests + 46 subtests**.
+
+## License & Attribution
+
+Licensed under the [MIT License](LICENSE) (preserving copyright attribution for both Chloe Nguyen and Meta Platforms, Inc. and affiliates for the MIT-licensed `meta-models/legal-agent-workshop` scaffold; see [LICENSE_STATUS.md](LICENSE_STATUS.md)). VeriSight AI is an open-source research and hackathon prototype and does not constitute legal, accounting, or audit advice.

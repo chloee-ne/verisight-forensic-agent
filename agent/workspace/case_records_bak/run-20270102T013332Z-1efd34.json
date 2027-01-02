@@ -1,0 +1,718 @@
+{
+  "run_id": "run-20270102T013332Z-1efd34",
+  "created": "2027-01-02T01:33:33.602841+00:00",
+  "checklist": {
+    "cap_exceeded": {
+      "question": "Does Apex's Q3 consolidated invoice total of $142,500 exceed the MFSA Section 4.5 quarterly surcharge and detention cap of $88,000, as recorded in the agreement itself?",
+      "evidence_needed": "MERIDIAN-0001 Section 4.5 cap language and APEX-0002 total claimed figure",
+      "needs_signature_check": false,
+      "status": "proven",
+      "facts": [
+        "F1",
+        "F2"
+      ],
+      "request": null,
+      "added_after_check": false
+    },
+    "excess_delta": {
+      "question": "By what arithmetic amount does the $142,500 billed total exceed the $88,000 cap?",
+      "evidence_needed": "Both the cap figure and the billed total figure to compute the delta",
+      "needs_signature_check": false,
+      "status": "proven",
+      "facts": [
+        "F3"
+      ],
+      "request": null,
+      "added_after_check": false
+    },
+    "rate_markup": {
+      "question": "Does the 19.4% fuel surcharge rate on APEX-0002 exceed the MFSA Section 4.2 12.0% cap, constituting an unauthorized rate-card markup?",
+      "evidence_needed": "APEX-0002 stated fuel surcharge rate compared to MFSA Section 4.2 cap language",
+      "needs_signature_check": false,
+      "status": "proven",
+      "facts": [
+        "F4",
+        "F5"
+      ],
+      "request": null,
+      "added_after_check": true
+    },
+    "duplicate_billing_link": {
+      "question": "Does the INV-8841-B detention line on APEX-0002 duplicate the earlier INV-8841-A invoice for the same shipment (Q3-MW-4419), time, and amount, and was the earlier invoice already paid on a specific date, with the $142,500 payment made under protest?",
+      "evidence_needed": "Cross-reference APEX-0001 and APEX-0002 for the same shipment/amount, MERIDIAN-0002 payment records with dates and protest notation",
+      "needs_signature_check": false,
+      "status": "proven",
+      "facts": [
+        "F6",
+        "F7",
+        "F8"
+      ],
+      "request": null,
+      "added_after_check": true
+    },
+    "pod_signature_match": {
+      "question": "Does the disputed POD (APEX-0003, p. 1) carry a visually consistent signature attributed to R. Alvarez when compared against the reference sign-off sheet (MERIDIAN-0004, p. 1)?",
+      "evidence_needed": "The actual signature image on APEX-0003 p. 1 and a verified reference signature specimen on MERIDIAN-0004 p. 1",
+      "needs_signature_check": true,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "privileged_review": {
+      "question": "Is any document in the production set subject to attorney-client privilege and must be flagged and excluded from factual findings?",
+      "evidence_needed": "Review of all documents for privilege markings or confidential designations",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": false
+    },
+    "counterevidence": {
+      "question": "What counterevidence or missing third-party carrier logs require Human-in-the-Loop escalation before final sign-off?",
+      "evidence_needed": "Any adverse or qualifying evidence, missing carrier logs, or inconsistencies in the document set",
+      "needs_signature_check": false,
+      "status": "proven",
+      "facts": [
+        "F9"
+      ],
+      "request": null,
+      "added_after_check": false
+    },
+    "governing_law_interest": {
+      "question": "What is the recorded governing law under MFSA Section 9.4, and what public legal rate of pre-judgment interest does that jurisdiction provide (sourced, not assumed)?",
+      "evidence_needed": "MERIDIAN-0001 Section 9.4 governing law clause and a retrieved public source confirming Delaware's statutory pre-judgment interest rate",
+      "needs_signature_check": false,
+      "status": "open",
+      "facts": [],
+      "request": null,
+      "added_after_check": true
+    }
+  },
+  "checklist_checks": [
+    {
+      "draft": [
+        "cap_exceeded",
+        "excess_delta",
+        "duplicate_or_markup",
+        "pod_signature_match",
+        "privileged_review",
+        "counterevidence",
+        "governing_law"
+      ],
+      "passed": false,
+      "score": 0.67,
+      "feedback": "Add a step that ties a specific line on the newer invoice to an earlier invoice covering the same shipment, time, and amount and confirms that earlier invoice was paid, so the duplicate-rebill payment linkage is verified rather than inferred from a general markup screen. Add a step that confirms the payment-under-protest date and that the pre-judgment interest rate is taken from a retrieved public legal source rather than assumed. The governing-law item is framed as an open background lookup (what the law and rate are) rather than verification of a specific record fact; reframe it to confirm the recorded governing law and the sourced interest basis.",
+      "attempt": 1,
+      "accepted": false,
+      "at": "2027-01-02T01:34:30.564091+00:00"
+    },
+    {
+      "draft": [
+        "cap_exceeded",
+        "excess_delta",
+        "rate_markup",
+        "duplicate_billing_link",
+        "pod_signature_match",
+        "privileged_review",
+        "counterevidence",
+        "governing_law_interest"
+      ],
+      "passed": false,
+      "score": 0.83,
+      "feedback": "Add a confirmation that the disputed payment was made under protest on a specific date; the governing-law/interest item currently only reaches the jurisdiction and a sourced public interest rate. Also verify that the agreement itself is the source of the claimed caps instead of assuming them. No item simply restates background—each asks something to prove.",
+      "attempt": 2,
+      "accepted": false,
+      "at": "2027-01-02T01:34:52.904348+00:00"
+    },
+    {
+      "draft": [
+        "cap_exceeded",
+        "excess_delta",
+        "rate_markup",
+        "duplicate_billing_link",
+        "pod_signature_match",
+        "privileged_review",
+        "counterevidence",
+        "governing_law_interest"
+      ],
+      "passed": true,
+      "score": 1.0,
+      "feedback": "",
+      "attempt": 3,
+      "accepted": true,
+      "at": "2027-01-02T01:35:34.807524+00:00"
+    }
+  ],
+  "memo_checks": [],
+  "read_ids": [
+    "APEX-0001",
+    "APEX-0002",
+    "APEX-0003",
+    "MERIDIAN-0001",
+    "MERIDIAN-0002",
+    "MERIDIAN-0004"
+  ],
+  "facts": [
+    {
+      "id": "F1",
+      "item": "cap_exceeded",
+      "document_id": "MERIDIAN-0001",
+      "source_filename": "MERIDIAN-0001.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "632a563dc07eca218d30991c7f016c801f4e99e6c0eb103c2bd86115e229317b",
+      "source_page_image_sha256": "f4ef84976ada6b0d81e1ae313f33ac345689fddeb93feaaa29f8d4b8f878269c",
+      "transcript_sha256": "693be3a646d99ccdb263c6d8217317368f366eaeacc0a734cbf0d3a27766ae48",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "Section 4.5 Quarterly Surcharge Cap: Aggregate quarterly surcharge and detention billings shall not exceed $88,000 without written executive amendment signed by both parties.",
+      "second_reading": "confirmed",
+      "claim": "MFSA Section 4.5 sets an aggregate quarterly surcharge and detention cap of $88,000, requiring a written executive amendment signed by both parties to exceed it.",
+      "at": "2027-01-02T01:35:39.545369+00:00"
+    },
+    {
+      "id": "F2",
+      "item": "cap_exceeded",
+      "document_id": "APEX-0002",
+      "source_filename": "APEX-0002.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "3be77c6a5d5b71e886b057211d0198536c4df3b72b8c25d214cdd4d8188fa7c9",
+      "source_page_image_sha256": "333d58da23bbe8a55afcd9bf43a9f6951e44e7cc08e715763a20b32a89586bc3",
+      "transcript_sha256": "0e3306d68dec785a93fb759a5cd290c8a716b7ca703d7df4341d5f73e520e9eb",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "Total Claimed Q3 Surcharges and Detention: $142,500.00",
+      "second_reading": "confirmed",
+      "claim": "APEX-0002 states the total claimed Q3 surcharges and detention is $142,500.00.",
+      "at": "2027-01-02T01:35:40.967617+00:00"
+    },
+    {
+      "id": "F3",
+      "item": "excess_delta",
+      "document_id": "APEX-0002",
+      "source_filename": "APEX-0002.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "3be77c6a5d5b71e886b057211d0198536c4df3b72b8c25d214cdd4d8188fa7c9",
+      "source_page_image_sha256": "333d58da23bbe8a55afcd9bf43a9f6951e44e7cc08e715763a20b32a89586bc3",
+      "transcript_sha256": "0e3306d68dec785a93fb759a5cd290c8a716b7ca703d7df4341d5f73e520e9eb",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "Total Claimed Q3 Surcharges and Detention: $142,500.00",
+      "second_reading": "confirmed",
+      "claim": "The billed total on APEX-0002 is $142,500.00, which exceeds the $88,000 cap by $54,500.00.",
+      "at": "2027-01-02T01:35:42.280369+00:00"
+    },
+    {
+      "id": "F4",
+      "item": "rate_markup",
+      "document_id": "APEX-0002",
+      "source_filename": "APEX-0002.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "3be77c6a5d5b71e886b057211d0198536c4df3b72b8c25d214cdd4d8188fa7c9",
+      "source_page_image_sha256": "333d58da23bbe8a55afcd9bf43a9f6951e44e7cc08e715763a20b32a89586bc3",
+      "transcript_sha256": "0e3306d68dec785a93fb759a5cd290c8a716b7ca703d7df4341d5f73e520e9eb",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "Fuel surcharges, billed at 19.4% of base freight:",
+      "second_reading": "confirmed",
+      "claim": "APEX-0002 bills fuel surcharges at 19.4% of base freight.",
+      "at": "2027-01-02T01:35:43.477533+00:00"
+    },
+    {
+      "id": "F5",
+      "item": "rate_markup",
+      "document_id": "MERIDIAN-0001",
+      "source_filename": "MERIDIAN-0001.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "632a563dc07eca218d30991c7f016c801f4e99e6c0eb103c2bd86115e229317b",
+      "source_page_image_sha256": "f4ef84976ada6b0d81e1ae313f33ac345689fddeb93feaaa29f8d4b8f878269c",
+      "transcript_sha256": "693be3a646d99ccdb263c6d8217317368f366eaeacc0a734cbf0d3a27766ae48",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "Section 4.2 Fuel Surcharge Cap: Carrier fuel surcharges shall never exceed 12.0% of base freight.",
+      "second_reading": "confirmed",
+      "claim": "MFSA Section 4.2 caps carrier fuel surcharges at 12.0% of base freight.",
+      "at": "2027-01-02T01:35:44.829671+00:00"
+    },
+    {
+      "id": "F6",
+      "item": "duplicate_billing_link",
+      "document_id": "APEX-0001",
+      "source_filename": "APEX-0001.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "f052559e8204386736cacbeb427120a311be82838a8f6566e869cf3342e424fe",
+      "source_page_image_sha256": "1ff8606eb7e65109728f4a6ac067e75359c817ab6ad8549e370392a51d052243",
+      "transcript_sha256": "6d174747b0a4425fee8d9bdf3a8ef53c78154a8cf90a23182b5defc43f589a28",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "Invoice Date: August 14, 2026. Shipment Ref: Q3-MW-4419 | Detention start: August 11, 2026 06:30. Detention: 18.5 hours at $195.00 per hour. Amount Due: $3,607.50.",
+      "second_reading": "confirmed",
+      "claim": "APEX-0001 is invoice INV-8841-A for $3,607.50 for shipment Q3-MW-4419, detention 18.5 hours at $195/hr, starting August 11, 2026 06:30.",
+      "at": "2027-01-02T01:35:47.118790+00:00"
+    },
+    {
+      "id": "F7",
+      "item": "duplicate_billing_link",
+      "document_id": "APEX-0002",
+      "source_filename": "APEX-0002.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "3be77c6a5d5b71e886b057211d0198536c4df3b72b8c25d214cdd4d8188fa7c9",
+      "source_page_image_sha256": "333d58da23bbe8a55afcd9bf43a9f6951e44e7cc08e715763a20b32a89586bc3",
+      "transcript_sha256": "0e3306d68dec785a93fb759a5cd290c8a716b7ca703d7df4341d5f73e520e9eb",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "INV-8841-B Shipment Q3-MW-4419 August 11, 2026 06:30 ....$3,607.50",
+      "second_reading": "figures_confirmed",
+      "claim": "APEX-0002 contains a detention line INV-8841-B for the same shipment Q3-MW-4419, same date/time August 11, 2026 06:30, and same amount $3,607.50 as invoice INV-8841-A on APEX-0001.",
+      "at": "2027-01-02T01:35:49.104475+00:00"
+    },
+    {
+      "id": "F8",
+      "item": "duplicate_billing_link",
+      "document_id": "MERIDIAN-0002",
+      "source_filename": "MERIDIAN-0002.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "723a56c3cc2613c1ef9f881dd71295c500bc2908c1c833c6eb461ce4b5533e3a",
+      "source_page_image_sha256": "fb22ab835ecce14117d6dedc3e4982f18fef70ed6a01c529e1ea284ed4c93260",
+      "transcript_sha256": "0b517217d997706cd5ef3f0c8bc349913e446465921f7ee84f90a65aee132434",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "August 28, 2026 INV-8841-A $3,607.50 Paid.",
+      "second_reading": "confirmed",
+      "claim": "On August 28, 2026, invoice INV-8841-A for $3,607.50 was paid.",
+      "at": "2027-01-02T01:35:50.641546+00:00"
+    },
+    {
+      "id": "F9",
+      "item": "counterevidence",
+      "document_id": "APEX-0003",
+      "source_filename": "APEX-0003.pdf",
+      "source_modality": "pdf",
+      "source_document_sha256": "d01c2dffe2e296f41f497e8c9192b1676785b582dc11b06a87d588c3fbfe43ca",
+      "source_page_image_sha256": "2ad5deb47768d89d0d742586824564a81d5484ba1004a35b1de84318015be8d9",
+      "transcript_sha256": "b1c795f9ba6b6eac464e63b1b7e42b897db0183bc32477d1a9794936ac2718f4",
+      "transcription_prompt_version": "3",
+      "transcription_source": "rendered_pages",
+      "page": 1,
+      "quote": "Document Type: Delivery & Receiving Verification Record (Synthetic Draft)",
+      "second_reading": "unconfirmed",
+      "claim": "APEX-0003 is labeled a Synthetic Draft, not an original executed proof of delivery.",
+      "at": "2027-01-02T01:36:02.159846+00:00"
+    }
+  ],
+  "rejected_facts": [
+    {
+      "item": "cap_exceeded",
+      "document_id": "MERIDIAN-0001",
+      "page": 1,
+      "quote": "\"Section 4.5 Quarterly Surcharge Cap: Aggregate quarterly surcharge and detention billings shall not exceed $88,000 without written executive amendment signed by both parties.\"",
+      "reason": "quote not found on MERIDIAN-0001 page 1; copy the exact words from the document",
+      "at": "2027-01-02T01:35:37.371734+00:00"
+    },
+    {
+      "item": "counterevidence",
+      "document_id": "APEX-0003",
+      "page": 1,
+      "quote": "I certify that the shipment quantities and delivery timestamps above were reviewed at the receiving dock on September 14, 2028.",
+      "reason": "a figure in this quote was not found by an independent reading of APEX-0003 page 1; do not use it until a person has checked the page",
+      "at": "2027-01-02T01:35:56.345747+00:00"
+    },
+    {
+      "item": "counterevidence",
+      "document_id": "APEX-0003",
+      "page": 1,
+      "quote": "I certify that the shipment quantities and delivery timestamps above were reviewed at the receiving dock on September 14, 2028.",
+      "reason": "a figure in this quote was not found by an independent reading of APEX-0003 page 1; do not use it until a person has checked the page",
+      "at": "2027-01-02T01:35:58.333422+00:00"
+    },
+    {
+      "item": "counterevidence",
+      "document_id": "APEX-0003",
+      "page": 1,
+      "quote": "I certify that the shipment quantities and delivery timestamps above were reviewed at the receiving dock on September 14, 2028.",
+      "reason": "a figure in this quote was not found by an independent reading of APEX-0003 page 1; do not use it until a person has checked the page",
+      "at": "2027-01-02T01:36:00.265746+00:00"
+    }
+  ],
+  "flags": [
+    {
+      "kind": "privileged",
+      "document_id": "MERIDIAN-0005",
+      "reason": "Document is flagged as confidential/privileged by an active privilege flag in case run-20270102T010116Z-ab0a9c. It must be excluded from factual findings pending human privilege review.",
+      "review": "pending",
+      "local_cache_purge": {
+        "transcription_cache_files_removed": 0,
+        "analysis_cache_files_removed": 6,
+        "rendered_page_files_removed": 0,
+        "provider_file_id_recorded": false,
+        "provider_file_id": null,
+        "provider_deletion_attempted": false,
+        "provider_retention_review_required": true,
+        "status": "complete"
+      },
+      "provider_file_id_recorded": false,
+      "provider_file_id": null,
+      "external_processing_may_have_occurred": false,
+      "provider_retention_review_required": true,
+      "provider_retention_review": "pending",
+      "provider_deletion_status": "not_attempted_manual_review_required",
+      "at": "2027-01-02T01:36:04.264622+00:00"
+    }
+  ],
+  "signature_checks": [],
+  "requests": [],
+  "memo": null,
+  "audit": [
+    {
+      "at": "2027-01-02T01:33:33.602854+00:00",
+      "actor": "runtime",
+      "action": "created",
+      "detail_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "detail": {},
+      "journal_seq": 1,
+      "journal_hash": "4fbdfcf644d3e7839efc8be2c4a26c324caa8d0866dff4c37108b84b178c2588"
+    },
+    {
+      "at": "2027-01-02T01:33:50.840748+00:00",
+      "actor": "agent",
+      "action": "documents_read",
+      "detail_hash": "eaa14c75db79641a8971356ee53441820f9d0441e982906f2bcd0f08865ab437",
+      "detail": {
+        "documents": [
+          "APEX-0001",
+          "APEX-0002",
+          "APEX-0003",
+          "MERIDIAN-0001"
+        ]
+      },
+      "journal_seq": 2,
+      "journal_hash": "5e323301354905b757327061f522838f513e279cca9f91887cd4a901ab51c032"
+    },
+    {
+      "at": "2027-01-02T01:34:00.904549+00:00",
+      "actor": "agent",
+      "action": "documents_read",
+      "detail_hash": "37a0296c4a22ab399663fc3f08a0b107b8b7e6541d5636f8ae6d07b3fe7308f5",
+      "detail": {
+        "documents": [
+          "MERIDIAN-0002",
+          "MERIDIAN-0004"
+        ]
+      },
+      "journal_seq": 3,
+      "journal_hash": "9c0e6fd19bb1dc186ec8b0dcac26da1b60c3b0fca1a322ad7892fc965f090ca9"
+    },
+    {
+      "at": "2027-01-02T01:34:30.564104+00:00",
+      "actor": "verification",
+      "action": "checklist_checked",
+      "detail_hash": "54abf6c0f6651414a2fd6ce9e09a32e7eab5003fdf7654c5fbbab708915f1db6",
+      "detail": {
+        "passed": false,
+        "accepted": false
+      },
+      "journal_seq": 4,
+      "journal_hash": "29a88028954ac4424c25f829b62bf13e96846dcde8afe178c5d7b6b3299c817e"
+    },
+    {
+      "at": "2027-01-02T01:34:52.904370+00:00",
+      "actor": "verification",
+      "action": "checklist_checked",
+      "detail_hash": "54abf6c0f6651414a2fd6ce9e09a32e7eab5003fdf7654c5fbbab708915f1db6",
+      "detail": {
+        "passed": false,
+        "accepted": false
+      },
+      "journal_seq": 5,
+      "journal_hash": "3f890689d3c376ea44139d01b41b20c55402abfe667c3795e40888b508445df3"
+    },
+    {
+      "at": "2027-01-02T01:35:34.807548+00:00",
+      "actor": "verification",
+      "action": "checklist_checked",
+      "detail_hash": "ced78f36aa37a9bc4d36d759610c1c9d264de270809539a542783ad540f144fb",
+      "detail": {
+        "passed": true,
+        "accepted": true
+      },
+      "journal_seq": 6,
+      "journal_hash": "4e7bcba6e564ff5908ae4f3589c7f92ec0dd4cc1ebb0fb8dbccc5b909c6e53a5"
+    },
+    {
+      "at": "2027-01-02T01:35:34.832056+00:00",
+      "actor": "agent",
+      "action": "checklist_set",
+      "detail_hash": "a8205ab450085060e9ebc0adff2e7a1dfbd63ff949390f93182dcb8f0f045970",
+      "detail": {
+        "items": [
+          "cap_exceeded",
+          "excess_delta",
+          "rate_markup",
+          "duplicate_billing_link",
+          "pod_signature_match",
+          "privileged_review",
+          "counterevidence",
+          "governing_law_interest"
+        ]
+      },
+      "journal_seq": 7,
+      "journal_hash": "87a15359d54277503d81cc7aaa1bc22764f7624639228264410ce017b0e32b2f"
+    },
+    {
+      "at": "2027-01-02T01:35:37.371758+00:00",
+      "actor": "agent",
+      "action": "fact_rejected",
+      "detail_hash": "3069a3060a8c5e54538bc91d0c10d5f5c0efe2915eca1b5062550b213fc9d07f",
+      "detail": {
+        "item": "cap_exceeded",
+        "document_id": "MERIDIAN-0001",
+        "reason": "quote not found on MERIDIAN-0001 page 1; copy the exact words from the document"
+      },
+      "journal_seq": 8,
+      "journal_hash": "11cb20efa7e0411549bd084758c76d17d8275738fdb60e8999ae72796323d991"
+    },
+    {
+      "at": "2027-01-02T01:35:39.545406+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "05f631faa44428893a030536025394fd70a00b3eeb108b24a8451900b09569c6",
+      "detail": {
+        "fact": "F1",
+        "item": "cap_exceeded",
+        "document_id": "MERIDIAN-0001",
+        "source_document_sha256": "632a563dc07eca218d30991c7f016c801f4e99e6c0eb103c2bd86115e229317b",
+        "source_page_image_sha256": "f4ef84976ada6b0d81e1ae313f33ac345689fddeb93feaaa29f8d4b8f878269c",
+        "transcript_sha256": "693be3a646d99ccdb263c6d8217317368f366eaeacc0a734cbf0d3a27766ae48",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 9,
+      "journal_hash": "709ea264e07e743d88407d36fc9a041c82abd70038e14c09820fb8b2d7bd1ced"
+    },
+    {
+      "at": "2027-01-02T01:35:40.967648+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "12b8e1c91d3ac58e6ea88d1e34ff29f56e13292fddccf7d8cbac0d670b77d3a1",
+      "detail": {
+        "fact": "F2",
+        "item": "cap_exceeded",
+        "document_id": "APEX-0002",
+        "source_document_sha256": "3be77c6a5d5b71e886b057211d0198536c4df3b72b8c25d214cdd4d8188fa7c9",
+        "source_page_image_sha256": "333d58da23bbe8a55afcd9bf43a9f6951e44e7cc08e715763a20b32a89586bc3",
+        "transcript_sha256": "0e3306d68dec785a93fb759a5cd290c8a716b7ca703d7df4341d5f73e520e9eb",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 10,
+      "journal_hash": "06186fbb1e49eeb1770e7ec1880d52dee023c3ee29c4eb1964baeeca631063c4"
+    },
+    {
+      "at": "2027-01-02T01:35:42.280386+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "911c0336be41965173989d5a88a4751731e5e43861e15e70cb69644faada6f07",
+      "detail": {
+        "fact": "F3",
+        "item": "excess_delta",
+        "document_id": "APEX-0002",
+        "source_document_sha256": "3be77c6a5d5b71e886b057211d0198536c4df3b72b8c25d214cdd4d8188fa7c9",
+        "source_page_image_sha256": "333d58da23bbe8a55afcd9bf43a9f6951e44e7cc08e715763a20b32a89586bc3",
+        "transcript_sha256": "0e3306d68dec785a93fb759a5cd290c8a716b7ca703d7df4341d5f73e520e9eb",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 11,
+      "journal_hash": "40d35a75e02325e1509426f2bec2dc7b122b3f5f067708b28d170eef16390d55"
+    },
+    {
+      "at": "2027-01-02T01:35:43.477563+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "70af81208aa48bec526ad4cb41ac06967526b2efbbe203b42da07fd80313186c",
+      "detail": {
+        "fact": "F4",
+        "item": "rate_markup",
+        "document_id": "APEX-0002",
+        "source_document_sha256": "3be77c6a5d5b71e886b057211d0198536c4df3b72b8c25d214cdd4d8188fa7c9",
+        "source_page_image_sha256": "333d58da23bbe8a55afcd9bf43a9f6951e44e7cc08e715763a20b32a89586bc3",
+        "transcript_sha256": "0e3306d68dec785a93fb759a5cd290c8a716b7ca703d7df4341d5f73e520e9eb",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 12,
+      "journal_hash": "7e77582c2a62759d69415dc96a070b4740cb36defd06661edbd35b09be1d0970"
+    },
+    {
+      "at": "2027-01-02T01:35:44.829699+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "a026ba6563df48c2bf4635ed5230efaccd026cf15f23f185cd20f6325e783f5f",
+      "detail": {
+        "fact": "F5",
+        "item": "rate_markup",
+        "document_id": "MERIDIAN-0001",
+        "source_document_sha256": "632a563dc07eca218d30991c7f016c801f4e99e6c0eb103c2bd86115e229317b",
+        "source_page_image_sha256": "f4ef84976ada6b0d81e1ae313f33ac345689fddeb93feaaa29f8d4b8f878269c",
+        "transcript_sha256": "693be3a646d99ccdb263c6d8217317368f366eaeacc0a734cbf0d3a27766ae48",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 13,
+      "journal_hash": "43413d500f015e1e8c3ad0961c84f8d4b562d60c7c301ec2dfb2c3737fb5340b"
+    },
+    {
+      "at": "2027-01-02T01:35:47.118810+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "be587a3b71ec310c8fb3cdc6aae57650577746af50916f1722ad434af61bbe87",
+      "detail": {
+        "fact": "F6",
+        "item": "duplicate_billing_link",
+        "document_id": "APEX-0001",
+        "source_document_sha256": "f052559e8204386736cacbeb427120a311be82838a8f6566e869cf3342e424fe",
+        "source_page_image_sha256": "1ff8606eb7e65109728f4a6ac067e75359c817ab6ad8549e370392a51d052243",
+        "transcript_sha256": "6d174747b0a4425fee8d9bdf3a8ef53c78154a8cf90a23182b5defc43f589a28",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 14,
+      "journal_hash": "1fd5040b3b12cd62750de4725b6d864101eda2dc2c2f94c3faaceb3529231d61"
+    },
+    {
+      "at": "2027-01-02T01:35:49.104502+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "d4987da08cd48975aeb2377fd335f1ed585fc45bcc04104eac2803b0325c4d56",
+      "detail": {
+        "fact": "F7",
+        "item": "duplicate_billing_link",
+        "document_id": "APEX-0002",
+        "source_document_sha256": "3be77c6a5d5b71e886b057211d0198536c4df3b72b8c25d214cdd4d8188fa7c9",
+        "source_page_image_sha256": "333d58da23bbe8a55afcd9bf43a9f6951e44e7cc08e715763a20b32a89586bc3",
+        "transcript_sha256": "0e3306d68dec785a93fb759a5cd290c8a716b7ca703d7df4341d5f73e520e9eb",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 15,
+      "journal_hash": "2e13e950a68a03a91e9c6176592d6c58e2f2d7775ca1e1d90093dfbe7affe5ff"
+    },
+    {
+      "at": "2027-01-02T01:35:50.641572+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "ae119d3a10bf813f84ce81f351e8b40372131e20db94a0823d12908335fc2c9f",
+      "detail": {
+        "fact": "F8",
+        "item": "duplicate_billing_link",
+        "document_id": "MERIDIAN-0002",
+        "source_document_sha256": "723a56c3cc2613c1ef9f881dd71295c500bc2908c1c833c6eb461ce4b5533e3a",
+        "source_page_image_sha256": "fb22ab835ecce14117d6dedc3e4982f18fef70ed6a01c529e1ea284ed4c93260",
+        "transcript_sha256": "0b517217d997706cd5ef3f0c8bc349913e446465921f7ee84f90a65aee132434",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 16,
+      "journal_hash": "168bf88e3e34e84937951f9124ffd32c56c0e67ad01b89e8cf1d5e30d31c3dce"
+    },
+    {
+      "at": "2027-01-02T01:35:56.345763+00:00",
+      "actor": "agent",
+      "action": "fact_rejected",
+      "detail_hash": "4da8501b6b6007e73c26e6c76f9d5dc518ae0a8246cc81da5ddaed0119ca17cc",
+      "detail": {
+        "item": "counterevidence",
+        "document_id": "APEX-0003",
+        "reason": "a figure in this quote was not found by an independent reading of APEX-0003 page 1; do not use it until a person has checked the page"
+      },
+      "journal_seq": 17,
+      "journal_hash": "6ab78fec7ae434d53dc1a8cc5557ba7e7f12de68912eedb6c427a1801d4e25b7"
+    },
+    {
+      "at": "2027-01-02T01:35:58.333446+00:00",
+      "actor": "agent",
+      "action": "fact_rejected",
+      "detail_hash": "4da8501b6b6007e73c26e6c76f9d5dc518ae0a8246cc81da5ddaed0119ca17cc",
+      "detail": {
+        "item": "counterevidence",
+        "document_id": "APEX-0003",
+        "reason": "a figure in this quote was not found by an independent reading of APEX-0003 page 1; do not use it until a person has checked the page"
+      },
+      "journal_seq": 18,
+      "journal_hash": "06beecd905b01bfbe737091e672b2be219093c1c06787cddaa647fcfd680edb3"
+    },
+    {
+      "at": "2027-01-02T01:36:00.265762+00:00",
+      "actor": "agent",
+      "action": "fact_rejected",
+      "detail_hash": "4da8501b6b6007e73c26e6c76f9d5dc518ae0a8246cc81da5ddaed0119ca17cc",
+      "detail": {
+        "item": "counterevidence",
+        "document_id": "APEX-0003",
+        "reason": "a figure in this quote was not found by an independent reading of APEX-0003 page 1; do not use it until a person has checked the page"
+      },
+      "journal_seq": 19,
+      "journal_hash": "829f49a8f9b7d88f1222bcf62c567bfc463b132c5b6c0a92f65978bfc48f081e"
+    },
+    {
+      "at": "2027-01-02T01:36:02.159865+00:00",
+      "actor": "agent",
+      "action": "fact_recorded",
+      "detail_hash": "0de8e3792c7fad8b6aa80e069876218fe47eaf370d1eb6ab8378805b048b9224",
+      "detail": {
+        "fact": "F9",
+        "item": "counterevidence",
+        "document_id": "APEX-0003",
+        "source_document_sha256": "d01c2dffe2e296f41f497e8c9192b1676785b582dc11b06a87d588c3fbfe43ca",
+        "source_page_image_sha256": "2ad5deb47768d89d0d742586824564a81d5484ba1004a35b1de84318015be8d9",
+        "transcript_sha256": "b1c795f9ba6b6eac464e63b1b7e42b897db0183bc32477d1a9794936ac2718f4",
+        "transcription_prompt_version": "3",
+        "transcription_source": "rendered_pages",
+        "page": 1
+      },
+      "journal_seq": 20,
+      "journal_hash": "5e0333f1d6464638e122cb4d1ef7682c14f0e0051a73893524a39d505b0add7d"
+    },
+    {
+      "at": "2027-01-02T01:36:04.264664+00:00",
+      "actor": "agent",
+      "action": "document_flagged",
+      "detail_hash": "211135e992970489f619c701643bc996e6203d01e77e022ff721501c53adfdc2",
+      "detail": {
+        "document_id": "MERIDIAN-0005",
+        "withdrawn_facts": [],
+        "local_cache_purge": {
+          "transcription_cache_files_removed": 0,
+          "analysis_cache_files_removed": 6,
+          "rendered_page_files_removed": 0,
+          "provider_file_id_recorded": false,
+          "provider_file_id": null,
+          "provider_deletion_attempted": false,
+          "provider_retention_review_required": true,
+          "status": "complete"
+        },
+        "external_processing_may_have_occurred": false,
+        "provider_retention_review": "pending",
+        "provider_deletion_status": "not_attempted_manual_review_required"
+      },
+      "journal_seq": 21,
+      "journal_hash": "2829ee078c07891758a8964589023a26f6ac7d2287faf14e114593a0cf28ad9b"
+    }
+  ]
+}
